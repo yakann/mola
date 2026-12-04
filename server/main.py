@@ -1,0 +1,198 @@
+"""Mola sunucusu: örnek plan ve rota koridorundaki şarj istasyonları.
+
+Çalıştırma (server/ klasöründe):
+    python -m uvicorn main:app --port 8000
+
+İstasyonlar yalnızca data/stations.json dosyasından okunur; sunucu EPDK'yı
+çağırmaz (kota çok sıkı, dosya `python epdk_fetch.py` ile ayrıca üretilir).
+
+KVKK: rotalar ve konumlar saklanmaz ve günlüğe yazılmaz. Koordinatlar bu yüzden
+adres satırında değil, istek gövdesinde gelir.
+
+Rota hâlâ OSRM'nin herkese açık demo sunucusundan alınıyor: yalnızca prototip.
+"""
+
+import json
+import math
+import os
+import statistics
+from functools import lru_cache
+from typing import Annotated, Callable, Literal, Optional
+
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from corridor import STATIONS_PATH, fetch_route, stations_along
+
+# ÖRNEK araç ve tüketim değerleri: araç seçimi gelene kadar sabit.
+BATARYA_KWH = 77
+KM_PER_YUZDE = 3.85        # ~20 kWh/100 km
+ARAC_MAKS_KW = 150
+CIKIS_YUZDE = 85           # uygulamadaki "şimdi %85" ile aynı
+SARJ_HEDEF_YUZDE = 70
+EN_AZ_VARIS_YUZDE = 20     # tutucu: %15'in altına hiç düşülmesin diye pay
+ORTALAMA_GUC_ORANI = 0.65  # şarj eğrisi: ortalama güç tepe gücün altında
+
+KORIDOR_KM = 2.0
+EN_AZ_DC_KW = 100.0
+TERCIH_PENCERESI_KM = 60.0  # menzilin son bu kadarındaki istasyonlar öncelikli
+
+
+class Tercihler(BaseModel):
+    nereden: str = Field(min_length=1, max_length=120)
+    nereye: str = Field(min_length=1, max_length=120)
+    yemek: bool
+    yemekYeri: Literal["sarjla-ayni", "iyi-bir-yer"]
+    dinlenme: bool
+    enUcuzSarj: bool  # fiyat verisi henüz yok: seçimi etkilemiyor
+    gorulecekYerler: bool
+
+
+Enlem = Annotated[float, Field(ge=-90, le=90)]
+Boylam = Annotated[float, Field(ge=-180, le=180)]
+Nokta = tuple[Enlem, Boylam]
+
+
+class KoridorIstegi(BaseModel):
+    rota: Optional[list[Nokta]] = Field(default=None, min_length=2, max_length=50_000)
+    baslangic: Optional[Nokta] = None
+    bitis: Optional[Nokta] = None
+    maxKm: float = Field(default=3.0, gt=0, le=20)
+    yalnizDc: bool = False
+    minKw: float = Field(default=0.0, ge=0, le=1000)
+
+
+@lru_cache(maxsize=1)
+def _oku(yol: str, degisme: float) -> list[dict]:
+    with open(yol, encoding="utf-8") as f:
+        return json.load(f)["stations"]
+
+
+def istasyonlar() -> list[dict]:
+    try:
+        return _oku(STATIONS_PATH, os.path.getmtime(STATIONS_PATH))
+    except (OSError, ValueError, KeyError):
+        raise HTTPException(503, "İstasyon verisi yok ya da okunamadı: server/data/stations.json")
+
+
+def rota_servisi() -> Callable:
+    return fetch_route
+
+
+def _rota_al(servis: Callable, baslangic, bitis) -> list:
+    try:
+        return servis(baslangic, bitis)
+    except (OSError, ValueError, KeyError, IndexError):
+        raise HTTPException(502, "Rota alınamadı. Biraz sonra tekrar dene.")
+
+
+# --- Yer adı çözme: dış servis yok, istasyon verisindeki il/ilçeler kullanılır ---
+
+_SADE = str.maketrans("İIıŞşĞğÜüÖöÇçÂâÎîÛû", "iiissgguuooccaaiiuu")
+
+
+def _sade(metin: Optional[str]) -> str:
+    return (metin or "").translate(_SADE).lower()
+
+
+def konum_bul(metin: str, liste: list[dict]) -> Optional[tuple[float, float]]:
+    """"İstanbul, Kadıköy" -> o ilçedeki (yoksa ildeki) istasyonların orta noktası."""
+    kelimeler = _sade(metin).replace(",", " ").split()
+    iller = {_sade(s.get("city")) for s in liste} - {""}
+    il = next((k for k in kelimeler if k in iller), None)
+    if il:
+        adaylar = [s for s in liste if _sade(s.get("city")) == il]
+        ilcede = [s for s in adaylar if _sade(s.get("district")) in kelimeler]
+        adaylar = ilcede or adaylar
+    else:
+        adaylar = [s for s in liste if _sade(s.get("district")) in kelimeler]
+        if len({_sade(s.get("city")) for s in adaylar}) != 1:
+            return None  # bulunamadı ya da birden çok ilde aynı ad
+    if not adaylar:
+        return None
+    return (statistics.median(s["lat"] for s in adaylar),
+            statistics.median(s["lon"] for s in adaylar))
+
+
+# --- Örnek plan ---
+
+def _sarj_duraklari(adaylar: list[dict], toplam_km: float) -> tuple[list[dict], int]:
+    """Sırayla durak seçer; (duraklar, varış yüzdesi) döndürür."""
+    duraklar = []
+    konum, yuzde = 0.0, CIKIS_YUZDE
+    while True:
+        menzil = (yuzde - EN_AZ_VARIS_YUZDE) * KM_PER_YUZDE
+        if toplam_km - konum <= menzil:
+            return duraklar, math.floor(yuzde - (toplam_km - konum) / KM_PER_YUZDE)
+        sinir = konum + menzil
+        erisilen = [s for s in adaylar if konum + 1 < s["route_km"] <= sinir]
+        if not erisilen:
+            raise HTTPException(422, f"Yolun {konum:.0f}. ve {sinir:.0f}. km'leri arasında uygun hızlı şarj "
+                                     "istasyonu bulunamadı; bu rota için plan çıkaramıyoruz.")
+        pencere = [s for s in erisilen if s["route_km"] >= sinir - TERCIH_PENCERESI_KM]
+        s = max(pencere or erisilen,
+                key=lambda s: (min(s["max_dc_kw"], ARAC_MAKS_KW), -s["detour_km"], s["route_km"]))
+        varis = math.floor(yuzde - (s["route_km"] - konum) / KM_PER_YUZDE)
+        kw = round(min(s["max_dc_kw"], ARAC_MAKS_KW))
+        kwh = (SARJ_HEDEF_YUZDE - varis) / 100 * BATARYA_KWH
+        duraklar.append({
+            "id": s["id"],
+            "tur": "sarj",
+            "ad": s.get("name") or "[TESİS ADI]",
+            "yolKm": round(s["route_km"]),
+            "sarj": {"dakika": math.ceil(kwh / (kw * ORTALAMA_GUC_ORANI) * 60), "baslangicYuzde": varis,
+                     "bitisYuzde": SARJ_HEDEF_YUZDE, "kw": kw, "fiyatTlKwh": None},
+        })
+        konum, yuzde = s["route_km"], SARJ_HEDEF_YUZDE
+
+
+def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float) -> dict:
+    duraklar, varis = _sarj_duraklari(adaylar, toplam_km)
+    if duraklar and t.yemek and t.yemekYeri == "sarjla-ayni":
+        # İstasyonda yemek olup olmadığını bilmiyoruz: yer tutucu.
+        duraklar[0]["yemek"] = "[YEMEK YERİ], şarjla aynı sürede"
+    if t.gorulecekYerler:
+        duraklar.append({"id": "g1", "tur": "gezi", "ad": "[GÖRÜLECEK YER]", "yolKm": round(toplam_km / 2),
+                         "gezi": {"sapmaDk": 8, "geziDk": 40}})
+        duraklar.sort(key=lambda d: d["yolKm"])
+    return {"nereden": t.nereden, "nereye": t.nereye, "toplamKm": round(toplam_km), "toplamDk": None,
+            "sarjTutariTl": None, "varisYuzde": varis, "duraklar": duraklar, "ornekVeri": True}
+
+
+# --- Uç noktalar ---
+
+app = FastAPI(title="Mola")
+
+# Web geliştirme sunucusu yerelde çalışır. Başka adresler: MOLA_CORS="https://a,https://b"
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[a.strip() for a in os.environ.get("MOLA_CORS", "").split(",") if a.strip()],
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_methods=["POST"],
+    allow_headers=["Content-Type"],
+)
+
+
+@app.post("/plan")
+def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi)):
+    uclar = []
+    for metin in (t.nereden, t.nereye):
+        konum = konum_bul(metin, liste)
+        if konum is None:
+            raise HTTPException(422, f"\"{metin}\" bulunamadı. İl ya da \"il, ilçe\" olarak yaz.")
+        uclar.append(konum)
+    rota = _rota_al(servis, *uclar)
+    adaylar, toplam_km = stations_along(rota, liste, max_km=KORIDOR_KM, dc_only=True, min_kw=EN_AZ_DC_KW)
+    return ornek_plan(t, adaylar, toplam_km)
+
+
+@app.post("/stations/corridor")
+def koridor(istek: KoridorIstegi, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi)):
+    rota = istek.rota
+    if rota is None:
+        if istek.baslangic is None or istek.bitis is None:
+            raise HTTPException(422, "\"rota\" ya da \"baslangic\" ve \"bitis\" gerekli.")
+        rota = _rota_al(servis, istek.baslangic, istek.bitis)
+    bulunan, toplam_km = stations_along(rota, liste, istek.maxKm, istek.yalnizDc, istek.minKw)
+    return {"rotaKm": round(toplam_km, 1), "istasyonlar": bulunan}

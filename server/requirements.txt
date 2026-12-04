@@ -1,0 +1,5 @@
+fastapi>=0.115
+# 1.46, FastAPI 0.165 ile uyuşmuyor (get_logger imzası): her istek TypeError veriyor.
+opentelemetry-api<1.46
+uvicorn>=0.30
+httpx>=0.27  # yalnızca testler için

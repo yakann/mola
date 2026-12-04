@@ -1,0 +1,162 @@
+"""İnternetsiz API testleri: EPDK'ya ve OSRM'ye hiç gidilmez, istasyonlar sahte."""
+
+import unittest
+from unittest import mock
+
+from fastapi.testclient import TestClient
+
+import main
+
+# 1 derece boylam bu enlemde ~85 km: batıdan doğuya ~580 km'lik düz bir rota.
+UZUN_ROTA = [[40.0, 29.0 + i * 0.1] for i in range(69)]
+
+
+def _istasyon(no, boylam, kw=180.0, il=None, ilce=None, enlem=40.0):
+    return {"id": no, "name": f"İstasyon {no}", "brand": "[MARKA]", "lat": enlem, "lon": boylam,
+            "city": il, "district": ilce, "address": "[ADRES]", "sockets": [], "max_dc_kw": kw}
+
+
+ISTASYONLAR = [
+    _istasyon("bas", 29.0, kw=0, il="İSTANBUL", ilce="Kadıköy"),
+    _istasyon("yavas", 31.0, kw=50),          # ~170 km: güç yetersiz
+    _istasyon("bir", 31.6),                   # ~221 km
+    _istasyon("iki", 33.6),                   # ~392 km
+    _istasyon("uzak", 33.6, enlem=40.3),      # rotadan ~33 km
+    _istasyon("son", 35.8, kw=0, il="ANTALYA", ilce="Muratpaşa"),
+]
+
+TERCIHLER = {"nereden": "İstanbul, Kadıköy", "nereye": "Antalya, Kaleiçi", "yemek": True,
+             "yemekYeri": "sarjla-ayni", "dinlenme": False, "enUcuzSarj": True, "gorulecekYerler": True}
+
+
+class ApiTestleri(unittest.TestCase):
+    def setUp(self):
+        self.rota_istekleri = []
+        self.rota = UZUN_ROTA
+
+        def sahte_rota(bas, son):
+            self.rota_istekleri.append((bas, son))
+            return self.rota
+
+        main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR
+        main.app.dependency_overrides[main.rota_servisi] = lambda: sahte_rota
+        self.addCleanup(main.app.dependency_overrides.clear)
+        self.api = TestClient(main.app)
+
+    def plan(self, **degisiklik):
+        return self.api.post("/plan", json={**TERCIHLER, **degisiklik})
+
+    def test_plan_uygulamanin_bekledigi_bicimde(self):
+        yanit = self.plan()
+        self.assertEqual(yanit.status_code, 200, yanit.text)
+        p = yanit.json()
+        self.assertEqual(set(p), {"nereden", "nereye", "toplamKm", "toplamDk", "sarjTutariTl",
+                                  "varisYuzde", "duraklar", "ornekVeri"})
+        self.assertIs(p["ornekVeri"], True)
+        self.assertEqual(p["nereden"], "İstanbul, Kadıköy")
+        self.assertIsNone(p["sarjTutariTl"])
+        self.assertIsNone(p["toplamDk"])
+        self.assertAlmostEqual(p["toplamKm"], 579, delta=3)
+
+    def test_duraklar_koridordaki_hizli_istasyonlardan(self):
+        duraklar = self.plan().json()["duraklar"]
+        sarj = [d for d in duraklar if d["tur"] == "sarj"]
+        self.assertEqual([d["id"] for d in sarj], ["bir", "iki"])
+        self.assertEqual(sarj[0]["ad"], "İstasyon bir")
+        self.assertIsNone(sarj[0]["sarj"]["fiyatTlKwh"])
+        self.assertEqual(sarj[0]["sarj"]["kw"], 150)  # araç sınırı (örnek) uygulanır
+        self.assertEqual([d["yolKm"] for d in duraklar], sorted(d["yolKm"] for d in duraklar))
+
+    def test_batarya_tahmini_guvenlik_payinin_altina_inmez(self):
+        p = self.plan().json()
+        for d in p["duraklar"]:
+            if d["tur"] == "sarj":
+                self.assertGreaterEqual(d["sarj"]["baslangicYuzde"], 15)
+                self.assertGreater(d["sarj"]["bitisYuzde"], d["sarj"]["baslangicYuzde"])
+        self.assertGreaterEqual(p["varisYuzde"], 15)
+
+    def test_yemek_yer_tutucu_ve_yalniz_sarjla_ayni_secilince(self):
+        sarj = [d for d in self.plan().json()["duraklar"] if d["tur"] == "sarj"]
+        self.assertEqual(sarj[0]["yemek"], "[YEMEK YERİ], şarjla aynı sürede")
+        self.assertNotIn("yemek", sarj[1])
+        for degisiklik in ({"yemek": False}, {"yemekYeri": "iyi-bir-yer"}):
+            duraklar = self.plan(**degisiklik).json()["duraklar"]
+            self.assertFalse(any("yemek" in d for d in duraklar))
+
+    def test_gorulecek_yer_istege_bagli(self):
+        gezi = [d for d in self.plan().json()["duraklar"] if d["tur"] == "gezi"]
+        self.assertEqual([d["ad"] for d in gezi], ["[GÖRÜLECEK YER]"])
+        duraklar = self.plan(gorulecekYerler=False).json()["duraklar"]
+        self.assertEqual({d["tur"] for d in duraklar}, {"sarj"})
+
+    def test_kisa_yolda_sarj_molasi_yok(self):
+        self.rota = UZUN_ROTA[:11]  # ~85 km
+        p = self.plan(gorulecekYerler=False).json()
+        self.assertEqual(p["duraklar"], [])
+        self.assertGreaterEqual(p["varisYuzde"], 15)
+
+    def test_menzil_icinde_istasyon_yoksa_plan_uydurulmaz(self):
+        main.app.dependency_overrides[main.istasyonlar] = lambda: [ISTASYONLAR[0], ISTASYONLAR[-1]]
+        yanit = self.plan()
+        self.assertEqual(yanit.status_code, 422)
+        self.assertIn("istasyon", yanit.json()["detail"])
+
+    def test_yer_adlari_istasyon_verisinden_cozulur(self):
+        self.plan(nereden="istanbul kadikoy", nereye="Antalya")
+        self.assertEqual(self.rota_istekleri[0], ((40.0, 29.0), (40.0, 35.8)))
+
+    def test_bilinmeyen_yer(self):
+        yanit = self.plan(nereye="Bilinmezköy")
+        self.assertEqual(yanit.status_code, 422)
+        self.assertIn("Bilinmezköy", yanit.json()["detail"])
+        self.assertEqual(self.rota_istekleri, [])
+
+    def test_rota_alinamazsa_502(self):
+        def bozuk(bas, son):
+            raise OSError("bağlantı yok")
+
+        main.app.dependency_overrides[main.rota_servisi] = lambda: bozuk
+        self.assertEqual(self.plan().status_code, 502)
+
+    def test_koridor_verilen_rotayla(self):
+        yanit = self.api.post("/stations/corridor", json={"rota": UZUN_ROTA, "yalnizDc": True, "minKw": 100})
+        self.assertEqual(yanit.status_code, 200, yanit.text)
+        veri = yanit.json()
+        self.assertEqual([s["id"] for s in veri["istasyonlar"]], ["bir", "iki"])
+        self.assertIn("route_km", veri["istasyonlar"][0])
+        self.assertEqual(self.rota_istekleri, [])
+
+    def test_koridor_baslangic_ve_bitisle(self):
+        yanit = self.api.post("/stations/corridor", json={"baslangic": [40.0, 29.0], "bitis": [40.0, 35.8]})
+        self.assertEqual(yanit.status_code, 200, yanit.text)
+        self.assertEqual(len(self.rota_istekleri), 1)
+
+    def test_koridor_eksik_ya_da_bozuk_girdi(self):
+        for govde in ({}, {"baslangic": [40.0, 29.0]}, {"rota": [[40.0, 29.0]]},
+                      {"rota": [[400.0, 29.0], [40.0, 30.0]]}, {"rota": UZUN_ROTA, "maxKm": 500}):
+            self.assertEqual(self.api.post("/stations/corridor", json=govde).status_code, 422, govde)
+
+    def test_koordinat_adres_satirinda_kabul_edilmez(self):
+        # KVKK: adres satırı sunucu günlüğüne düşer; konum yalnızca gövdede gelir.
+        self.assertEqual(self.api.get("/stations/corridor?baslangic=40,29").status_code, 405)
+
+    def test_web_icin_cors(self):
+        izinli = self.api.options("/plan", headers={"Origin": "http://localhost:8081",
+                                                    "Access-Control-Request-Method": "POST",
+                                                    "Access-Control-Request-Headers": "content-type"})
+        self.assertEqual(izinli.headers.get("access-control-allow-origin"), "http://localhost:8081")
+        yabanci = self.api.options("/plan", headers={"Origin": "http://ornek.invalid",
+                                                     "Access-Control-Request-Method": "POST"})
+        self.assertNotIn("access-control-allow-origin", yabanci.headers)
+
+
+class IstasyonDosyasiTestleri(unittest.TestCase):
+    def test_dosya_yoksa_503_ve_epdk_cagrilmaz(self):
+        with mock.patch.object(main, "STATIONS_PATH", "olmayan-dosya.json"):
+            yanit = TestClient(main.app).post("/stations/corridor", json={"rota": UZUN_ROTA})
+        self.assertEqual(yanit.status_code, 503)
+        self.assertIn("stations.json", yanit.json()["detail"])
+
+
+if __name__ == "__main__":
+    unittest.main()
