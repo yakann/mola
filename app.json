@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "Mola",
+    "slug": "mola",
+    "scheme": "mola",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router", "expo-font"],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}

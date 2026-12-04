@@ -1,0 +1,40 @@
+// Sunucu (server/main.py) ile uygulama arasındaki veri biçimi.
+
+export type DurakTuru = 'sarj' | 'gezi';
+
+export type Durak = {
+  id: string;
+  tur: DurakTuru;
+  ad: string;
+  yolKm: number; // çıkıştan itibaren yol üzerindeki km
+  sarj?: {
+    dakika: number;
+    baslangicYuzde: number;
+    bitisYuzde: number;
+    kw: number;
+    fiyatTlKwh: number | null; // fiyat henüz bilinmiyorsa null
+  };
+  yemek?: string; // "Yöresel yemek, şarjla aynı sürede" gibi
+  gezi?: { sapmaDk: number; geziDk: number };
+};
+
+export type Plan = {
+  nereden: string;
+  nereye: string;
+  toplamKm: number | null;
+  toplamDk: number | null;
+  sarjTutariTl: number | null;
+  varisYuzde: number | null;
+  duraklar: Durak[];
+  ornekVeri: boolean; // true: gerçek hesap değil, ekranı doldurmak için örnek
+};
+
+export type YemekOnerisi = {
+  id: string;
+  ad: string;
+  tur: string;
+  ileriKm: number;
+  sapma: string;
+  sarj?: { kw: number; fiyatTlKwh: number | null };
+  ikinciMolayiAtlatir?: boolean;
+};
