@@ -38,6 +38,7 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" options={{ title: 'Planla' }} />
+        <Stack.Screen name="arac" options={{ title: 'Araç' }} />
         <Stack.Screen name="ozet" options={{ title: 'Plan özeti' }} />
         <Stack.Screen name="yolda" options={{ title: 'Yolda' }} />
         <Stack.Screen name="aciktim" options={{ title: 'Acıktım' }} />

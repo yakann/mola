@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ARACLAR, ORNEK_ARAC, elleArac, kayittanArac, kullanilabilirKwh, menzildenTuketim, otoyolTuketimi } from './arac.ts';
+
+const girdi = { ad: '', batarya: '77,4', tuketim: '21', guc: '135' };
+
+test('tutucu hesaplar', () => {
+  assert.equal(otoyolTuketimi(16), 20);
+  assert.equal(kullanilabilirKwh(45.1), 41.5);
+  assert.equal(menzildenTuketim(52, 410), 18.2);
+});
+
+test('elle girişte ondalık virgül kabul edilir', () => {
+  const s = elleArac(girdi);
+  assert.ok('arac' in s);
+  assert.equal(s.arac.bataryaKwh, 77.4);
+  assert.equal(s.arac.ad, 'Aracım');
+  assert.equal(s.arac.kaynak, null);
+});
+
+test('boş, harfli ya da aralık dışı giriş reddedilir', () => {
+  for (const bozuk of [{ batarya: '' }, { batarya: 'abc' }, { batarya: '5' }, { tuketim: '0' }, { guc: '9000' }, { guc: '1e2' }]) {
+    const s = elleArac({ ...girdi, ...bozuk });
+    assert.ok('hata' in s, JSON.stringify(bozuk));
+  }
+});
+
+test('bozuk ya da eksik kayıt örnek araca döner', () => {
+  for (const m of [null, '', '{bozuk', 'null', '[]', '{"id":"elle","ad":"x"}', '{"id":"elle","ad":"x","bataryaKwh":"77","tuketimKwh100":20,"maksDcKw":150}']) {
+    assert.deepEqual(kayittanArac(m), ORNEK_ARAC, String(m));
+  }
+});
+
+test('kayıt geri okunur; tablodaki araç güncel satırdan gelir', () => {
+  const s = elleArac(girdi);
+  assert.ok('arac' in s);
+  assert.deepEqual(kayittanArac(JSON.stringify(s.arac)), s.arac);
+  assert.deepEqual(kayittanArac(JSON.stringify({ ...ARACLAR[0], bataryaKwh: 99 })), ARACLAR[0]);
+});
+
+test('tablodaki her satır kaynaklı ve sunucunun kabul ettiği aralıkta', () => {
+  assert.equal(new Set(ARACLAR.map((a) => a.id)).size, ARACLAR.length);
+  for (const a of ARACLAR) {
+    assert.match(a.kaynak ?? '', /^https:\/\//, a.id);
+    assert.ok(a.dogrulama, a.id);
+    assert.ok(a.bataryaKwh >= 10 && a.bataryaKwh <= 250, a.id);
+    assert.ok(a.tuketimKwh100 >= 8 && a.tuketimKwh100 <= 45, a.id);
+    assert.ok(a.maksDcKw >= 20 && a.maksDcKw <= 500, a.id);
+  }
+});

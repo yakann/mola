@@ -41,7 +41,7 @@ Soket: `soketNo, soketTipi (AC | DC), soketTuru (AC_TYPE2 | DC_CCS | DC_CHADEMO)
 - Şablonun getirdiği `App.tsx`, `index.ts`, `LICENSE` ve `.claude/settings.json` (bir Claude eklentisini açıyordu) silindi.
 - **Acıktım** (`app-mola/app/aciktim.tsx`): "Şarj da olsun mu?" seçimi, mavi + yeşil tabela önerileri. Öneriye dokununca Yolda ekranında "senin seçtiğin" mola olarak görünür; "Vazgeç, plana dön" ile geri alınır.
 - **Tuvalet** (`app-mola/app/tuvalet.tsx`): "Mola" düğmesinin yerine; yalnızca önümüzdeki yerler, dakikaya göre sıralı.
-- Henüz yapılmamış düğmeler (Kahve, Şarj, Sesli sor, araç "Değiştir") dokununca "henüz hazır değil" diyor.
+- Henüz yapılmamış düğmeler (Kahve, Şarj, Sesli sor) dokununca "henüz hazır değil" diyor.
 - Tasarımdan bilinçli sapma: "2. molayı atlarsın" → "atlayabilirsin" (batarya konusunda tutucu dil kuralı).
 - Kontrol: `npm test` (2 test), `npm run typecheck`, `npx expo-doctor` (20/20).
 
@@ -117,6 +117,17 @@ Depo bu oturumda açıldı (`main`). Her adım ayrı commit: `git log --oneline`
 - Yedek istasyon yok (`Plan` biçiminde alanı da yok).
 - Sapma kuş uçuşu: karşı yöndeki ya da otoyoldan çıkış gerektiren istasyon seçilebilir.
 - "En ucuz şarj" ve "Dinlenme tesisi" seçimleri planı etkilemiyor.
+
+## Araç seçimi (2026-12-04)
+
+Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs/superpowers/plans/`.
+
+- Planla → "Değiştir" → `/arac`: örnek araç, 8 model, elle giriş. Seçim cihazda saklanır; `/plan` batarya, tüketim ve DC gücünü alır. Tablo `app-mola/src/lib/arac.ts` (plandaki ayrı `data/araclar.ts` yerine tek dosya).
+- Modeller: BYD Atto 2, Sealion 7 (2 sürüm), Hyundai Kona Standart, Kia EV3 (2 batarya), Renault 5, Renault Megane. Değerler üretici sitelerinden otomatik okumayla alındı (4 Aralık 2026); **elle bir kez karşılaştırılmalı**.
+- Hiçbir sayfa kapasitenin net/brüt olduğunu yazmıyor: × 0,92. Resmi WLTP tüketimi olmayanlarda menzilden hesap (× 1,15 × 1,25). Kia EV3'te sürüm eşlemesi okunamadı, en yüksek tüketim alındı; DC 101/128 kW eşlemesi batarya boyuna göre varsayım.
+- **Tabloda yok:** Togg (resmi sayfalarda kWh ve tüketim yok; katalog PDF'leri 10 MB'tan büyük, okunamadı), Tesla ve Volvo (site 403), KGM ve Mini (site açılmadı), Atto 3 (kWh yok), Seal ve Inster (DC gücü yok).
+- Denendi (web, telefon boyutu): BYD Atto 2 seçimi sayfa yenilenince duruyor ve istekte gidiyor; İstanbul→Antalya 7 şarj molası, varış %22 (geçici 8001 sunucusuyla). Elle girişte aralık dışı değer reddedildi, "77,4" kabul edildi.
+- Sınır: şarj hedefi her araçta %70, küçük bataryada mola sayısı artıyor. Sunucusuz örnek veri modunda araç planı değiştirmez. Önizleme adresi yeniden yayınlanmadı.
 
 ## Karar bekleyenler
 1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.

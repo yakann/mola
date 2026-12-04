@@ -1,5 +1,9 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Plan, YemekOnerisi } from '../data/tipler';
+import { ORNEK_ARAC, kayittanArac, type Arac } from '../lib/arac';
+
+const ARAC_ANAHTARI = 'mola.arac';
 
 export type YemekYeri = 'sarjla-ayni' | 'iyi-bir-yer';
 
@@ -26,6 +30,8 @@ const varsayilan: Tercihler = {
 type Durum = {
   tercihler: Tercihler;
   guncelle: (degisiklik: Partial<Tercihler>) => void;
+  arac: Arac;
+  setArac: (a: Arac) => void; // seçimi cihazda saklar, eski planı siler
   plan: Plan | null;
   setPlan: (p: Plan | null) => void;
   araMola: YemekOnerisi | null; // yolda "Acıktım" ile seçilen yer
@@ -42,9 +48,24 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     planiYaz(p);
     setAraMola(null); // yeni plan, eski ara molayı geçersiz kılar
   };
+  const [arac, aracYaz] = useState<Arac>(ORNEK_ARAC);
+  const secildi = useRef(false);
+  useEffect(() => {
+    AsyncStorage.getItem(ARAC_ANAHTARI)
+      .then((m) => {
+        if (!secildi.current) aracYaz(kayittanArac(m));
+      })
+      .catch(() => {}); // saklama kapalıysa örnek araçla devam
+  }, []);
+  const setArac = (a: Arac) => {
+    secildi.current = true;
+    aracYaz(a);
+    setPlan(null); // eski plan başka araca göreydi
+    AsyncStorage.setItem(ARAC_ANAHTARI, JSON.stringify(a)).catch(() => {});
+  };
   const guncelle = (d: Partial<Tercihler>) => setTercihler((t) => ({ ...t, ...d }));
   return (
-    <PlanContext.Provider value={{ tercihler, guncelle, plan, setPlan, araMola, setAraMola }}>{children}</PlanContext.Provider>
+    <PlanContext.Provider value={{ tercihler, guncelle, arac, setArac, plan, setPlan, araMola, setAraMola }}>{children}</PlanContext.Provider>
   );
 }
 
