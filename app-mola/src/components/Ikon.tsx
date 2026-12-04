@@ -16,7 +16,7 @@ const yollar: Record<IkonAdi, string> = {
 
 export function Ikon({ ad, boyut = 24, renk = '#FFFFFF', kalinlik = 2 }: { ad: IkonAdi; boyut?: number; renk?: string; kalinlik?: number }) {
   return (
-    <Svg width={boyut} height={boyut} viewBox="0 0 24 24" fill="none" stroke={renk} strokeWidth={kalinlik} strokeLinecap="round" strokeLinejoin="round" accessible={false}>
+    <Svg width={boyut} height={boyut} viewBox="0 0 24 24" fill="none" stroke={renk} strokeWidth={kalinlik} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {ad === 'mikrofon' ? <Rect x={9} y={3} width={6} height={11} rx={3} /> : null}
       <Path d={yollar[ad]} />
     </Svg>

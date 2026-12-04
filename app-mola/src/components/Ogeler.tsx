@@ -13,7 +13,7 @@ export function AnahtarSatiri({ baslik, aciklama, acik, degistir }: { baslik: st
     <Pressable
       onPress={degistir}
       accessibilityRole="switch"
-      accessibilityState={{ checked: acik }}
+      aria-checked={acik}
       accessibilityLabel={baslik}
       style={{ minHeight: 68, paddingHorizontal: 16, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 }}
     >
@@ -63,7 +63,7 @@ export function IkiliSecici<T extends string>({
             key={s.deger}
             onPress={() => sec(s.deger)}
             accessibilityRole="radio"
-            accessibilityState={{ selected: secili }}
+            aria-checked={secili}
             style={{ flex: 1, minHeight: dokunma, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: secili ? renk.beyaz : 'transparent' }}
           >
             <Yazi kalinlik={secili ? 'ekstra' : 'kalin'} style={{ fontSize: 15, color: secili ? renk.asfalt : koyu ? renk.koyuSoluk : '#4A524F' }}>

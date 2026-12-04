@@ -11,7 +11,7 @@ export function ornekPlan(t: Tercihler): Plan {
       ad: '[TESİS ADI]',
       yolKm: 230,
       sarj: { dakika: 25, baslangicYuzde: 22, bitisYuzde: 70, kw: 150, fiyatTlKwh: null },
-      yemek: t.yemek ? 'Yöresel yemek, şarjla aynı sürede' : undefined,
+      yemek: t.yemek && t.yemekYeri === 'sarjla-ayni' ? 'Yöresel yemek, şarjla aynı sürede' : undefined,
     },
   ];
   if (t.gorulecekYerler) {

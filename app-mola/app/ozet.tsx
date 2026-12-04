@@ -94,6 +94,11 @@ export default function Ozet() {
             {plan.nereye.split(',').pop()?.trim()} varışında tahmini batarya: %{plan.varisYuzde}
           </Yazi>
         ) : null}
+        {tercihler.yemek && tercihler.yemekYeri === 'iyi-bir-yer' ? (
+          <Yazi style={{ fontSize: 14, color: renk.soluk }}>
+            Ayrı bir yemek yeri bu örnek planda henüz yok; yolda "Acıktım" ile bakabilirsin.
+          </Yazi>
+        ) : null}
         {plan.ornekVeri ? (
           <Yazi style={{ fontSize: 13, color: renk.soluk }}>Örnek plan: sunucu bağlanınca gerçek hesapla değişecek.</Yazi>
         ) : null}

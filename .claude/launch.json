@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mola-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "app-mola", "run", "web", "--", "--port", "8081"],
+      "port": 8081
+    }
+  ]
+}

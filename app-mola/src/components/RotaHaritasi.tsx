@@ -3,7 +3,7 @@
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { View } from 'react-native';
 import type { Durak } from '../data/tipler';
-import { renk } from '../theme';
+import { renk, yazi } from '../theme';
 
 const YOL = 'M260 70 C 300 160, 250 230, 330 300 S 470 380, 430 470 S 360 600, 470 720';
 // Yol üzerinde sırayla kullanılan işaret noktaları (şematik).
@@ -40,14 +40,14 @@ export function RotaHaritasi({ duraklar, nereden, nereye }: { duraklar: Durak[] 
           return (
             <G key={d.id}>
               <Rect x={n.x - 13} y={n.y - 13} width={26} height={26} rx={6} fill={renk[d.tur]} stroke={renk.beyaz} strokeWidth={3} />
-              <SvgText x={n.x + 24} y={n.y + 5} fontSize={15} fontWeight="700" fill={renk.asfalt}>
+              <SvgText x={n.x + 24} y={n.y + 5} fontSize={15} fontFamily={yazi.kalin} fill={renk.asfalt}>
                 {d.tur === 'gezi' ? 'Görülecek yer' : `Mola ${duraklar!.slice(0, i + 1).filter((x) => x.tur === 'sarj').length}`}
               </SvgText>
             </G>
           );
         })}
-        <SvgText x={280} y={62} fontSize={15} fontWeight="700" fill={renk.asfalt}>{nereden.split(',').pop()?.trim()}</SvgText>
-        <SvgText x={495} y={726} fontSize={15} fontWeight="700" fill={renk.asfalt}>{nereye.split(',').pop()?.trim()}</SvgText>
+        <SvgText x={280} y={62} fontSize={15} fontFamily={yazi.kalin} fill={renk.asfalt}>{nereden.split(',').pop()?.trim()}</SvgText>
+        <SvgText x={495} y={726} fontSize={15} fontFamily={yazi.kalin} fill={renk.asfalt}>{nereye.split(',').pop()?.trim()}</SvgText>
       </Svg>
     </View>
   );

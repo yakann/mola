@@ -1,6 +1,6 @@
 // Telefon, yolda: bir bakışta okunur; her şey tek dokunuş.
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, type PressableProps } from 'react-native';
 import { Link, Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -12,11 +12,12 @@ import { renk, telefonGenisligi } from '../src/theme';
 
 const beyaz = { color: renk.beyaz };
 
-function KucukButon({ ikon, etiket, onPress }: { ikon: IkonAdi; etiket: string; onPress?: () => void }) {
+// Kalan özellikler (onPress, href, ref) Pressable'a geçer: <Link asChild> bunları kullanır.
+function KucukButon({ ikon, etiket, ...diger }: PressableProps & { ikon: IkonAdi; etiket: string }) {
   return (
     <Pressable
-      onPress={onPress}
       accessibilityRole="button"
+      {...diger}
       style={{ flex: 1, height: 80, borderRadius: 14, borderWidth: 2, borderColor: renk.koyuCizgi, alignItems: 'center', justifyContent: 'center', gap: 6 }}
     >
       <Ikon ad={ikon} />

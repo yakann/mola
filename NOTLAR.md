@@ -44,3 +44,25 @@ Soket: `soketNo, soketTipi (AC | DC), soketTuru (AC_TYPE2 | DC_CCS | DC_CHADEMO)
 - Henüz yapılmamış düğmeler (Kahve, Şarj, Sesli sor, araç "Değiştir") dokununca "henüz hazır değil" diyor.
 - Tasarımdan bilinçli sapma: "2. molayı atlarsın" → "atlayabilirsin" (batarya konusunda tutucu dil kuralı).
 - Kontrol: `npm test` (2 test), `npm run typecheck`, `npx expo-doctor` (20/20).
+
+## 3. Web'de kontrol (390×844 ve 1280×860)
+
+Çalıştırma: `npm --prefix app-mola run web`
+
+Gezilen akış: Planla → Özet → Yola çık → Yolda → Acıktım (iki seçim) → öneri seçme / vazgeçme → Uğrayalım → Tuvalet → geri; plansız `/aciktim` adresi Planla'ya yönleniyor.
+
+Bulunup düzeltilenler:
+- Konsol hatası: ikonlardaki `accessible={false}` web'de DOM'a yazılıyordu.
+- Harita yazıları Overpass yerine tırnaklı yedek yazı tipiyle çıkıyordu.
+- Anahtar ve seçicilerin açık/kapalı durumu ekran okuyucuya gitmiyordu (`aria-checked`).
+- Sayfa dili `en` idi, `tr` yapıldı.
+- "Tuvalet" düğmesi bağlantı adresini düğmeye geçirmiyordu.
+- "İyi bir yer olsun" seçilse de örnek plan "şarjla aynı sürede" yemek gösteriyordu.
+- Plan yokken Yolda ekranı boş bir mola gösteriyordu; artık Planla'ya yönleniyor.
+
+Bilinen sınırlar:
+- Plan yalnızca bellekte: sayfa yenilenince Planla'ya dönülür.
+- Yolda ekranındaki 48 km, 32 dk, %54, %41, 12 km ve tüm öneri/tuvalet süreleri örnek değer.
+- Harita şematik çizim (Google anahtarı yok).
+- Tasarımdaki üst menü (Yolculuklarım, Aracım) eklenmedi; o ekranlar yok.
+- Gerçek telefonda / iOS-Android'de denenmedi.

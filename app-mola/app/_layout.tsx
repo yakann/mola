@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View, ActivityIndicator } from 'react-native';
+import { useEffect } from 'react';
+import { View, ActivityIndicator, Platform } from 'react-native';
 import {
   useFonts,
   Overpass_400Regular,
@@ -18,6 +19,11 @@ export default function RootLayout() {
     Overpass_700Bold,
     Overpass_800ExtraBold,
   });
+
+  useEffect(() => {
+    // Ekran okuyucu ve tarayıcı çevirisi sayfanın Türkçe olduğunu bilsin.
+    if (Platform.OS === 'web') document.documentElement.lang = 'tr';
+  }, []);
 
   if (!yuklendi) {
     return (
