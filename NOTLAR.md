@@ -66,3 +66,29 @@ Bilinen sınırlar:
 - Harita şematik çizim (Google anahtarı yok).
 - Tasarımdaki üst menü (Yolculuklarım, Aracım) eklenmedi; o ekranlar yok.
 - Gerçek telefonda / iOS-Android'de denenmedi.
+
+## 4. Git
+Depo bu oturumda açıldı (`main`). Her adım ayrı commit: `git log --oneline`. Uzak depo yok, hiçbir yere push edilmedi.
+
+## 5. Önizleme yayını
+
+**Adres:** https://claude.ai/artifact/Dk2sM7QLe7yprrqrewoEQL
+(claude.ai üzerinde, yalnızca sana açık. Başkasıyla paylaşmak istersen sayfanın paylaş menüsünden.)
+
+- Bu bilgisayarda Expo/Vercel/Netlify girişi yoktu; hesap açmadan yapılabilen tek yol buydu.
+- Güncellemek: `npm --prefix app-mola run onizleme` → `app-mola/onizleme/index.html` üretilir (JavaScript ve 4 yazı tipi gömülü) → aynı adrese yeniden yayınlanır.
+- Sayfada yalnızca örnek veri var; EPDK verisi ve anahtar yok.
+- Tek dosya yerel sunucuda uçtan uca denendi (konsol hatası yok). **claude.ai çerçevesi içinde açılışı ben göremedim**; ilk açışta kontrol et.
+- Bunun için `app.json`'da `asyncRoutes` kapatıldı (web paketi tek dosya).
+- Tarayıcı adres çubuğu ekranlarla birlikte değişmez; paylaşılan bağlantı hep Planla'dan açılır.
+
+## Karar bekleyenler
+1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.
+2. **Google Maps anahtarı:** Harita şu an şematik. Anahtar oluşturup `app-mola/.env` içine yazman gerekiyor.
+3. **Fiyatlar:** EPDK'da yok. Elle girilecek tablo için hangi ağlarla başlayalım?
+4. **GOREV.md'de olup bu istekte sayılmayanlar yapılmadı:** `server/` için FastAPI (`/plan`, `/stations/corridor`) ve Yolda ekranında yol çalışması uyarısı.
+5. **CLAUDE.md güncel değil:** uygulama artık `app-mola/` altında, komut `python`, "ilk iş" (EPDK alanları) bitti. Dosyaya dokunmadım.
+
+## Diğer
+- `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
+- `.claude/launch.json`: `mola-web` (geliştirme) ve `mola-onizleme` (tek dosyayı yerelde sunar).
