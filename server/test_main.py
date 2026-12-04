@@ -105,6 +105,39 @@ class ApiTestleri(unittest.TestCase):
         self.plan(nereden="istanbul kadikoy", nereye="Antalya")
         self.assertEqual(self.rota_istekleri[0], ((40.0, 29.0), (40.0, 35.8)))
 
+    # --- araç seçimi ---
+
+    def test_aracsiz_istek_ornek_aracla(self):
+        ornek = {"bataryaKwh": 77, "tuketimKwh100": 20, "maksDcKw": 150}
+        self.assertEqual(self.plan().json(), self.plan(arac=ornek).json())
+
+    def test_kucuk_batarya_daha_cok_durak_ister(self):
+        main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR + [
+            _istasyon(f"ara{i}", 29.0 + i * 0.5) for i in range(1, 14)]
+        sarj = lambda p: [d for d in p["duraklar"] if d["tur"] == "sarj"]
+        buyuk = sarj(self.plan().json())
+        kucuk = self.plan(arac={"bataryaKwh": 45, "tuketimKwh100": 22, "maksDcKw": 150}).json()
+        self.assertGreater(len(sarj(kucuk)), len(buyuk))
+        for d in sarj(kucuk):
+            self.assertGreaterEqual(d["sarj"]["baslangicYuzde"], 15)
+        self.assertGreaterEqual(kucuk["varisYuzde"], 15)
+
+    def test_arac_gucu_siniri_ve_dusuk_guclu_arac(self):
+        # 65 kW'lık araç 60 kW'lık istasyonu kullanamaz sanılmasın: alt sınır araca iner.
+        main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR + [_istasyon("orta", 31.8, kw=70)]
+        p = self.plan(arac={"bataryaKwh": 77, "tuketimKwh100": 20, "maksDcKw": 65}).json()
+        sarj = [d for d in p["duraklar"] if d["tur"] == "sarj"]
+        self.assertEqual(sarj[0]["id"], "orta")
+        self.assertTrue(all(d["sarj"]["kw"] <= 65 for d in sarj))
+        self.assertNotIn("yavas", [d["id"] for d in sarj])  # 50 kW < 65 kW
+
+    def test_arac_aralik_disi(self):
+        for bozuk in ({"bataryaKwh": 5, "tuketimKwh100": 20, "maksDcKw": 150},
+                      {"bataryaKwh": 77, "tuketimKwh100": 0, "maksDcKw": 150},
+                      {"bataryaKwh": 77, "tuketimKwh100": 20, "maksDcKw": 9000},
+                      {"bataryaKwh": 77}):
+            self.assertEqual(self.plan(arac=bozuk).status_code, 422, bozuk)
+
     def test_bilinmeyen_yer(self):
         yanit = self.plan(nereye="Bilinmezköy")
         self.assertEqual(yanit.status_code, 422)

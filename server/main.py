@@ -25,10 +25,6 @@ from pydantic import BaseModel, Field
 
 from corridor import STATIONS_PATH, fetch_route, stations_along
 
-# ÖRNEK araç ve tüketim değerleri: araç seçimi gelene kadar sabit.
-BATARYA_KWH = 77
-KM_PER_YUZDE = 3.85        # ~20 kWh/100 km
-ARAC_MAKS_KW = 150
 CIKIS_YUZDE = 85           # uygulamadaki "şimdi %85" ile aynı
 SARJ_HEDEF_YUZDE = 70
 EN_AZ_VARIS_YUZDE = 20     # tutucu: %15'in altına hiç düşülmesin diye pay
@@ -39,6 +35,16 @@ EN_AZ_DC_KW = 100.0
 TERCIH_PENCERESI_KM = 60.0  # menzilin son bu kadarındaki istasyonlar öncelikli
 
 
+class Arac(BaseModel):
+    """Varsayılan değerler ÖRNEK araç: uygulama seçim göndermezse kullanılır."""
+    bataryaKwh: float = Field(ge=10, le=250)    # kullanılabilir kapasite
+    tuketimKwh100: float = Field(ge=8, le=45)   # otoyol tüketimi tahmini
+    maksDcKw: float = Field(ge=20, le=500)
+
+
+ORNEK_ARAC = Arac(bataryaKwh=77, tuketimKwh100=20, maksDcKw=150)
+
+
 class Tercihler(BaseModel):
     nereden: str = Field(min_length=1, max_length=120)
     nereye: str = Field(min_length=1, max_length=120)
@@ -47,6 +53,7 @@ class Tercihler(BaseModel):
     dinlenme: bool
     enUcuzSarj: bool  # fiyat verisi henüz yok: seçimi etkilemiyor
     gorulecekYerler: bool
+    arac: Optional[Arac] = None
 
 
 Enlem = Annotated[float, Field(ge=-90, le=90)]
@@ -117,14 +124,15 @@ def konum_bul(metin: str, liste: list[dict]) -> Optional[tuple[float, float]]:
 
 # --- Örnek plan ---
 
-def _sarj_duraklari(adaylar: list[dict], toplam_km: float) -> tuple[list[dict], int]:
+def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac) -> tuple[list[dict], int]:
     """Sırayla durak seçer; (duraklar, varış yüzdesi) döndürür."""
     duraklar = []
+    km_per_yuzde = arac.bataryaKwh / arac.tuketimKwh100
     konum, yuzde = 0.0, CIKIS_YUZDE
     while True:
-        menzil = (yuzde - EN_AZ_VARIS_YUZDE) * KM_PER_YUZDE
+        menzil = (yuzde - EN_AZ_VARIS_YUZDE) * km_per_yuzde
         if toplam_km - konum <= menzil:
-            return duraklar, math.floor(yuzde - (toplam_km - konum) / KM_PER_YUZDE)
+            return duraklar, math.floor(yuzde - (toplam_km - konum) / km_per_yuzde)
         sinir = konum + menzil
         erisilen = [s for s in adaylar if konum + 1 < s["route_km"] <= sinir]
         if not erisilen:
@@ -132,10 +140,10 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float) -> tuple[list[dict], 
                                      "istasyonu bulunamadı; bu rota için plan çıkaramıyoruz.")
         pencere = [s for s in erisilen if s["route_km"] >= sinir - TERCIH_PENCERESI_KM]
         s = max(pencere or erisilen,
-                key=lambda s: (min(s["max_dc_kw"], ARAC_MAKS_KW), -s["detour_km"], s["route_km"]))
-        varis = math.floor(yuzde - (s["route_km"] - konum) / KM_PER_YUZDE)
-        kw = round(min(s["max_dc_kw"], ARAC_MAKS_KW))
-        kwh = (SARJ_HEDEF_YUZDE - varis) / 100 * BATARYA_KWH
+                key=lambda s: (min(s["max_dc_kw"], arac.maksDcKw), -s["detour_km"], s["route_km"]))
+        varis = math.floor(yuzde - (s["route_km"] - konum) / km_per_yuzde)
+        kw = round(min(s["max_dc_kw"], arac.maksDcKw))
+        kwh = (SARJ_HEDEF_YUZDE - varis) / 100 * arac.bataryaKwh
         duraklar.append({
             "id": s["id"],
             "tur": "sarj",
@@ -148,7 +156,7 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float) -> tuple[list[dict], 
 
 
 def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float) -> dict:
-    duraklar, varis = _sarj_duraklari(adaylar, toplam_km)
+    duraklar, varis = _sarj_duraklari(adaylar, toplam_km, t.arac or ORNEK_ARAC)
     if duraklar and t.yemek and t.yemekYeri == "sarjla-ayni":
         # İstasyonda yemek olup olmadığını bilmiyoruz: yer tutucu.
         duraklar[0]["yemek"] = "[YEMEK YERİ], şarjla aynı sürede"
@@ -183,7 +191,9 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
             raise HTTPException(422, f"\"{metin}\" bulunamadı. İl ya da \"il, ilçe\" olarak yaz.")
         uclar.append(konum)
     rota = _rota_al(servis, *uclar)
-    adaylar, toplam_km = stations_along(rota, liste, max_km=KORIDOR_KM, dc_only=True, min_kw=EN_AZ_DC_KW)
+    # Aracı zaten daha yavaş olan sürücü için 100 kW şartı aranmaz.
+    min_kw = min(EN_AZ_DC_KW, (t.arac or ORNEK_ARAC).maksDcKw)
+    adaylar, toplam_km = stations_along(rota, liste, max_km=KORIDOR_KM, dc_only=True, min_kw=min_kw)
     return ornek_plan(t, adaylar, toplam_km)
 
 
