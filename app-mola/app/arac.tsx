@@ -24,7 +24,7 @@ function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => v
       </Pressable>
       {a.kaynak ? (
         <Pressable onPress={() => Linking.openURL(a.kaynak!)} accessibilityRole="link" accessibilityLabel={`${a.ad} kaynağı`} style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
-          <Yazi kalinlik="orta" style={{ fontSize: 13, color: renk.sarj }}>Üretici sayfası · {a.dogrulama!.split('-').reverse().join('.')} tarihinde okundu</Yazi>
+          <Yazi kalinlik="orta" style={{ fontSize: 13, color: renk.sarj }}>Üretici kaynağı · {a.dogrulama!.split('-').reverse().join('.')} tarihinde okundu</Yazi>
         </Pressable>
       ) : null}
     </View>

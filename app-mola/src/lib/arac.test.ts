@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARACLAR, ORNEK_ARAC, elleArac, kayittanArac, kullanilabilirKwh, menzildenTuketim, otoyolTuketimi } from './arac.ts';
+import { ARACLAR, ORNEK_ARAC, elleArac, etkinDcKw, kayittanArac, kullanilabilirKwh, menzildenTuketim, otoyolTuketimi } from './arac.ts';
 
 const girdi = { ad: '', batarya: '77,4', tuketim: '21', guc: '135' };
 
@@ -8,6 +8,23 @@ test('tutucu hesaplar', () => {
   assert.equal(otoyolTuketimi(16), 20);
   assert.equal(kullanilabilirKwh(45.1), 41.5);
   assert.equal(menzildenTuketim(52, 410), 18.2);
+});
+
+test('etkin DC gücü katalogdaki %20-80 süresinden uzun şarj tahmin ettirmez', () => {
+  assert.equal(etkinDcKw(52.4, 26.5, 180), 100);
+  assert.equal(etkinDcKw(89.6, 26.5, 180), 172);
+  assert.equal(etkinDcKw(89.6, 10, 180), 180); // şarj noktasının gücünü aşmaz
+});
+
+test('Togg sürümleri katalogdaki brüt kapasite ve tüketimden', () => {
+  const t = (id: string) => ARACLAR.find((a) => a.id === id)!;
+  const ozet = (id: string) => [t(id).bataryaKwh, t(id).tuketimKwh100, t(id).maksDcKw];
+  assert.deepEqual(ozet('togg-t10x-standart'), [48.2, 24.4, 100]);
+  assert.deepEqual(ozet('togg-t10x-uzun'), [82.4, 24.6, 172]);
+  assert.deepEqual(ozet('togg-t10x-4more'), [82.4, 27.9, 172]);
+  assert.deepEqual(ozet('togg-t10f-standart'), [48.2, 21.8, 100]);
+  assert.deepEqual(ozet('togg-t10f-uzun'), [82.4, 21.9, 172]);
+  assert.deepEqual(ozet('togg-t10f-4more'), [82.4, 25.4, 172]);
 });
 
 test('elle girişte ondalık virgül kabul edilir', () => {

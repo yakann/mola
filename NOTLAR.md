@@ -122,10 +122,11 @@ Depo bu oturumda açıldı (`main`). Her adım ayrı commit: `git log --oneline`
 
 Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs/superpowers/plans/`.
 
-- Planla → "Değiştir" → `/arac`: örnek araç, 8 model, elle giriş. Seçim cihazda saklanır; `/plan` batarya, tüketim ve DC gücünü alır. Tablo `app-mola/src/lib/arac.ts` (plandaki ayrı `data/araclar.ts` yerine tek dosya).
+- Planla → "Değiştir" → `/arac`: örnek araç, 14 sürüm (6'sı Togg), elle giriş. Seçim cihazda saklanır; `/plan` batarya, tüketim ve DC gücünü alır. Tablo `app-mola/src/lib/arac.ts` (plandaki ayrı `data/araclar.ts` yerine tek dosya).
 - Modeller: BYD Atto 2, Sealion 7 (2 sürüm), Hyundai Kona Standart, Kia EV3 (2 batarya), Renault 5, Renault Megane. Değerler üretici sitelerinden otomatik okumayla alındı (4 Aralık 2026); **elle bir kez karşılaştırılmalı**.
 - Hiçbir sayfa kapasitenin net/brüt olduğunu yazmıyor: × 0,92. Resmi WLTP tüketimi olmayanlarda menzilden hesap (× 1,15 × 1,25). Kia EV3'te sürüm eşlemesi okunamadı, en yüksek tüketim alındı; DC 101/128 kW eşlemesi batarya boyuna göre varsayım.
-- **Tabloda yok:** Togg (resmi sayfalarda kWh ve tüketim yok; katalog PDF'leri 10 MB'tan büyük, okunamadı), Tesla ve Volvo (site 403), KGM ve Mini (site açılmadı), Atto 3 (kWh yok), Seal ve Inster (DC gücü yok).
+- Togg (T10X ve T10F, standart / uzun menzil / 4More): resmi katalog PDF'lerinden (`trumore-cdn.togg.cloud`, teknik veriler sayfası, kullanıcı onayıyla indirildi, depoya girmedi). Kapasite brüt diye yazıyor (52,4 / 89,6 kWh), tüketim resmi WLTP. Katalog 180 kW'ı şarj noktası gücü olarak veriyor; araç DC gücü %20–80 = 26,5 dk süresinden geri hesaplandı (standart 100, uzun menzil 172 kW).
+- **Tabloda yok:** Tesla ve Volvo (site 403), KGM ve Mini (site açılmadı), Atto 3 (kWh yok), Seal ve Inster (DC gücü yok).
 - Denendi (web, telefon boyutu): BYD Atto 2 seçimi sayfa yenilenince duruyor ve istekte gidiyor; İstanbul→Antalya 7 şarj molası, varış %22 (geçici 8001 sunucusuyla). Elle girişte aralık dışı değer reddedildi, "77,4" kabul edildi.
 - Sınır: şarj hedefi her araçta %70, küçük bataryada mola sayısı artıyor. Sunucusuz örnek veri modunda araç planı değiştirmez. Önizleme adresi yeniden yayınlanmadı.
 

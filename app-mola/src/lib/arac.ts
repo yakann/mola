@@ -1,7 +1,7 @@
 // Araç tablosu ve doğrulama. Sunucuya yalnızca üç sayı gider (api.ts).
 //
-// Tablo yalnızca üretici sitelerinde okunan değerlerden kurulur. Okunan sayfalar
-// kapasitenin net mi brüt mü olduğunu yazmıyor: hepsi brüt sayılır. Tüketim
+// Tablo yalnızca üretici kaynaklarında okunan değerlerden kurulur. Togg kataloğu
+// kapasiteyi brüt diye veriyor; diğer sayfalar belirtmiyor: hepsi brüt sayılır. Tüketim
 // değerleri ölçüm değil, tutucu tahmindir.
 
 export type Arac = {
@@ -21,6 +21,11 @@ export const kullanilabilirKwh = (brut: number) => yuvarla(brut * 0.92);
 export const otoyolTuketimi = (wltp: number) => yuvarla(wltp * 1.25);
 // WLTP tüketimi yayımlanmamışsa menzilden: 1,15 şarj kaybı payı, 1,25 otoyol payı.
 export const menzildenTuketim = (brut: number, menzilKm: number) => yuvarla((brut / menzilKm) * 100 * 1.15 * 1.25);
+
+// Katalog yalnızca şarj noktasının gücünü ve %20–80 süresini veriyorsa: sunucu
+// ortalama gücü tepe gücün 0,65'i sayar (server/main.py), süre katalogdan kısa çıkmasın.
+export const etkinDcKw = (brut: number, dk20_80: number, noktaKw: number) =>
+  Math.min(noktaKw, Math.floor((kullanilabilirKwh(brut) * 0.6) / (dk20_80 / 60) / 0.65));
 
 export const ORNEK_ARAC: Arac = {
   id: 'ornek', ad: 'Örnek araç', bataryaKwh: 77, tuketimKwh100: 20, maksDcKw: 150, kaynak: null, dogrulama: null,
@@ -49,7 +54,20 @@ const RENAULT = 'https://www.renault.com.tr/elektrikli-araclar';
 const KIA = 'https://www.kia.com/tr/modeller/ev3/teknik-ozellikler.html';
 const EV3_NOT = 'Sayfadaki en yüksek WLTP tüketimi alındı.';
 
+const TOGG = 'https://trumore-cdn.togg.cloud';
+const TOGG_NOT = 'DC gücü katalogdaki %20–80 şarj süresine göre düşürüldü.';
+function togg(id: string, ad: string, brutKwh: number, wltp: number, ek = '') {
+  const dosya = id.startsWith('togg-t10x') ? 'ToggT10XKatalog.pdf' : 'ToggT10FKatalog.pdf';
+  return arac({ id, ad, brutKwh, wltp, dcKw: etkinDcKw(brutKwh, 26.5, 180), kaynak: `${TOGG}/${dosya}`, not: ek ? `${ek} ${TOGG_NOT}` : TOGG_NOT });
+}
+
 export const ARACLAR: Arac[] = [
+  togg('togg-t10x-standart', 'Togg T10X Standart Menzil', 52.4, 19.5),
+  togg('togg-t10x-uzun', 'Togg T10X Uzun Menzil', 89.6, 19.7),
+  togg('togg-t10x-4more', 'Togg T10X 4More', 89.6, 22.3),
+  togg('togg-t10f-standart', 'Togg T10F Standart Menzil', 52.4, 17.4, '19 inç tüketimi alındı.'),
+  togg('togg-t10f-uzun', 'Togg T10F Uzun Menzil', 89.6, 17.5, 'V1 ve V2 tüketiminin yükseği alındı.'),
+  togg('togg-t10f-4more', 'Togg T10F 4More', 89.6, 20.3),
   arac({ id: 'byd-atto2', ad: 'BYD Atto 2', brutKwh: 45.1, wltp: 16.0, dcKw: 65, kaynak: `${BYD}/atto2` }),
   arac({ id: 'byd-sealion7-rwd', ad: 'BYD Sealion 7 Design', brutKwh: 71.8, menzilKm: 440, dcKw: 150, kaynak: `${BYD}/sealion7` }),
   arac({ id: 'byd-sealion7-awd', ad: 'BYD Sealion 7 AWD Excellence', brutKwh: 91.3, menzilKm: 502, dcKw: 230, kaynak: `${BYD}/sealion7` }),

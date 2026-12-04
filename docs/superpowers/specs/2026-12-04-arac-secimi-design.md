@@ -23,7 +23,7 @@
 ## Doğrulama sırasında eklenen kurallar (yapanın kararı)
 - Okunan üretici sayfaları kapasitenin net mi brüt mü olduğunu yazmıyor: hepsi brüt sayılır (kullanılabilir = × 0,92).
 - Resmi WLTP tüketimi yoksa: tüketim = kapasite ÷ WLTP menzil × 100 × 1,15 (şarj kaybı payı), sonra × 1,25. Satırda "menzilden hesaplandı" yazar.
-- Togg ve Tesla için okunabilen resmi sayfalarda gereken değerler bulunamadı; tabloya girmedi.
+- Tesla için okunabilen resmi sayfada gereken değerler bulunamadı; tabloya girmedi. Togg değerleri resmi katalog PDF'lerinden alındı; DC gücü %20–80 şarj süresinden geri hesaplandı.
 
 ## Yapana bırakılan
 Dosya bölümlenmesi, doğrulama sınırları, ekran yerleşimi (mevcut bileşenlerle).
