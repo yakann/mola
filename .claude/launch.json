@@ -4,8 +4,30 @@
     {
       "name": "mola-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "app-mola", "run", "web", "--", "--port", "8081"],
+      "runtimeArgs": [
+        "--prefix",
+        "app-mola",
+        "run",
+        "web",
+        "--",
+        "--port",
+        "8081"
+      ],
       "port": 8081
+    },
+    {
+      "name": "mola-onizleme",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8082",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "app-mola/onizleme"
+      ],
+      "port": 8082
     }
   ]
 }
