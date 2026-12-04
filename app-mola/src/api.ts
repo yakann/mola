@@ -12,7 +12,13 @@ export async function planiCikar(t: Tercihler): Promise<Plan> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(t),
+  }).catch(() => {
+    throw new Error('Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.');
   });
-  if (!yanit.ok) throw new Error(`Plan çıkarılamadı (${yanit.status}).`);
+  if (!yanit.ok) {
+    // Sunucu nedeni Türkçe yazar ("detail" metni); yoksa durum kodunu göster.
+    const govde = await yanit.json().catch(() => null);
+    throw new Error(typeof govde?.detail === 'string' ? govde.detail : `Plan çıkarılamadı (${yanit.status}).`);
+  }
   return (await yanit.json()) as Plan;
 }

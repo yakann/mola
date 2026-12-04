@@ -59,7 +59,8 @@ export default function Ozet() {
 
   const molaSayisi = plan.duraklar.filter((d) => d.tur === 'sarj').length;
   const geziSayisi = plan.duraklar.filter((d) => d.tur === 'gezi').length;
-  const baslik = geziSayisi ? `${molaSayisi} mola ve ${geziSayisi} görülecek yer` : `${molaSayisi} mola`;
+  const molaMetni = molaSayisi ? `${molaSayisi} mola` : 'Şarj molası yok';
+  const baslik = geziSayisi ? `${molaMetni}${molaSayisi ? ' ve' : ','} ${geziSayisi} görülecek yer` : molaMetni;
 
   const panel = (
     <>
@@ -100,7 +101,7 @@ export default function Ozet() {
           </Yazi>
         ) : null}
         {plan.ornekVeri ? (
-          <Yazi style={{ fontSize: 13, color: renk.soluk }}>Örnek plan: sunucu bağlanınca gerçek hesapla değişecek.</Yazi>
+          <Yazi style={{ fontSize: 13, color: renk.soluk }}>Örnek plan: batarya, süre ve yemek bilgisi gerçek hesap değil. Yola çıkmadan istasyonları kontrol et.</Yazi>
         ) : null}
       </View>
 

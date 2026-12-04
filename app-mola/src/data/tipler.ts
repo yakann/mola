@@ -39,6 +39,14 @@ export type TuvaletYeri = {
   sapma: string;
 };
 
+export type YolUyarisi = {
+  id: string;
+  tur: 'calisma' | 'kaza';
+  yer: string;
+  ileriKm: number; // şu andan itibaren; eksi: geride kaldı
+  gecikmeDk: number | null; // bilinmiyorsa null
+};
+
 export type YemekOnerisi = {
   id: string;
   ad: string;
