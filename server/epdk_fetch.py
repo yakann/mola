@@ -2,20 +2,20 @@
 ve uygulamanın kullanacağı sade bir biçime çevirir.
 
 Kullanım:
-    python3 epdk_fetch.py                # gerekiyorsa çek, data/stations.json yaz
-    python3 epdk_fetch.py --force        # önbelleği yok say (kotaya dikkat!)
-    python3 epdk_fetch.py --show-keys    # ham kaydın alan adlarını göster
+    python epdk_fetch.py                # gerekiyorsa çek, data/stations.json yaz
+    python epdk_fetch.py --force        # önbelleği yok say (kotaya dikkat!)
+    python epdk_fetch.py --show-keys    # ham kaydın alan adlarını göster
 
 Yalnızca Python standart kütüphanesi kullanır.
 
-NOT: EPDK yanıtının alan adları burada kesin olarak bilinmiyor. normalize()
-bilinen/olası adları dener; ilk gerçek çekimden sonra --show-keys ile
-alanlara bakıp FIELD_CANDIDATES listesini netleştirin.
+Alan adları 2026-12-04 tarihli gerçek yanıta göredir. Yanıtta fiyat ve
+canlı doluluk alanı yok; il/ilçe ayrı alan değil, adresin sonundan okunuyor.
 """
 
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -31,20 +31,19 @@ MIN_AGE_SECONDS = 23 * 3600  # günde bir tam çekim: kotaya takılmamak için
 DROP_KEYS = {"sarjistasyonuisletmecisi"}
 
 FIELD_CANDIDATES = {
-    "id": ["id", "istasyonId", "sarjIstasyonuId", "kod", "istasyonKodu"],
-    "name": ["ad", "adi", "istasyonAdi", "sarjIstasyonuAdi", "name", "unvan"],
-    "brand": ["marka", "markaAdi", "sarjAgiIsletmecisi", "operator", "lisansSahibi"],
-    "lat": ["enlem", "latitude", "lat"],
-    "lon": ["boylam", "longitude", "lon", "lng"],
-    "city": ["il", "ilAdi", "sehir"],
-    "district": ["ilce", "ilceAdi"],
-    "address": ["adres", "acikAdres"],
+    "id": ["sarjIstasyonuNo"],
+    "name": ["sarjIstasyonuAdi"],
+    "brand": ["marka"],
+    "lat": ["enlem"],
+    "lon": ["boylam"],
+    "address": ["adres"],
+    "service": ["hizmetSekli"],  # HALKA_ACIK ya da OZEL
 }
-SOCKET_LIST_KEYS = ["soketler", "soketListesi", "uniteler", "sarjUniteleri", "sockets"]
+SOCKET_LIST_KEYS = ["soketler"]
 SOCKET_FIELDS = {
-    "type": ["soketTipi", "tip", "soketTuru", "standart", "type"],
-    "current": ["akimTipi", "acDc", "akim", "current"],
-    "kw": ["guc", "gucKw", "soketGucu", "kw", "power"],
+    "current": ["soketTipi"],  # AC ya da DC
+    "type": ["soketTuru"],     # AC_TYPE2, DC_CCS, DC_CHADEMO
+    "kw": ["soketGucu"],       # metin olarak kW
 }
 
 
@@ -65,49 +64,47 @@ def _to_float(v):
 
 
 def _records(payload):
-    """Yanıttaki istasyon listesini bulur (liste kökte ya da bir alanın içinde)."""
-    if isinstance(payload, list):
-        return payload
+    """Yanıttaki istasyon listesi: {"data": [...]}; çıplak listeyi de kabul eder."""
     if isinstance(payload, dict):
-        for v in payload.values():
-            if isinstance(v, list) and v and isinstance(v[0], dict):
-                return v
-            if isinstance(v, dict):
-                inner = _records(v)
-                if inner:
-                    return inner
-    return []
+        payload = payload.get("data")
+    return payload if isinstance(payload, list) else []
+
+
+def _il_ilce(address):
+    """"... Mahallesi X Sokağı No:1 Çankaya / ANKARA" -> ("ANKARA", "Çankaya")."""
+    head, sep, city = (address or "").rpartition("/")
+    words = head.split()
+    if not sep or not words or not re.fullmatch(r"[A-ZÇĞİÖŞÜÂÎÛ]+", city.strip()):
+        return None, None
+    return city.strip(), words[-1]
 
 
 def normalize(record):
+    if _pick(record, FIELD_CANDIDATES["service"]) == "OZEL":
+        return None  # halka açık olmayan istasyon yolcuya önerilmez
     lat = _to_float(_pick(record, FIELD_CANDIDATES["lat"]))
     lon = _to_float(_pick(record, FIELD_CANDIDATES["lon"]))
     if lat is None or lon is None or not (35 <= lat <= 43 and 25 <= lon <= 46):
         return None  # Türkiye sınırları dışında ya da konumsuz kayıt
     sockets = []
-    raw_sockets = _pick(record, SOCKET_LIST_KEYS) or []
-    if isinstance(raw_sockets, list):
-        for s in raw_sockets:
-            if not isinstance(s, dict):
-                continue
-            current = str(_pick(s, SOCKET_FIELDS["current"]) or "").upper()
-            stype = str(_pick(s, SOCKET_FIELDS["type"]) or "")
-            if not current:
-                current = "DC" if any(t in stype.upper() for t in ("CCS", "CHADEMO", "DC")) else "AC"
-            sockets.append({
-                "type": stype or None,
-                "current": "DC" if "DC" in current else "AC",
-                "kw": _to_float(_pick(s, SOCKET_FIELDS["kw"])),
-            })
+    for s in _pick(record, SOCKET_LIST_KEYS) or []:
+        current = str(_pick(s, SOCKET_FIELDS["current"]) or "").upper()
+        sockets.append({
+            "type": _pick(s, SOCKET_FIELDS["type"]),
+            "current": "DC" if current == "DC" else "AC",
+            "kw": _to_float(_pick(s, SOCKET_FIELDS["kw"])),
+        })
+    address = _pick(record, FIELD_CANDIDATES["address"])
+    city, district = _il_ilce(address)
     return {
         "id": str(_pick(record, FIELD_CANDIDATES["id"]) or f"{lat:.5f},{lon:.5f}"),
         "name": _pick(record, FIELD_CANDIDATES["name"]),
         "brand": _pick(record, FIELD_CANDIDATES["brand"]),
         "lat": lat,
         "lon": lon,
-        "city": _pick(record, FIELD_CANDIDATES["city"]),
-        "district": _pick(record, FIELD_CANDIDATES["district"]),
-        "address": _pick(record, FIELD_CANDIDATES["address"]),
+        "city": city,
+        "district": district,
+        "address": address,
         "sockets": sockets,
         "max_dc_kw": max((s["kw"] or 0 for s in sockets if s["current"] == "DC"), default=0),
     }
@@ -120,21 +117,46 @@ def fetch(force=False):
         if age < MIN_AGE_SECONDS:
             print(f"Önbellek {age / 3600:.1f} saatlik, yeniden çekilmiyor.")
             with open(RAW_PATH, encoding="utf-8") as f:
-                return json.load(f)
-    req = urllib.request.Request(EPDK_URL, headers={"Accept": "application/json",
-                                                    "User-Agent": "ev-yol-asistani/0.1"})
+                return scrub(json.load(f))
+    # Uç nokta GET + JSON gövde bekliyor ({} = filtresiz). Gövdesiz GET 400 döner.
+    req = urllib.request.Request(EPDK_URL, data=b"{}", method="GET",
+                                 headers={"Accept": "application/json",
+                                          "Content-Type": "application/json",
+                                          "User-Agent": "ev-yol-asistani/0.1"})
     try:
         with urllib.request.urlopen(req, timeout=120) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
+            body = resp.read()
     except urllib.error.HTTPError as e:
         if e.code == 429:
             sys.exit("EPDK kotası doldu (429). Yarın tekrar deneyin; önbellek korunuyor.")
         raise
+    try:
+        payload = scrub(json.loads(body.decode("utf-8-sig")))
+    except ValueError:
+        # Kota değerli: çözümlenemeyen yanıtı da kaybetme.
+        with open(RAW_PATH + ".bozuk", "wb") as f:
+            f.write(body)
+        sys.exit(f"Yanıt JSON olarak okunamadı; ham hali {RAW_PATH}.bozuk dosyasında.")
     tmp = RAW_PATH + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
     os.replace(tmp, RAW_PATH)  # yarım dosya kalmasın
     return payload
+
+
+def scrub(value):
+    """KVKK: işletmeci alanlarını (her derinlikte) diske yazmadan önce atar."""
+    if isinstance(value, dict):
+        return {k: scrub(v) for k, v in value.items() if not _is_personal(k)}
+    if isinstance(value, list):
+        return [scrub(v) for v in value]
+    return value
+
+
+def _is_personal(key):
+    # Ağ işletmecisi (lisanslı şirket) kalır; istasyon işletmecisi kişi olabilir.
+    k = key.lower().replace("_", "")
+    return k in DROP_KEYS or "istasyonuisletmeci" in k or "istasyonisletmeci" in k
 
 
 def main():
@@ -150,14 +172,13 @@ def main():
 
     stations = []
     for r in records:
-        r = {k: v for k, v in r.items() if k.lower() not in DROP_KEYS}
         st = normalize(r)
         if st:
             stations.append(st)
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         json.dump({"generated_at": int(time.time()), "count": len(stations),
                    "stations": stations}, f, ensure_ascii=False)
-    print(f"{len(records)} kayıt okundu, {len(stations)} istasyon {OUT_PATH} dosyasına yazıldı.")
+    print(f"{len(records)} kayıt okundu, {len(stations)} halka açık istasyon {OUT_PATH} dosyasına yazıldı.")
     if records and not stations:
         print("Hiç istasyon çözümlenemedi: --show-keys ile alan adlarına bakın.")
 

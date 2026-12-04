@@ -1,0 +1,35 @@
+# Notlar
+
+## 1. EPDK verisi (4 Aralık 2026)
+
+### Ne yapıldı
+- `python server/epdk_fetch.py --show-keys` çalıştırıldı. Bu bilgisayarda komut `python`; `python3` yok.
+- İlk istek **400 Bad Request** döndü. Nedeni: uç nokta, gövdesinde `{}` olan bir **GET** bekliyor. Bunu açık kaynak istemcilerden öğrendim (resmi belge bulamadım: github.com/fuhayer/evnavi-epdk-data, github.com/alierenozzy/sarj-data). İstek düzeltildi, **ikinci istek başarılı** oldu. EPDK'ya toplam 2 istek gitti, yalnızca 1 tam indirme yapıldı.
+- Yanıt `server/data/` altında saklanıyor (git'e girmiyor). Sonraki çalıştırmalar 23 saat boyunca önbellekten okuyor.
+
+### Gerçek alanlar
+Üst düzey: `statusCode, statusDescription, message, columnNames, numRows, result, elapsedTime, errors, data`
+
+İstasyon: `sarjIstasyonuNo, sarjIstasyonuAdi, marka, adres, enlem, boylam, hizmetSekli (HALKA_ACIK | OZEL), yesilSarjIstasyonuMu, sarjAgiIsletmecisiUnvan, sarjAgiIsletmecisiLisansNo, olumluGorusVerenDagitimSirketiLisansNo, olumluGorusVerenDagitimSirketiLisansUnvani, dagitimSirketiOlumluGorusBelgeNumarasi, soketler` (`columnNames` içinde ayrıca `sarjIstasyonuIsletmecisi` var; kişi adı olabildiği için diske yazılmadan atılıyor)
+
+Soket: `soketNo, soketTipi (AC | DC), soketTuru (AC_TYPE2 | DC_CCS | DC_CHADEMO), soketGucu (metin, kW)`
+
+### Fiyat ve soket durumu
+- **Fiyat alanı yok.**
+- **Canlı doluluk / soket durumu alanı yok.**
+
+### Sayılar
+- 17.349 kayıt; 13.340 halka açık (4.009 özel istasyon elendi).
+- 50.887 soket: 28.600 AC, 22.287 DC (63'ü CHAdeMO).
+- Halka açıkların 8.137'sinde DC var, 6.325'inde en az 100 kW.
+
+### `normalize()` değişiklikleri
+- `FIELD_CANDIDATES` gerçek adlara indirildi. Eski kodda `soketTipi` soket türü sanılıyordu; aslında AC/DC bilgisi.
+- Özel (`OZEL`) istasyonlar eleniyor.
+- İl/ilçe ayrı alan değil; adresin sonundaki `İlçe / İL` kısmından okunuyor. 81 il çözümleniyor, 11 istasyonda il boş. İki kelimelik ilçe adlarında yalnızca son kelime alınır.
+- KVKK: işletmeci kişi alanı ham önbelleğe de yazılmıyor.
+- Testler gerçek biçime göre yenilendi (`cd server; python -m unittest test_corridor`, 5 test geçiyor).
+
+### Dikkat
+- Güç değerlerinde şüpheliler var (DC 720 kW, AC 120 kW gibi). Uygulamada araç gücüyle sınırlamak gerekir.
+- İstanbul–Ankara koridorunda (OSRM demo sunucusu, 2 km, ≥100 kW) 430 istasyon çıkıyor.

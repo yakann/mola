@@ -1,19 +1,31 @@
-"""İnternetsiz test: sahte EPDK kayıtları ve İstanbul-Ankara benzeri bir rota."""
+"""İnternetsiz test: gerçek EPDK biçiminde sahte kayıtlar ve İstanbul-Ankara benzeri bir rota."""
 
 import unittest
 
 from corridor import stations_along
-from epdk_fetch import _records, normalize
+from epdk_fetch import _records, normalize, scrub
 
-FAKE_PAYLOAD = {"sonuc": [
-    {"istasyonId": 1, "istasyonAdi": "Bolu Dağı Tesisi", "marka": "ZES", "enlem": "40.75", "boylam": "31.60",
-     "il": "Bolu", "sarjIstasyonuIsletmecisi": "Ahmet Yılmaz",
-     "soketler": [{"soketTipi": "CCS2", "akimTipi": "DC", "guc": "180"}, {"soketTipi": "Type 2", "akimTipi": "AC", "guc": "22"}]},
-    {"istasyonId": 2, "istasyonAdi": "Düzce AVM", "marka": "Eşarj", "enlem": "40.84", "boylam": "31.16",
-     "il": "Düzce", "soketler": [{"soketTipi": "Type 2", "akimTipi": "AC", "guc": "22"}]},
-    {"istasyonId": 3, "istasyonAdi": "Uzak İstasyon", "marka": "Trugo", "enlem": "41.50", "boylam": "33.00",
-     "il": "Kastamonu", "soketler": [{"soketTipi": "CCS2", "guc": "120"}]},
-    {"istasyonId": 4, "istasyonAdi": "Konumsuz", "marka": "X", "enlem": "", "boylam": ""},
+
+def _istasyon(no, ad, marka, enlem, boylam, adres, soketler, hizmet="HALKA_ACIK"):
+    return {"sarjIstasyonuNo": no, "sarjIstasyonuAdi": ad, "marka": marka, "enlem": enlem,
+            "boylam": boylam, "adres": adres, "hizmetSekli": hizmet, "soketler": soketler,
+            "sarjAgiIsletmecisiUnvan": "[ŞİRKET UNVANI]", "sarjIstasyonuIsletmecisi": "[KİŞİ ADI]"}
+
+
+def _soket(tipi, turu, guc):
+    return {"soketNo": "SKT/0", "soketTipi": tipi, "soketTuru": turu, "soketGucu": guc}
+
+
+FAKE_PAYLOAD = {"statusCode": 200, "errors": [], "data": [
+    _istasyon("ŞRJ/1", "Bolu Dağı Tesisi", "A", 40.75, 31.60, "Örnek Caddesi No:1 Merkez / BOLU",
+              [_soket("DC", "DC_CCS", "180"), _soket("AC", "AC_TYPE2", "22")]),
+    _istasyon("ŞRJ/2", "Düzce AVM", "B", 40.84, 31.16, "Örnek Sokağı Kaynaşlı / DÜZCE",
+              [_soket("AC", "AC_TYPE2", "22")]),
+    _istasyon("ŞRJ/3", "Uzak İstasyon", "C", 41.50, 33.00, "adres eğik çizgisiz",
+              [_soket("DC", "DC_CHADEMO", "120")]),
+    _istasyon("ŞRJ/4", "Konumsuz", "X", None, None, "", []),
+    _istasyon("ŞRJ/5", "Özel Otopark", "X", 40.80, 31.40, "Merkez / BOLU",
+              [_soket("DC", "DC_CCS", "300")], hizmet="OZEL"),
 ]}
 
 # Basit rota: İstanbul -> Düzce -> Bolu -> Ankara
@@ -25,10 +37,24 @@ class Tests(unittest.TestCase):
         self.stations = [s for s in (normalize(r) for r in _records(FAKE_PAYLOAD)) if s]
 
     def test_normalize(self):
-        self.assertEqual(len(self.stations), 3)  # konumsuz kayıt elendi
+        self.assertEqual(len(self.stations), 3)  # konumsuz ve özel istasyon elendi
         bolu = self.stations[0]
+        self.assertEqual(bolu["id"], "ŞRJ/1")
+        self.assertEqual((bolu["city"], bolu["district"]), ("BOLU", "Merkez"))
+        self.assertEqual(bolu["sockets"][0], {"type": "DC_CCS", "current": "DC", "kw": 180.0})
+        self.assertEqual(bolu["sockets"][1], {"type": "AC_TYPE2", "current": "AC", "kw": 22.0})
         self.assertEqual(bolu["max_dc_kw"], 180)
-        self.assertEqual(self.stations[2]["sockets"][0]["current"], "DC")  # CCS'ten çıkarıldı
+        self.assertEqual((self.stations[2]["city"], self.stations[2]["district"]), (None, None))
+
+    def test_city_only_from_province_suffix(self):
+        kayit = _istasyon("ŞRJ/9", "x", "x", 40.0, 30.0, "Cadde No:21/C ( Ada: - , Pafta: - )", [])
+        self.assertIsNone(normalize(kayit)["city"])
+
+    def test_personal_fields_never_kept(self):
+        temiz = scrub(FAKE_PAYLOAD)
+        self.assertNotIn("sarjIstasyonuIsletmecisi", temiz["data"][0])
+        self.assertIn("sarjAgiIsletmecisiUnvan", temiz["data"][0])
+        self.assertNotIn("[KİŞİ ADI]", str(self.stations))
 
     def test_corridor_order_and_filter(self):
         hits, total = stations_along(ROUTE, self.stations, max_km=3)
