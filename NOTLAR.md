@@ -82,11 +82,47 @@ Depo bu oturumda açıldı (`main`). Her adım ayrı commit: `git log --oneline`
 - Bunun için `app.json`'da `asyncRoutes` kapatıldı (web paketi tek dosya).
 - Tarayıcı adres çubuğu ekranlarla birlikte değişmez; paylaşılan bağlantı hep Planla'dan açılır.
 
+## 6. Sunucu (FastAPI)
+
+### Ne yapıldı
+- `server/main.py`: `POST /plan` (gövde: uygulamadaki `Tercihler`, yanıt: `Plan`, `ornekVeri: true`) ve `POST /stations/corridor` (`rota` ya da `baslangic`+`bitis`; `maxKm`, `yalnizDc`, `minKw`).
+- İstasyonlar yalnızca `server/data/stations.json` dosyasından; EPDK çağrılmıyor.
+- Kurulum ve çalıştırma (`server/` içinde): `python -m pip install -r requirements.txt`, sonra `python -m uvicorn main:app --port 8000`.
+- Uygulamayı bağlamak: `app-mola/.env` içine `EXPO_PUBLIC_API_URL=http://localhost:8000`. Deneme için oluşturup sildim; dosya durursa tek dosyalık önizleme de bu adresi gömer.
+- CORS: `localhost` ve `127.0.0.1` (her port); başka adresler `MOLA_CORS` ortam değişkeniyle.
+- KVKK: rota saklanmıyor, istek gövdesi günlüğe yazılmıyor. Koordinatlar adres satırına düşmesin diye `/stations/corridor` de POST.
+
+### Örnek plan nasıl kuruluyor
+- Yer adı dış servise sorulmuyor: istasyon verisindeki il/ilçenin orta noktası ("Kaleiçi" ilçe olmadığı için Antalya geneli).
+- Rotadan en çok 2 km (kuş uçuşu), en az 100 kW DC. Örnek araç: 77 kWh, ~20 kWh/100 km, çıkış %85, hedef %70, varış en az %20, güç en çok 150 kW.
+- İstasyon adları ve km'ler EPDK verisinden; batarya ve şarj süresi bu sabitlerden; yemek, görülecek yer, fiyat yer tutucu; `toplamDk` boş.
+- Menzil içinde istasyon yoksa plan uydurulmuyor, hata dönüyor.
+
+### Takıldığım yerler
+- FastAPI 0.165.1, `opentelemetry-api` 1.46.0 ile her istekte `TypeError` veriyor; `requirements.txt` içinde `<1.46` sabitlendi. Paketler genel Python'a kuruldu (sanal ortam yok).
+- `.claude/launch.json` dosyasına sunucu girdisi ekleyen komutu izin denetimi reddetti; dosyaya dokunulmadı. Denemede sunucuyu uygulamanın Terminal panelinde çalıştırıp sonra kapattım.
+- Testlerde `httpx` için kullanımdan kalkma uyarısı çıkıyor (Starlette `httpx2` öneriyor).
+
+## 7. Yol çalışması uyarısı
+- Yolda ekranında sonraki mola tabelasının altında sarı çerçeveli kutu; yalnızca önümüzdeki en yakın uyarı. Veri örnek: `[YOL KESİMİ]`, 22 km, gecikme bilinmiyor.
+- Sunucu planında gerçek istasyon adı göründüğü için sabit "48 km · 32 dk · %54 · %41 · 12 km" değerleri kaldırıldı: ekran planın çıkış anını gösteriyor (yoldaki km, çıkışta %85, plandaki varış yüzdesi). Bölüm 3'teki ilgili sınır geçersiz.
+- Şarj molası gerekmeyen planlar için Özet ve Yolda metinleri eklendi; sunucunun hata nedeni Planla ekranında Türkçe görünüyor.
+
+## 8. Kontrol (sunucuyla)
+- `cd server; python -m unittest`, `npm --prefix app-mola test`, `npm --prefix app-mola run typecheck`: geçiyor.
+- Web: İstanbul, Kadıköy → Antalya, Kaleiçi: Planla → Özet → Yola çık; 664 km, 3 şarj molası, varışta tahmini %44. Yolda ekranı telefon genişliğinde bakıldı, konsolda hata yok. Bilinmeyen yer hata mesajı veriyor. Rota OSRM demo sunucusundan.
+
+### Sunucuda eksikler
+- Yedek istasyon yok (`Plan` biçiminde alanı da yok).
+- Sapma kuş uçuşu: karşı yöndeki ya da otoyoldan çıkış gerektiren istasyon seçilebilir.
+- "En ucuz şarj" ve "Dinlenme tesisi" seçimleri planı etkilemiyor.
+
 ## Karar bekleyenler
 1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.
 2. **Google Maps anahtarı:** Harita şu an şematik. Anahtar oluşturup `app-mola/.env` içine yazman gerekiyor.
 3. **Fiyatlar:** EPDK'da yok. Elle girilecek tablo için hangi ağlarla başlayalım?
-4. **GOREV.md'de olup bu istekte sayılmayanlar yapılmadı:** `server/` için FastAPI (`/plan`, `/stations/corridor`) ve Yolda ekranında yol çalışması uyarısı.
+4. **Sunucu girdisi:** `.claude/launch.json` dosyasına `mola-sunucu` eklensin mi? (`python -m uvicorn main:app --app-dir server --port 8000`)
+
 ## Diğer
 - `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
 - `.claude/launch.json`: `mola-web` (geliştirme) ve `mola-onizleme` (tek dosyayı yerelde sunar).
