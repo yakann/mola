@@ -87,8 +87,6 @@ Depo bu oturumda açıldı (`main`). Her adım ayrı commit: `git log --oneline`
 2. **Google Maps anahtarı:** Harita şu an şematik. Anahtar oluşturup `app-mola/.env` içine yazman gerekiyor.
 3. **Fiyatlar:** EPDK'da yok. Elle girilecek tablo için hangi ağlarla başlayalım?
 4. **GOREV.md'de olup bu istekte sayılmayanlar yapılmadı:** `server/` için FastAPI (`/plan`, `/stations/corridor`) ve Yolda ekranında yol çalışması uyarısı.
-5. **CLAUDE.md güncel değil:** uygulama artık `app-mola/` altında, komut `python`, "ilk iş" (EPDK alanları) bitti. Dosyaya dokunmadım.
-
 ## Diğer
 - `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
 - `.claude/launch.json`: `mola-web` (geliştirme) ve `mola-onizleme` (tek dosyayı yerelde sunar).

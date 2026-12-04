@@ -19,16 +19,24 @@ Türkiye'deki EV sürücüleri için: rotaya ve araca göre şarj duraklarını 
 - "Tuvalet" butonu (Yolda ekranındaki "Mola" yerine): önümüzdeki yerleri dakika olarak gösterir; adaylar akaryakıt istasyonu, otoyol tesisi, cami, AVM. Veri: OSM (Geofabrik Türkiye dökümü) + Google açılış saatleri; temizlik bilgisi kullanıcı bildirimiyle.
 
 ## Veri
-- İstasyonlar: EPDK API `https://apigateway.epdk.gov.tr/sarjIstasyonlari/` — anahtarsız, kota çok sıkı (günde ~1 tam indirme, aşınca 429). Uygulama doğrudan çağırmaz; sunucu günde bir çeker ve saklar (`server/epdk_fetch.py`).
-- Fiyat ve canlı doluluk EPDK API'sinde yok gibi (açık kaynak projelere göre). İLK İŞ: `python3 server/epdk_fetch.py --show-keys` ile gerçek alanlara bak; `normalize()` içindeki alan adlarını düzelt.
+- İstasyonlar: EPDK API `https://apigateway.epdk.gov.tr/sarjIstasyonlari/` — anahtarsız, **gövdesi `{}` olan GET** ister (gövdesiz istek 400). Kota çok sıkı (günde ~1 tam indirme, aşınca 429). Uygulama doğrudan çağırmaz; sunucu günde bir çeker ve saklar (`server/epdk_fetch.py` → `server/data/`, git'e girmez). Deneme için yeniden çekme; önbelleği kullan.
+- EPDK yanıtında **fiyat ve canlı doluluk alanı yok** (4 Aralık 2026 çekimiyle doğrulandı). Alanlar: `sarjIstasyonuNo, sarjIstasyonuAdi, marka, adres, enlem, boylam, hizmetSekli, soketler[soketTipi=AC|DC, soketTuru, soketGucu]`. Özel (`OZEL`) istasyonlar elenir; il/ilçe adresin sonundan okunur. Ayrıntı: NOTLAR.md.
 - Operatör sitelerinden kazıma yapma (hukuki risk). Fiyatlar başta elle, "son doğrulama tarihi" ile.
 - KVKK: işletmeci alanında kişi adı olabilir, saklanmıyor. Konum kişisel veri; rotaları sunucuda saklama.
 - Rota: `server/corridor.py` şu an OSRM genel demo sunucusunu kullanıyor — yalnızca prototip. Üründe kendi OSRM/Valhalla sunucumuz.
 - Ücretsiz katman tuzakları: Open-Meteo ve GraphHopper bulutun ücretsiz katmanı ticari kullanıma kapalı; Nominatim genel sunucusunda yazarken öneri yasak.
 
-## Klasördeki taslak kod (çalıştırılmadı, test edilmedi)
-- `server/`: EPDK çekme, rota koridoru süzme, internetsiz testler (`python3 -m unittest test_corridor` geçiyor).
-- `app/`, `src/`: Expo Router taslağı — Planla, Özet, Yolda ekranları, tema, Tabela bileşeni, örnek veri. `app/aciktim.tsx` eksik. Paketler kurulmadı; projeyi `npx create-expo-app` ile kurup bu dosyaları taşımak ve sürümleri `npx expo install` ile eşlemek gerekiyor.
+## Kod ve komutlar
+Bu bilgisayarda Python komutu `python` (`python3` yok).
+
+- `app-mola/`: Expo uygulaması (SDK 58). Ekranlar `app/` (Planla, Özet, Yolda, Acıktım, Tuvalet), ortak kod `src/`. Şimdilik örnek veriyle çalışır; harita şematik. Paket eklerken `npx expo install`.
+  - Geliştirme: `npm --prefix app-mola run web`
+  - Kontrol: `npm --prefix app-mola test` ve `npm --prefix app-mola run typecheck`
+  - Tek dosyalık web önizlemesi: `npm --prefix app-mola run onizleme` → `app-mola/onizleme/index.html`
+  - `.env` dosyası `app-mola/` içinde (örnek: `app-mola/.env.example`).
+- `server/`: EPDK çekme ve rota koridoru süzme. Testler: `cd server` içinde `python -m unittest`.
+- Önizleme adresi (yalnızca sahibine açık): https://claude.ai/artifact/Dk2sM7QLe7yprrqrewoEQL
+- Yapılanlar, bilinen sınırlar ve "Karar bekleyenler": NOTLAR.md.
 
 ## Çalışma tarzı
 - Kullanıcıyla Türkçe konuş.
