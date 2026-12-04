@@ -128,7 +128,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 - Togg (T10X ve T10F, standart / uzun menzil / 4More): resmi katalog PDF'lerinden (`trumore-cdn.togg.cloud`, teknik veriler sayfası, kullanıcı onayıyla indirildi, depoya girmedi). Kapasite brüt diye yazıyor (52,4 / 89,6 kWh), tüketim resmi WLTP. Katalog 180 kW'ı şarj noktası gücü olarak veriyor; araç DC gücü %20–80 = 26,5 dk süresinden geri hesaplandı (standart 100, uzun menzil 172 kW).
 - **Tabloda yok:** Tesla ve Volvo (site 403), KGM ve Mini (site açılmadı), Atto 3 (kWh yok), Seal ve Inster (DC gücü yok).
 - Denendi (web, telefon boyutu): BYD Atto 2 seçimi sayfa yenilenince duruyor ve istekte gidiyor; İstanbul→Antalya 7 şarj molası, varış %22 (geçici 8001 sunucusuyla). Elle girişte aralık dışı değer reddedildi, "77,4" kabul edildi.
-- Sınır: şarj hedefi her araçta %70, küçük bataryada mola sayısı artıyor. Sunucusuz örnek veri modunda araç planı değiştirmez. Önizleme adresi yeniden yayınlanmadı.
+- Sınır: şarj hedefi her araçta %70, küçük bataryada mola sayısı artıyor. Sunucusuz örnek veri modunda araç planı değiştirmez. Önizleme adresi araç seçimiyle yeniden yayınlandı (4 Aralık 2026, sunucusuz örnek veri: araç seçilebiliyor ama plan değişmiyor); yerelde Togg seçimi → Planla → Özet denendi, konsol hatası görülmedi.
 
 ## Karar bekleyenler
 1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.
