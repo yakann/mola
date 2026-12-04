@@ -81,6 +81,7 @@ Depo bu oturumda açıldı (`main`). Her adım ayrı commit: `git log --oneline`
 - Tek dosya yerel sunucuda uçtan uca denendi (konsol hatası yok). **claude.ai çerçevesi içinde açılışı ben göremedim**; ilk açışta kontrol et.
 - Bunun için `app.json`'da `asyncRoutes` kapatıldı (web paketi tek dosya).
 - Tarayıcı adres çubuğu ekranlarla birlikte değişmez; paylaşılan bağlantı hep Planla'dan açılır.
+- 2026-12-04, ikinci yayın (`2e9e185` sürümü, yol çalışması uyarısı dahil, sunucusuz örnek veri): yerelde telefon boyutunda Planla → Özet → Yolda → Tuvalet / Acıktım denendi, Yolda ve Acıktım'da konsol hatası görülmedi.
 
 ## 6. Sunucu (FastAPI)
 
