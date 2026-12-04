@@ -1,6 +1,6 @@
 import Svg, { Path, Rect } from 'react-native-svg';
 
-export type IkonAdi = 'simsek' | 'yemek' | 'kahve' | 'mola' | 'gezi' | 'mikrofon' | 'geri' | 'yukari';
+export type IkonAdi = 'simsek' | 'yemek' | 'kahve' | 'mola' | 'gezi' | 'mikrofon' | 'geri' | 'yukari' | 'tuvalet';
 
 const yollar: Record<IkonAdi, string> = {
   simsek: 'M13 2 4 14h7l-1 8 9-12h-7z',
@@ -11,6 +11,7 @@ const yollar: Record<IkonAdi, string> = {
   mikrofon: 'M5 11a7 7 0 0 0 14 0M12 18v3',
   geri: 'M15 6l-6 6 6 6',
   yukari: 'M7 20V9l5-5 5 5M12 4v16',
+  tuvalet: 'M6 3h.01M6 7a2 2 0 0 0-2 2v5h1v7h2v-7h1V9a2 2 0 0 0-2-2zM18 3h.01M18 7l-3 8h2v6h2v-6h2zM12 3v18',
 };
 
 export function Ikon({ ad, boyut = 24, renk = '#FFFFFF', kalinlik = 2 }: { ad: IkonAdi; boyut?: number; renk?: string; kalinlik?: number }) {

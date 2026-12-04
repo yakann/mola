@@ -1,6 +1,6 @@
 // ÖRNEK VERİ: sunucu bağlanana kadar ekranları doldurmak için.
 // Tesis adları ve fiyatlar bilinçli olarak yer tutucu bırakıldı.
-import type { Plan, YemekOnerisi } from './tipler';
+import type { Plan, TuvaletYeri, YemekOnerisi } from './tipler';
 import type { Tercihler } from '../state/plan';
 
 export function ornekPlan(t: Tercihler): Plan {
@@ -48,5 +48,14 @@ export function ornekYemekOnerileri(sarjDa: boolean): YemekOnerisi[] {
     { id: 'y4', ad: '[RESTORAN ADI]', tur: 'Köy kahvaltısı', ileriKm: 12, sapma: '+4 dk' },
     { id: 'y1', ad: '[TESİS ADI]', tur: 'Yöresel ev yemekleri', ileriKm: 18, sapma: '+3 dk' },
     { id: 'y5', ad: '[RESTORAN ADI]', tur: 'Pide, lahmacun', ileriKm: 27, sapma: '+5 dk' },
+  ];
+}
+
+export function ornekTuvaletler(): TuvaletYeri[] {
+  return [
+    { id: 't1', ad: '[İSTASYON ADI]', tur: 'akaryakit', dakika: 6, sapma: 'rota üstünde' },
+    { id: 't2', ad: '[CAMİ ADI]', tur: 'cami', dakika: 11, sapma: '+4 dk sapma' },
+    { id: 't3', ad: '[TESİS ADI]', tur: 'otoyol-tesisi', dakika: 19, sapma: 'rota üstünde' },
+    { id: 't4', ad: '[AVM ADI]', tur: 'avm', dakika: 34, sapma: '+7 dk sapma' },
   ];
 }

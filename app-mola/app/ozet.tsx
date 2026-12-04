@@ -11,7 +11,6 @@ import type { Durak } from '../src/data/tipler';
 import { renk } from '../src/theme';
 
 const beyaz = { color: renk.beyaz };
-const yerTutucu = (v: number | null, ek = '') => (v == null ? `[?]${ek}` : `${v}${ek}`);
 
 function DurakTabelasi({ d }: { d: Durak }) {
   if (d.tur === 'gezi' && d.gezi) {
@@ -82,7 +81,7 @@ export default function Ozet() {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
           <Yazi kalinlik="ekstra" style={{ fontSize: 22 }}>{baslik}</Yazi>
           <Yazi style={{ fontSize: 14, color: renk.soluk }}>
-            {yerTutucu(plan.toplamKm, ' km')} · şarj ₺{yerTutucu(plan.sarjTutariTl)}
+            {plan.toplamKm ?? '[KM]'} km · şarj ₺{plan.sarjTutariTl ?? '[TUTAR]'}
           </Yazi>
         </View>
         <View style={{ gap: 12 }}>
@@ -92,7 +91,7 @@ export default function Ozet() {
         </View>
         {plan.varisYuzde != null ? (
           <Yazi style={{ fontSize: 14, color: renk.soluk }}>
-            Varışta tahmini batarya: %{plan.varisYuzde}
+            {plan.nereye.split(',').pop()?.trim()} varışında tahmini batarya: %{plan.varisYuzde}
           </Yazi>
         ) : null}
         {plan.ornekVeri ? (

@@ -41,7 +41,7 @@ export function RotaHaritasi({ duraklar, nereden, nereye }: { duraklar: Durak[] 
             <G key={d.id}>
               <Rect x={n.x - 13} y={n.y - 13} width={26} height={26} rx={6} fill={renk[d.tur]} stroke={renk.beyaz} strokeWidth={3} />
               <SvgText x={n.x + 24} y={n.y + 5} fontSize={15} fontWeight="700" fill={renk.asfalt}>
-                {d.tur === 'gezi' ? 'Görülecek yer' : `Mola`}
+                {d.tur === 'gezi' ? 'Görülecek yer' : `Mola ${duraklar!.slice(0, i + 1).filter((x) => x.tur === 'sarj').length}`}
               </SvgText>
             </G>
           );

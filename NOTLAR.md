@@ -33,3 +33,14 @@ Soket: `soketNo, soketTipi (AC | DC), soketTuru (AC_TYPE2 | DC_CCS | DC_CHADEMO)
 ### Dikkat
 - Güç değerlerinde şüpheliler var (DC 720 kW, AC 120 kW gibi). Uygulamada araç gücüyle sınırlamak gerekir.
 - İstanbul–Ankara koridorunda (OSRM demo sunucusu, 2 km, ≥100 kW) 430 istasyon çıkıyor.
+
+## 2. Expo projesi ve eksik ekranlar
+
+### Ne yapıldı
+- `npx create-expo-app@latest app-mola --template blank-typescript` (Expo SDK 58); paketler `npx expo install` ile eklendi. Taslak `app/`, `src/`, `app.json`, `.env.example` → `app-mola/`.
+- Şablonun getirdiği `App.tsx`, `index.ts`, `LICENSE` ve `.claude/settings.json` (bir Claude eklentisini açıyordu) silindi.
+- **Acıktım** (`app-mola/app/aciktim.tsx`): "Şarj da olsun mu?" seçimi, mavi + yeşil tabela önerileri. Öneriye dokununca Yolda ekranında "senin seçtiğin" mola olarak görünür; "Vazgeç, plana dön" ile geri alınır.
+- **Tuvalet** (`app-mola/app/tuvalet.tsx`): "Mola" düğmesinin yerine; yalnızca önümüzdeki yerler, dakikaya göre sıralı.
+- Henüz yapılmamış düğmeler (Kahve, Şarj, Sesli sor, araç "Değiştir") dokununca "henüz hazır değil" diyor.
+- Tasarımdan bilinçli sapma: "2. molayı atlarsın" → "atlayabilirsin" (batarya konusunda tutucu dil kuralı).
+- Kontrol: `npm test` (2 test), `npm run typecheck`, `npx expo-doctor` (20/20).

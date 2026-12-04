@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
-import type { Plan } from '../data/tipler';
+import type { Plan, YemekOnerisi } from '../data/tipler';
 
 export type YemekYeri = 'sarjla-ayni' | 'iyi-bir-yer';
 
@@ -28,16 +28,23 @@ type Durum = {
   guncelle: (degisiklik: Partial<Tercihler>) => void;
   plan: Plan | null;
   setPlan: (p: Plan | null) => void;
+  araMola: YemekOnerisi | null; // yolda "Acıktım" ile seçilen yer
+  setAraMola: (y: YemekOnerisi | null) => void;
 };
 
 const PlanContext = createContext<Durum | null>(null);
 
 export function PlanProvider({ children }: { children: ReactNode }) {
   const [tercihler, setTercihler] = useState<Tercihler>(varsayilan);
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const [plan, planiYaz] = useState<Plan | null>(null);
+  const [araMola, setAraMola] = useState<YemekOnerisi | null>(null);
+  const setPlan = (p: Plan | null) => {
+    planiYaz(p);
+    setAraMola(null); // yeni plan, eski ara molayı geçersiz kılar
+  };
   const guncelle = (d: Partial<Tercihler>) => setTercihler((t) => ({ ...t, ...d }));
   return (
-    <PlanContext.Provider value={{ tercihler, guncelle, plan, setPlan }}>{children}</PlanContext.Provider>
+    <PlanContext.Provider value={{ tercihler, guncelle, plan, setPlan, araMola, setAraMola }}>{children}</PlanContext.Provider>
   );
 }
 

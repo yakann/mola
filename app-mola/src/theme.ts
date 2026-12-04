@@ -23,3 +23,4 @@ export const yazi = {
 } as const;
 
 export const dokunma = 44; // en küçük dokunma alanı
+export const telefonGenisligi = 480; // yolda ekranları geniş pencerede bu genişlikte ortalanır

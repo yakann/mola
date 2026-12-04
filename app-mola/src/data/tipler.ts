@@ -29,6 +29,16 @@ export type Plan = {
   ornekVeri: boolean; // true: gerçek hesap değil, ekranı doldurmak için örnek
 };
 
+export type TuvaletTuru = 'akaryakit' | 'otoyol-tesisi' | 'cami' | 'avm';
+
+export type TuvaletYeri = {
+  id: string;
+  ad: string;
+  tur: TuvaletTuru;
+  dakika: number; // şu andan itibaren; eksi: geride kaldı
+  sapma: string;
+};
+
 export type YemekOnerisi = {
   id: string;
   ad: string;

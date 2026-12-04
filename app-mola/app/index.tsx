@@ -4,7 +4,7 @@ import { TextInput, View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { WebKabuk } from '../src/components/WebKabuk';
 import { RotaHaritasi } from '../src/components/RotaHaritasi';
-import { AnahtarSatiri, AnaButon, IkiliSecici, Yazi } from '../src/components/Ogeler';
+import { AnahtarSatiri, AnaButon, Bildirim, IkiliSecici, Yazi } from '../src/components/Ogeler';
 import { usePlan, type YemekYeri } from '../src/state/plan';
 import { planiCikar } from '../src/api';
 import { renk, yazi } from '../src/theme';
@@ -32,6 +32,7 @@ export default function Planla() {
   const router = useRouter();
   const [hata, setHata] = useState<string | null>(null);
   const [bekliyor, setBekliyor] = useState(false);
+  const [aracNotu, setAracNotu] = useState<string | null>(null);
 
   async function planla() {
     if (!t.nereden.trim() || !t.nereye.trim()) {
@@ -62,10 +63,12 @@ export default function Planla() {
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: -8 }}>
         <Yazi style={{ fontSize: 15 }}>[ARAÇ MODELİ] · 77 kWh · şimdi %85</Yazi>
-        <Pressable accessibilityRole="link" style={{ paddingVertical: 10 }}>
+        <Pressable onPress={() => setAracNotu('Araç seçimi henüz hazır değil.')} accessibilityRole="button" style={{ paddingVertical: 10 }}>
           <Yazi kalinlik="orta" style={{ fontSize: 15, color: renk.sarj }}>Değiştir</Yazi>
         </Pressable>
       </View>
+
+      <Bildirim metin={aracNotu} />
 
       <View style={{ gap: 10 }}>
         <Yazi kalinlik="ekstra" style={{ fontSize: 18 }}>Yolda neler olsun?</Yazi>

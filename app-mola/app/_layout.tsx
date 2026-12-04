@@ -35,6 +35,7 @@ export default function RootLayout() {
         <Stack.Screen name="ozet" options={{ title: 'Plan özeti' }} />
         <Stack.Screen name="yolda" options={{ title: 'Yolda' }} />
         <Stack.Screen name="aciktim" options={{ title: 'Acıktım' }} />
+        <Stack.Screen name="tuvalet" options={{ title: 'Tuvalet' }} />
       </Stack>
     </PlanProvider>
   );

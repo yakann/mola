@@ -88,3 +88,13 @@ export function AnaButon({ etiket, href, onPress }: { etiket: string; href?: Hre
   );
   return href ? <Link href={href} asChild>{icerik}</Link> : icerik;
 }
+
+// Henüz yapılmamış bir düğmeye basınca kısa açıklama: dokunuş sessiz kalmasın.
+export function Bildirim({ metin, koyu = false }: { metin: string | null; koyu?: boolean }) {
+  if (!metin) return null;
+  return (
+    <View accessibilityLiveRegion="polite" role="status">
+      <Yazi style={{ fontSize: 14, textAlign: 'center', color: koyu ? renk.koyuSoluk : renk.soluk }}>{metin}</Yazi>
+    </View>
+  );
+}
