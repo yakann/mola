@@ -30,6 +30,7 @@ CIKIS_YUZDE = 85           # uygulamadaki "şimdi %85" ile aynı
 SARJ_HEDEF_YUZDE = 70
 EN_AZ_VARIS_YUZDE = 20     # tutucu: %15'in altına hiç düşülmesin diye pay
 ORTALAMA_GUC_ORANI = 0.65  # şarj eğrisi: ortalama güç tepe gücün altında
+YEDEK_EN_AZ_YUZDE = 15     # yedeğe bu payın altında varılacaksa yedek gösterilmez
 
 KORIDOR_KM = 2.0
 EN_AZ_DC_KW = 100.0
@@ -129,6 +130,18 @@ def konum_bul(metin: str, liste: list[dict]) -> Optional[tuple[float, float]]:
 
 # --- Örnek plan ---
 
+def _yedek(adaylar: list[dict], secilen: dict, konum: float, yuzde: float,
+           km_per_yuzde: float, arac: Arac) -> Optional[dict]:
+    """Seçilen istasyonun önündeki ya da arkasındaki, bataryanın yettiği en yakın istasyon."""
+    sinir = konum + (yuzde - YEDEK_EN_AZ_YUZDE) * km_per_yuzde
+    uygun = [s for s in adaylar if s["id"] != secilen["id"] and konum + 1 < s["route_km"] <= sinir]
+    if not uygun:
+        return None
+    y = min(uygun, key=lambda s: abs(s["route_km"] - secilen["route_km"]))
+    return {"ad": y.get("name") or "[TESİS ADI]", "farkKm": round(y["route_km"] - secilen["route_km"]),
+            "kw": round(min(y["max_dc_kw"], arac.maksDcKw))}
+
+
 def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac) -> tuple[list[dict], int]:
     """Sırayla durak seçer; (duraklar, varış yüzdesi) döndürür."""
     duraklar = []
@@ -157,6 +170,9 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac) -> tuple[
             "sarj": {"dakika": math.ceil(kwh / (kw * ORTALAMA_GUC_ORANI) * 60), "baslangicYuzde": varis,
                      "bitisYuzde": SARJ_HEDEF_YUZDE, "kw": kw, "fiyatTlKwh": None},
         })
+        yedek = _yedek(adaylar, s, konum, yuzde, km_per_yuzde, arac)
+        if yedek:
+            duraklar[-1]["yedek"] = yedek
         konum, yuzde = s["route_km"], SARJ_HEDEF_YUZDE
 
 

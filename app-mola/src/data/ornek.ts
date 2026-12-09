@@ -13,6 +13,7 @@ export function ornekPlan(t: Tercihler): Plan {
       varisSaati: '10:40',
       sarj: { dakika: 25, baslangicYuzde: 22, bitisYuzde: 70, kw: 150, fiyatTlKwh: null },
       yemek: t.yemek && t.yemekYeri === 'sarjla-ayni' ? 'Yöresel yemek, şarjla aynı sürede' : undefined,
+      yedek: { ad: '[TESİS ADI]', farkKm: 9, kw: 120 },
     },
   ];
   if (t.gorulecekYerler) {
@@ -25,6 +26,7 @@ export function ornekPlan(t: Tercihler): Plan {
     yolKm: 430,
     varisSaati: t.gorulecekYerler ? '14:05' : '13:15',
     sarj: { dakika: 20, baslangicYuzde: 25, bitisYuzde: 62, kw: 120, fiyatTlKwh: null },
+    yedek: { ad: '[TESİS ADI]', farkKm: -14, kw: 150 },
   });
   return {
     nereden: t.nereden,

@@ -17,6 +17,13 @@ export type Durak = {
   };
   yemek?: string; // "Yöresel yemek, şarjla aynı sürede" gibi
   gezi?: { sapmaDk: number; geziDk: number };
+  yedek?: Yedek; // yalnızca şarj durağında ve bataryanın yettiği bir istasyon varsa
+};
+
+export type Yedek = {
+  ad: string;
+  farkKm: number; // seçilen istasyona göre yolda: artı ileride, eksi geride
+  kw: number;
 };
 
 export type Plan = {

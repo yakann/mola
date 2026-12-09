@@ -10,6 +10,7 @@ import { Bildirim, Yazi } from '../src/components/Ogeler';
 import { usePlan } from '../src/state/plan';
 import { ornekYolUyarilari } from '../src/data/ornek';
 import { siradakiUyari } from '../src/lib/yolUyarisi';
+import { yedekMetni } from '../src/lib/yedek';
 import type { YolUyarisi } from '../src/data/tipler';
 import { renk, telefonGenisligi } from '../src/theme';
 
@@ -124,6 +125,7 @@ export default function Yolda() {
                   <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 15 }}>Şarj + yemek</Yazi>
                 </View>
               ) : null}
+              {sonraki.yedek ? <Yazi style={{ ...beyaz, fontSize: 13 }}>{yedekMetni(sonraki.yedek)}</Yazi> : null}
             </View>
           </Tabela>
         ) : (

@@ -149,3 +149,8 @@ Mac'te yapıldı. EPDK bu bilgisayarda bir kez çekildi: 17.353 kayıt, 13.321 h
 - Sürüş süresi OSRM `duration`; yol boyunca eşit dağılmış sayılıyor. Şarj ve gezi (sapma + gezi) süreleri ekleniyor. Trafik yok.
 - Özet: Çıkış / Tahmini varış / Yol kutusu ve saat sütunlu zaman çizelgesi.
 - Sunucusuz örnek veride saatler tasarımdaki örnek değerler (08:00 → 17:05, 664 km).
+
+### 2. Yedek istasyon
+- Her şarj durağında isteğe bağlı `yedek`: ad, `farkKm` (artı ileride, eksi geride), DC kW. Özet'te tabelanın altında, Yolda'da tabelanın içinde.
+- Seçim: aynı koridorda yolda en yakın uygun istasyon. Yedeğe %15'in altında varılacaksa gösterilmiyor.
+- Sınır: yedekten şarj edip bir sonraki durağa yetişip yetişmeyeceği ayrıca hesaplanmıyor.

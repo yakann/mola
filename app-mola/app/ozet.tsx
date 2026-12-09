@@ -10,6 +10,7 @@ import { AnaButon, Yazi } from '../src/components/Ogeler';
 import { usePlan, tercihOzeti } from '../src/state/plan';
 import type { Durak } from '../src/data/tipler';
 import { renk } from '../src/theme';
+import { yedekMetni } from '../src/lib/yedek';
 
 const beyaz = { color: renk.beyaz };
 
@@ -69,6 +70,7 @@ function DurakTabelasi({ d }: { d: Durak }) {
           </View>
         </Tabela>
       ) : null}
+      {d.yedek ? <Yazi style={{ fontSize: 13, color: '#4A524F', marginTop: 6 }}>{yedekMetni(d.yedek)}</Yazi> : null}
     </View>
   );
 }

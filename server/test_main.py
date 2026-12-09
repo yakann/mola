@@ -78,6 +78,24 @@ class ApiTestleri(unittest.TestCase):
         p = self.plan(gorulecekYerler=False).json()
         self.assertEqual((p["cikisSaati"], p["varisSaati"], p["toplamDk"]), ("23:30", "05:30", 360))
 
+    def _yedekli(self, *ek):
+        main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR + list(ek)
+        return {d["id"]: d.get("yedek") for d in self.plan(gorulecekYerler=False).json()["duraklar"]}
+
+    def test_yedek_en_yakin_uygun_istasyon(self):
+        # "bir" ~221 km: ~8 km sonrası 120 kW, ~34 km öncesi 180 kW, ~4 km sonrası yavaş.
+        yedek = self._yedekli(_istasyon("sonra", 31.7, kw=120), _istasyon("once", 31.2, kw=110),
+                              _istasyon("yavas2", 31.65, kw=50))["bir"]
+        self.assertEqual(yedek, {"ad": "İstasyon sonra", "farkKm": 8, "kw": 120})
+
+    def test_yedek_geride_olabilir(self):
+        yedek = self._yedekli(_istasyon("once", 31.4, kw=110))["bir"]
+        self.assertEqual((yedek["ad"], yedek["farkKm"]), ("İstasyon once", -17))
+
+    def test_batarya_yetmiyorsa_yedek_yok(self):
+        # ~290 km'deki istasyona %85 ile %15 payın altında varılır.
+        self.assertIsNone(self._yedekli(_istasyon("cok-ileride", 32.4, kw=120))["bir"])
+
     def test_duraklar_koridordaki_hizli_istasyonlardan(self):
         duraklar = self.plan().json()["duraklar"]
         sarj = [d for d in duraklar if d["tur"] == "sarj"]
