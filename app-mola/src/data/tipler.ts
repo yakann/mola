@@ -20,6 +20,7 @@ export type Durak = {
     bitisYuzde: number;
     kw: number;
     fiyatTlKwh: number | null; // fiyat henüz bilinmiyorsa null
+    fiyatTarihi?: string; // fiyatın son doğrulandığı gün, "2026-12-10"
   };
   yemek?: string; // "Yöresel yemek, şarjla aynı sürede" gibi
   gezi?: { sapmaDk: number; geziDk: number };
@@ -93,6 +94,6 @@ export type YemekOnerisi = {
   tur: string;
   ileriKm: number;
   sapma: string;
-  sarj?: { kw: number; fiyatTlKwh: number | null };
+  sarj?: { kw: number; fiyatTlKwh: number | null; fiyatTarihi?: string };
   ikinciMolayiAtlatir?: boolean;
 };

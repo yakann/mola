@@ -9,6 +9,7 @@ import { ornekYemekOnerileri } from '../src/data/ornek';
 import { yakindakiYemek } from '../src/api';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
 import { useYolUstu } from '../src/lib/useYolUstu';
+import { fiyatMetni } from '../src/lib/fiyat';
 import type { YemekOnerisi } from '../src/data/tipler';
 import { usePlan } from '../src/state/plan';
 import { renk } from '../src/theme';
@@ -39,7 +40,7 @@ function OneriTabelasi({ o, gercek, acik, ac, sec }: TabelaProps) {
         <Tabela tur="sarj" bitisik="alt">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 15 }}>
-              {o.sarj.kw} kW · ₺{o.sarj.fiyatTlKwh ?? '[FİYAT]'}/kWh
+              {o.sarj.kw} kW · {fiyatMetni(o.sarj.fiyatTlKwh, o.sarj.fiyatTarihi)}
             </Yazi>
             {o.ikinciMolayiAtlatir ? (
               <View style={{ backgroundColor: renk.vurgu, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>

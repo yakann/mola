@@ -1,0 +1,25 @@
+{
+  "aciklama": "Elle düzenlenir. acTlKwh ve dcTlKwh: TL/kWh, nokta ile (örnek biçim: 0.0). sonDogrulama: YYYY-AA-GG. Fiyat yalnızca sayı VE tarih doluysa gösterilir. marka, EPDK'daki adla aynı olmalı (büyük/küçük harf önemsiz).",
+  "operatorler": [
+    {"marka": "Trugo", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "zes", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "eşarj", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "wat mobilite", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "EN YAKIT", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "Otopriz", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "ASTORŞARJ", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "Otojet", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "5 şarj", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "ovolt", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "oncharge", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "SHELL", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "K-ŞARJ", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "D-Charge", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "ZEPLİN CAR rental", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "VOLTRUN", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "beefull", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "otoWATT", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "AKSA ŞARJ", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null},
+    {"marka": "tunçmatik", "acTlKwh": null, "dcTlKwh": null, "sonDogrulama": null}
+  ]
+}

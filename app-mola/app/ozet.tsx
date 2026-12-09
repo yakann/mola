@@ -12,6 +12,7 @@ import { usePlan, tercihOzeti } from '../src/state/plan';
 import type { Durak } from '../src/data/tipler';
 import { renk } from '../src/theme';
 import { yedekMetni } from '../src/lib/yedek';
+import { fiyatMetni } from '../src/lib/fiyat';
 
 const beyaz = { color: renk.beyaz };
 
@@ -59,6 +60,7 @@ function DurakTabelasi({ d }: { d: Durak }) {
             <Yazi style={{ ...beyaz, fontSize: 15, marginTop: 4 }}>
               {s.dakika} dk şarj · %{s.baslangicYuzde} → %{s.bitisYuzde}
             </Yazi>
+            <Yazi style={{ ...beyaz, fontSize: 13, marginTop: 3 }}>{fiyatMetni(s.fiyatTlKwh, s.fiyatTarihi)}</Yazi>
           </View>
           <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 26 }}>{d.yolKm} km</Yazi>
         </View>
@@ -120,7 +122,7 @@ export default function Ozet() {
         {baslik ? (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
             <Yazi kalinlik="ekstra" style={{ fontSize: 20 }}>{baslik}</Yazi>
-            {molaSayisi ? <Yazi style={{ fontSize: 14, color: renk.soluk }}>şarj ₺{plan.sarjTutariTl ?? '[TUTAR]'}</Yazi> : null}
+            {molaSayisi ? <Yazi style={{ fontSize: 14, color: renk.soluk }}>şarj {plan.sarjTutariTl != null ? `tahminen ₺${plan.sarjTutariTl}` : '₺[TUTAR]'}</Yazi> : null}
           </View>
         ) : null}
         <View accessibilityLabel="Molalar" style={{ gap: 12 }}>

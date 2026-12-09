@@ -7,6 +7,7 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
+import fiyat
 import google_api
 import main
 import ortak
@@ -221,6 +222,44 @@ class TrafikTestleri(ServisTesti):
         capraz = [[40.0 - i * 0.02, 29.0 + i * 0.03] for i in range(200)]
         parca = tomtom_api._onumuzdeki_parca(capraz, 0)
         self.assertLessEqual(tomtom_api._kutu(parca)[1], tomtom_api.EN_BUYUK_ALAN_KM2)
+
+
+class FiyatTestleri(unittest.TestCase):
+    def test_depodaki_tablo_okunur(self):
+        tablo = fiyat.tablo()
+        self.assertGreaterEqual(len(tablo), 10)
+        for kayit in tablo.values():
+            self.assertEqual(set(kayit), {"marka", "acTlKwh", "dcTlKwh", "sonDogrulama"})
+
+    def test_fiyat_yalniz_tarihle_birlikte(self):
+        tablo = {"zes": {"dcTlKwh": 2.0, "sonDogrulama": "2026-12-10"},
+                 "trugo": {"dcTlKwh": 2.0, "sonDogrulama": None},
+                 "otojet": {"dcTlKwh": "2", "sonDogrulama": "2026-12-10"}}
+        self.assertEqual(fiyat.bul(tablo, "ZES"), {"fiyatTlKwh": 2.0, "fiyatTarihi": "2026-12-10"})
+        for marka in ("Trugo", "Otojet", "bilinmeyen", None):
+            self.assertEqual(fiyat.bul(tablo, marka), {"fiyatTlKwh": None}, marka)
+
+
+class PlanFiyatTestleri(ServisTesti):
+    def setUp(self):
+        super().setUp()
+        os.environ["GOOGLE_SERVER_KEY"] = ""
+        main.app.dependency_overrides[main.rota_servisi] = lambda: lambda bas, son: (UZUN_ROTA, 6 * 3600)
+
+    def test_fiyat_varsa_durakta_ve_toplamda(self):
+        main.app.dependency_overrides[main.fiyatlar] = lambda: {
+            "[marka]": {"dcTlKwh": 10, "sonDogrulama": "2026-12-10"}}
+        p = self.api.post("/plan", json=TERCIHLER).json()
+        sarj = [d["sarj"] for d in p["duraklar"] if "sarj" in d]
+        self.assertTrue(all(s["fiyatTlKwh"] == 10 and s["fiyatTarihi"] == "2026-12-10" for s in sarj))
+        kwh = sum((s["bitisYuzde"] - s["baslangicYuzde"]) / 100 * 77 for s in sarj)
+        self.assertEqual(p["sarjTutariTl"], round(kwh * 10))
+
+    def test_fiyat_yoksa_null(self):
+        main.app.dependency_overrides[main.fiyatlar] = lambda: {}
+        p = self.api.post("/plan", json=TERCIHLER).json()
+        self.assertIsNone(p["sarjTutariTl"])
+        self.assertTrue(all(d["sarj"]["fiyatTlKwh"] is None for d in p["duraklar"] if "sarj" in d))
 
 
 if __name__ == "__main__":

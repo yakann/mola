@@ -26,6 +26,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+import fiyat
 import google_api
 import tomtom_api
 import yol_ustu
@@ -123,6 +124,25 @@ def rota_servisi() -> Callable:
 
 def simdi() -> datetime:
     return datetime.now(timezone(timedelta(hours=3)))  # Türkiye saati; yaz saati yok
+
+
+def fiyatlar() -> dict:
+    return fiyat.tablo()
+
+
+def _fiyat_ekle(p: dict, adaylar: list[dict], tablo: dict, arac: Arac) -> None:
+    """Şarj duraklarına fiyat yazar; hepsinin fiyatı biliniyorsa toplam tutarı da."""
+    markalar = {s["id"]: s.get("brand") for s in adaylar}
+    tutarlar = []
+    for d in p["duraklar"]:
+        if "sarj" not in d:
+            continue
+        d["sarj"].update(fiyat.bul(tablo, markalar.get(d["id"])))
+        f = d["sarj"]["fiyatTlKwh"]
+        kwh = (d["sarj"]["bitisYuzde"] - d["sarj"]["baslangicYuzde"]) / 100 * arac.bataryaKwh
+        tutarlar.append(None if f is None else kwh * f)
+    if tutarlar and None not in tutarlar:
+        p["sarjTutariTl"] = round(sum(tutarlar))
 
 
 def _rota_al(servis: Callable, baslangic, bitis) -> tuple[list, float]:
@@ -317,7 +337,7 @@ app.add_middleware(
 
 @app.post("/plan")
 def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
-         cikis: datetime = Depends(simdi)):
+         cikis: datetime = Depends(simdi), tablo: dict = Depends(fiyatlar)):
     uclar = _uclar(t, liste)
     rota, surus_sn = _rota_al(servis, *uclar)
     # Aracı zaten daha yavaş olan sürücü için 100 kW şartı aranmaz.
@@ -325,6 +345,7 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
     adaylar, toplam_km = stations_along(rota, liste, max_km=KORIDOR_KM, dc_only=True, min_kw=min_kw)
     try:
         p = ornek_plan(t, adaylar, toplam_km, surus_sn / 60, cikis)
+        _fiyat_ekle(p, adaylar, tablo, t.arac or ORNEK_ARAC)
         p["rota"] = _rota_cizgisi(rota, surus_sn)
         for d in p["duraklar"]:
             d.setdefault("konum", _rotada(rota, d["yolKm"]))
@@ -382,10 +403,10 @@ def _noktalar(cizgi: str) -> list:
 
 # "ornek": anahtar yok, günlük sınır doldu ya da Google cevap vermedi; uygulama örnek listeyi gösterir.
 @app.post("/yakindaki-yemek")
-def yakindaki_yemek(i: YemekIstegi, liste: list = Depends(istasyonlar)):
+def yakindaki_yemek(i: YemekIstegi, liste: list = Depends(istasyonlar), tablo: dict = Depends(fiyatlar)):
     try:
         return {"kaynak": "google",
-                "yerler": yol_ustu.yemek(_noktalar(i.cizgi), i.surusDk, i.konumKm, i.sarjDa, liste)}
+                "yerler": yol_ustu.yemek(_noktalar(i.cizgi), i.surusDk, i.konumKm, i.sarjDa, liste, tablo)}
     except ServisYok:
         return {"kaynak": "ornek", "yerler": []}
 

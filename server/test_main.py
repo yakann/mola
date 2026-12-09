@@ -42,6 +42,7 @@ class ApiTestleri(unittest.TestCase):
         main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR
         main.app.dependency_overrides[main.rota_servisi] = lambda: sahte_rota
         main.app.dependency_overrides[main.simdi] = lambda: datetime(2026, 12, 9, 8, 0)
+        main.app.dependency_overrides[main.fiyatlar] = lambda: {}
         self.addCleanup(main.app.dependency_overrides.clear)
         self.api = TestClient(main.app)
 

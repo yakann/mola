@@ -141,7 +141,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 ## Karar bekleyenler
 1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.
 2. **Google Maps anahtarı:** Harita şu an şematik. Anahtar oluşturup `app-mola/.env` içine yazman gerekiyor.
-3. **Fiyatlar:** EPDK'da yok. Elle girilecek tablo için hangi ağlarla başlayalım?
+3. **Fiyatlar:** `server/data/fiyatlar.json` hazır; fiyatları ben gireceğim.
 4. ~~Sunucu girdisi~~ 9 Aralık 2026'da eklendi (`mola-sunucu`). Eski not: `mola-sunucu` onaylandı ama yan oturum `.claude/` klasörünü düzenleyemiyor. `.claude/launch.json` içindeki `configurations` listesine: `{"name": "mola-sunucu", "runtimeExecutable": "python", "runtimeArgs": ["-m", "uvicorn", "main:app", "--app-dir", "server", "--host", "127.0.0.1", "--port", "8000"], "port": 8000}`
 
 5. ~~8081 portu~~ Bu Mac'te 8081'i Docker tutuyor; `mola-web` 9 Aralık 2026'da 8090'a alındı.
@@ -228,4 +228,10 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 - Aynı rota 15 dakikada en çok bir kez sorulur (hata alınsa da). Aylık sayaç 2.500'de durur.
 - Bir olayın en az iki noktası rotaya 150 m'den yakınsa sayılır. Karşı şeritteki olay da görünebilir.
 - Uyarı yalnızca yazı kutusunda; haritaya çizilmiyor. TomTom verisini Google haritalı bir uygulamada göstermenin koşulları hâlâ doğrulanmadı.
+
+### E. Fiyat tablosu
+- **Fiyatları ben gireceğim.** Dosya: `server/data/fiyatlar.json` (git'e giriyor; `server/data/` içindeki diğer dosyalar girmiyor).
+- EPDK verisinde hızlı şarj istasyonu en çok olan 20 operatör hazır; `acTlKwh`, `dcTlKwh` ve `sonDogrulama` boş.
+- Fiyat yalnızca sayı ve tarih birlikte doluysa gösterilir; yoksa arayüz ₺[FİYAT] yazar. Bütün molaların fiyatı biliniyorsa Özet toplam tutarı da gösterir.
+- Planlar DC şarj kullanıyor; `acTlKwh` şimdilik gösterilmiyor. Sunucu dosyayı her istekte okur; yeniden başlatmak gerekmez.
 
