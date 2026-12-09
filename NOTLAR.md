@@ -140,7 +140,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 
 ## Karar bekleyenler
 1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.
-2. **Google Maps anahtarı:** Harita şu an şematik. Anahtar oluşturup `app-mola/.env` içine yazman gerekiyor.
+2. **Google Maps anahtarı `localhost:8090`'ı reddediyor** (`RefererNotAllowedMapError`): Google Cloud Console → APIs & Services → Credentials → tarayıcı anahtarı → "Website restrictions" listesine `http://localhost:8090/*` ekle. O zamana kadar şematik çizim görünür.
 3. **Fiyatlar:** `server/data/fiyatlar.json` hazır; fiyatları ben gireceğim.
 4. ~~Sunucu girdisi~~ 9 Aralık 2026'da eklendi (`mola-sunucu`). Eski not: `mola-sunucu` onaylandı ama yan oturum `.claude/` klasörünü düzenleyemiyor. `.claude/launch.json` içindeki `configurations` listesine: `{"name": "mola-sunucu", "runtimeExecutable": "python", "runtimeArgs": ["-m", "uvicorn", "main:app", "--app-dir", "server", "--host", "127.0.0.1", "--port", "8000"], "port": 8000}`
 
@@ -234,4 +234,28 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 - EPDK verisinde hızlı şarj istasyonu en çok olan 20 operatör hazır; `acTlKwh`, `dcTlKwh` ve `sonDogrulama` boş.
 - Fiyat yalnızca sayı ve tarih birlikte doluysa gösterilir; yoksa arayüz ₺[FİYAT] yazar. Bütün molaların fiyatı biliniyorsa Özet toplam tutarı da gösterir.
 - Planlar DC şarj kullanıyor; `acTlKwh` şimdilik gösterilmiyor. Sunucu dosyayı her istekte okur; yeniden başlatmak gerekmez.
+
+### F. Google istek sayısı (ölçüldü, 10 Aralık 2026)
+İstanbul Kadıköy → Antalya Kaleiçi, sunucu sayacıyla:
+
+| Adım | Google isteği |
+|---|---|
+| İki adresi yazmak (3 + 3 öneri isteği) | 6 |
+| Rota önizlemesi (2 adres koordinatı + 1 rota) | 3 |
+| Plan (rota ve adresler bellekten) | 0 |
+| Acıktım ("Evet" ve "Sadece yemek" arasında geçiş dahil) | 1 |
+| Bir yeri açmak (puan, saat) | 1 |
+| Tuvalet (4 yer türü) | 4 |
+
+- **Bir plan + bir Acıktım + bir Tuvalet: 14 istek** (adres önerisinden seçerek). Hazır yazılı adresle: 6 istek.
+- Günlük 500 sınırı yaklaşık 35 tam akışa yeter. Harita yüklemeleri tarayıcıdan gider ve bu sayaca girmez; Google Cloud Console'da onun için ayrıca kota koymak gerekir.
+- Oturum içinde yazılan öneri istekleri, seçim yapılınca Google tarafında tek oturum olarak ücretlenir.
+- TomTom: bir yolculukta 1 istek (15 dk içinde tekrarı bellekten).
+
+### G. Kontrol (10 Aralık 2026)
+- `server`: 55 test, `app-mola`: 23 test ve typecheck geçiyor. Tek dosyalık önizleme derleniyor, içinde anahtar yok. Bu sefer yayınlanmadı.
+- Gerçek anahtarlarla denendi: adres önerisi, Google rotası, istasyonlar, restoranlar ve puan, tuvalet adayları, TomTom uyarısı (web, 1280 ve telefon genişliği).
+- **Google haritasının kendisi görülemedi:** anahtar `localhost:8090`'ı reddediyor (Karar bekleyenler 2). Rota çizgisi ve işaretler bu yüzden ekranda doğrulanmadı.
+- Hâlâ örnek: görülecek yerler, şarj durağındaki "[YEMEK YERİ]" satırı, anlık konum.
+- Cihaza kaydedilen son planda, Google önerisinden seçilen adres metni de duruyor. Google koşulları için yalnızca `place_id` saklamaya geçilmeli mi, bakılacak.
 
