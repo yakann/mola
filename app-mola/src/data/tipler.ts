@@ -7,6 +7,7 @@ export type Durak = {
   tur: DurakTuru;
   ad: string;
   yolKm: number; // çıkıştan itibaren yol üzerindeki km
+  varisSaati: string; // tahmini, "10:40"
   sarj?: {
     dakika: number;
     baslangicYuzde: number;
@@ -22,7 +23,9 @@ export type Plan = {
   nereden: string;
   nereye: string;
   toplamKm: number | null;
-  toplamDk: number | null;
+  toplamDk: number | null; // molalar dahil
+  cikisSaati: string; // "08:00"
+  varisSaati: string; // tahmini
   sarjTutariTl: number | null;
   varisYuzde: number | null;
   duraklar: Durak[];

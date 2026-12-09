@@ -139,3 +139,13 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 ## Diğer
 - `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
 - `.claude/launch.json`: `mola-web` (geliştirme) ve `mola-onizleme` (tek dosyayı yerelde sunar).
+
+## Tasarım güncellemesi (9 Aralık 2026)
+
+Mac'te yapıldı. EPDK bu bilgisayarda bir kez çekildi: 17.353 kayıt, 13.321 halka açık istasyon.
+
+### 1. Saat bilgisi
+- `/plan` artık `cikisSaati`, `varisSaati`, `toplamDk` ve her durakta `varisSaati` döndürüyor. Çıkış = isteğin geldiği an (Türkiye saati).
+- Sürüş süresi OSRM `duration`; yol boyunca eşit dağılmış sayılıyor. Şarj ve gezi (sapma + gezi) süreleri ekleniyor. Trafik yok.
+- Özet: Çıkış / Tahmini varış / Yol kutusu ve saat sütunlu zaman çizelgesi.
+- Sunucusuz örnek veride saatler tasarımdaki örnek değerler (08:00 → 17:05, 664 km).

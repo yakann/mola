@@ -1,4 +1,5 @@
 // Ekran 2: Plan özeti ve "Yola çık".
+import type { ReactNode } from 'react';
 import { View, Pressable } from 'react-native';
 import { Link, Redirect } from 'expo-router';
 import { WebKabuk } from '../src/components/WebKabuk';
@@ -11,6 +12,25 @@ import type { Durak } from '../src/data/tipler';
 import { renk } from '../src/theme';
 
 const beyaz = { color: renk.beyaz };
+
+// Zaman çizelgesinin bir satırı: solda saat, sağda mola.
+function Satir({ saat, ortala = false, children }: { saat: string; ortala?: boolean; children: ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 10, alignItems: ortala ? 'center' : 'flex-start' }}>
+      <Yazi kalinlik="ekstra" style={{ width: 50, fontSize: 16, fontVariant: ['tabular-nums'], paddingTop: ortala ? 0 : 12 }}>{saat}</Yazi>
+      <View style={{ flex: 1 }}>{children}</View>
+    </View>
+  );
+}
+
+function Bilgi({ etiket, deger }: { etiket: string; deger: string }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Yazi style={{ fontSize: 12, color: renk.soluk }}>{etiket}</Yazi>
+      <Yazi kalinlik="ekstra" style={{ fontSize: 20 }}>{deger}</Yazi>
+    </View>
+  );
+}
 
 function DurakTabelasi({ d }: { d: Durak }) {
   if (d.tur === 'gezi' && d.gezi) {
@@ -62,12 +82,14 @@ export default function Ozet() {
   const molaMetni = molaSayisi ? `${molaSayisi} mola` : 'Şarj molası yok';
   const baslik = geziSayisi ? `${molaMetni}${molaSayisi ? ' ve' : ','} ${geziSayisi} görülecek yer` : molaMetni;
 
+  const kisa = (yer: string) => yer.split(',').pop()?.trim();
+
   const panel = (
     <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Yazi kalinlik="ekstra" style={{ fontSize: 26 }}>
-            {plan.nereden.split(',').pop()?.trim()} → {plan.nereye.split(',').pop()?.trim()}
+            {kisa(plan.nereden)} → {kisa(plan.nereye)}
           </Yazi>
           <Yazi style={{ fontSize: 15, color: renk.soluk, marginTop: 6 }}>{tercihOzeti(tercihler)}</Yazi>
         </View>
@@ -78,30 +100,39 @@ export default function Ozet() {
         </Link>
       </View>
 
-      <View style={{ gap: 10 }}>
+      <View style={{ gap: 14 }}>
+        <View style={{ flexDirection: 'row', gap: 8, backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
+          <Bilgi etiket="Çıkış" deger={plan.cikisSaati} />
+          <Bilgi etiket="Tahmini varış" deger={plan.varisSaati} />
+          <Bilgi etiket="Yol" deger={`${plan.toplamKm ?? '[KM]'} km`} />
+        </View>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-          <Yazi kalinlik="ekstra" style={{ fontSize: 22 }}>{baslik}</Yazi>
-          <Yazi style={{ fontSize: 14, color: renk.soluk }}>
-            {plan.toplamKm ?? '[KM]'} km · şarj ₺{plan.sarjTutariTl ?? '[TUTAR]'}
-          </Yazi>
+          <Yazi kalinlik="ekstra" style={{ fontSize: 20 }}>{baslik}</Yazi>
+          <Yazi style={{ fontSize: 14, color: renk.soluk }}>şarj ₺{plan.sarjTutariTl ?? '[TUTAR]'}</Yazi>
         </View>
-        <View style={{ gap: 12 }}>
+        <View accessibilityLabel="Molalar" style={{ gap: 12 }}>
+          <Satir saat={plan.cikisSaati} ortala>
+            <Yazi style={{ fontSize: 15 }}>{kisa(plan.nereden)} · çıkış</Yazi>
+          </Satir>
           {plan.duraklar.map((d) => (
-            <DurakTabelasi key={d.id} d={d} />
+            <Satir key={d.id} saat={d.varisSaati}>
+              <DurakTabelasi d={d} />
+            </Satir>
           ))}
+          <Satir saat={plan.varisSaati} ortala>
+            <Yazi style={{ fontSize: 15 }}>
+              {kisa(plan.nereye)} · {plan.varisYuzde != null ? `varışta tahmini %${plan.varisYuzde}` : 'tahmini varış'}
+            </Yazi>
+          </Satir>
         </View>
-        {plan.varisYuzde != null ? (
-          <Yazi style={{ fontSize: 14, color: renk.soluk }}>
-            {plan.nereye.split(',').pop()?.trim()} varışında tahmini batarya: %{plan.varisYuzde}
-          </Yazi>
-        ) : null}
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>Saatler trafik ve şarj hızına göre değişebilir; yolda güncellenir.</Yazi>
         {tercihler.yemek && tercihler.yemekYeri === 'iyi-bir-yer' ? (
           <Yazi style={{ fontSize: 14, color: renk.soluk }}>
             Ayrı bir yemek yeri bu örnek planda henüz yok; yolda "Acıktım" ile bakabilirsin.
           </Yazi>
         ) : null}
         {plan.ornekVeri ? (
-          <Yazi style={{ fontSize: 13, color: renk.soluk }}>Örnek plan: batarya, süre ve yemek bilgisi gerçek hesap değil. Yola çıkmadan istasyonları kontrol et.</Yazi>
+          <Yazi style={{ fontSize: 13, color: renk.soluk }}>Örnek plan: batarya, saat ve yemek bilgisi gerçek hesap değil. Yola çıkmadan istasyonları kontrol et.</Yazi>
         ) : null}
       </View>
 

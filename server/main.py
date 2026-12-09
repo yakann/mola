@@ -16,6 +16,7 @@ import json
 import math
 import os
 import statistics
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Annotated, Callable, Literal, Optional
 
@@ -87,7 +88,11 @@ def rota_servisi() -> Callable:
     return fetch_route
 
 
-def _rota_al(servis: Callable, baslangic, bitis) -> list:
+def simdi() -> datetime:
+    return datetime.now(timezone(timedelta(hours=3)))  # Türkiye saati; yaz saati yok
+
+
+def _rota_al(servis: Callable, baslangic, bitis) -> tuple[list, float]:
     try:
         return servis(baslangic, bitis)
     except (OSError, ValueError, KeyError, IndexError):
@@ -155,7 +160,22 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac) -> tuple[
         konum, yuzde = s["route_km"], SARJ_HEDEF_YUZDE
 
 
-def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float) -> dict:
+def _saatleri_ekle(duraklar: list[dict], toplam_km: float, surus_dk: float, cikis: datetime) -> int:
+    """Her durağa tahmini varış saati yazar; molalar dahil toplam süreyi (dk) döndürür."""
+    molada = 0
+    for d in duraklar:
+        # Sürüş süresi yol boyunca eşit dağılmış sayılır.
+        yolda = surus_dk * d["yolKm"] / max(round(toplam_km), 1)
+        d["varisSaati"] = _saat(cikis, round(yolda) + molada)
+        molada += d["sarj"]["dakika"] if "sarj" in d else d["gezi"]["sapmaDk"] + d["gezi"]["geziDk"]
+    return round(surus_dk) + molada
+
+
+def _saat(cikis: datetime, dk: int) -> str:
+    return (cikis + timedelta(minutes=dk)).strftime("%H:%M")
+
+
+def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float, surus_dk: float, cikis: datetime) -> dict:
     duraklar, varis = _sarj_duraklari(adaylar, toplam_km, t.arac or ORNEK_ARAC)
     if duraklar and t.yemek and t.yemekYeri == "sarjla-ayni":
         # İstasyonda yemek olup olmadığını bilmiyoruz: yer tutucu.
@@ -164,8 +184,9 @@ def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float) -> dict:
         duraklar.append({"id": "g1", "tur": "gezi", "ad": "[GÖRÜLECEK YER]", "yolKm": round(toplam_km / 2),
                          "gezi": {"sapmaDk": 8, "geziDk": 40}})
         duraklar.sort(key=lambda d: d["yolKm"])
-    return {"nereden": t.nereden, "nereye": t.nereye, "toplamKm": round(toplam_km), "toplamDk": None,
-            "sarjTutariTl": None, "varisYuzde": varis, "duraklar": duraklar, "ornekVeri": True}
+    toplam_dk = _saatleri_ekle(duraklar, toplam_km, surus_dk, cikis)
+    return {"nereden": t.nereden, "nereye": t.nereye, "toplamKm": round(toplam_km), "toplamDk": toplam_dk,
+            "cikisSaati": _saat(cikis, 0), "varisSaati": _saat(cikis, toplam_dk), "sarjTutariTl": None, "varisYuzde": varis, "duraklar": duraklar, "ornekVeri": True}
 
 
 # --- Uç noktalar ---
@@ -183,18 +204,19 @@ app.add_middleware(
 
 
 @app.post("/plan")
-def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi)):
+def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
+         cikis: datetime = Depends(simdi)):
     uclar = []
     for metin in (t.nereden, t.nereye):
         konum = konum_bul(metin, liste)
         if konum is None:
             raise HTTPException(422, f"\"{metin}\" bulunamadı. İl ya da \"il, ilçe\" olarak yaz.")
         uclar.append(konum)
-    rota = _rota_al(servis, *uclar)
+    rota, surus_sn = _rota_al(servis, *uclar)
     # Aracı zaten daha yavaş olan sürücü için 100 kW şartı aranmaz.
     min_kw = min(EN_AZ_DC_KW, (t.arac or ORNEK_ARAC).maksDcKw)
     adaylar, toplam_km = stations_along(rota, liste, max_km=KORIDOR_KM, dc_only=True, min_kw=min_kw)
-    return ornek_plan(t, adaylar, toplam_km)
+    return ornek_plan(t, adaylar, toplam_km, surus_sn / 60, cikis)
 
 
 @app.post("/stations/corridor")
@@ -203,6 +225,6 @@ def koridor(istek: KoridorIstegi, liste: list = Depends(istasyonlar), servis: Ca
     if rota is None:
         if istek.baslangic is None or istek.bitis is None:
             raise HTTPException(422, "\"rota\" ya da \"baslangic\" ve \"bitis\" gerekli.")
-        rota = _rota_al(servis, istek.baslangic, istek.bitis)
+        rota, _ = _rota_al(servis, istek.baslangic, istek.bitis)
     bulunan, toplam_km = stations_along(rota, liste, istek.maxKm, istek.yalnizDc, istek.minKw)
     return {"rotaKm": round(toplam_km, 1), "istasyonlar": bulunan}

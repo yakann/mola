@@ -10,25 +10,29 @@ export function ornekPlan(t: Tercihler): Plan {
       tur: 'sarj',
       ad: '[TESİS ADI]',
       yolKm: 230,
+      varisSaati: '10:40',
       sarj: { dakika: 25, baslangicYuzde: 22, bitisYuzde: 70, kw: 150, fiyatTlKwh: null },
       yemek: t.yemek && t.yemekYeri === 'sarjla-ayni' ? 'Yöresel yemek, şarjla aynı sürede' : undefined,
     },
   ];
   if (t.gorulecekYerler) {
-    duraklar.push({ id: 'g1', tur: 'gezi', ad: '[GÖRÜLECEK YER]', yolKm: 330, gezi: { sapmaDk: 8, geziDk: 40 } });
+    duraklar.push({ id: 'g1', tur: 'gezi', ad: '[GÖRÜLECEK YER]', yolKm: 330, varisSaati: '12:10', gezi: { sapmaDk: 8, geziDk: 40 } });
   }
   duraklar.push({
     id: 'd2',
     tur: 'sarj',
     ad: '[TESİS ADI]',
     yolKm: 430,
+    varisSaati: t.gorulecekYerler ? '14:05' : '13:15',
     sarj: { dakika: 20, baslangicYuzde: 25, bitisYuzde: 62, kw: 120, fiyatTlKwh: null },
   });
   return {
     nereden: t.nereden,
     nereye: t.nereye,
-    toplamKm: null,
-    toplamDk: null,
+    toplamKm: 664,
+    toplamDk: t.gorulecekYerler ? 545 : 495,
+    cikisSaati: '08:00',
+    varisSaati: t.gorulecekYerler ? '17:05' : '16:15',
     sarjTutariTl: null,
     varisYuzde: 24,
     duraklar,

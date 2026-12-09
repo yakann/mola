@@ -55,12 +55,13 @@ def cumulative_km(route):
 
 
 def fetch_route(start, end):
+    """(noktalar, molasız sürüş süresi sn) döndürür."""
     url = OSRM_URL.format(lat1=start[0], lon1=start[1], lat2=end[0], lon2=end[1])
     req = urllib.request.Request(url, headers={"User-Agent": "ev-yol-asistani/0.1"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         data = json.loads(resp.read().decode("utf-8"))
-    coords = data["routes"][0]["geometry"]["coordinates"]  # [lon, lat]
-    return [[c[1], c[0]] for c in coords]
+    yol = data["routes"][0]
+    return [[c[1], c[0]] for c in yol["geometry"]["coordinates"]], yol["duration"]  # [lon, lat]
 
 
 def simplify(route, step_km=0.5):
@@ -118,7 +119,7 @@ def main():
         with open(args.route_file, encoding="utf-8") as f:
             route = json.load(f)
     elif args.start and args.end:
-        route = fetch_route(args.start, args.end)
+        route, _ = fetch_route(args.start, args.end)
     else:
         ap.error("--from/--to ya da --route-file gerekli")
 
