@@ -75,7 +75,7 @@ export default function Planla() {
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: -8 }}>
         <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
-          <Yazi style={{ fontSize: 15 }}>{arac.ad} · {arac.bataryaKwh.toLocaleString('tr-TR')} kWh · </Yazi>
+          <Yazi style={{ fontSize: 15, marginRight: 4 }}>{arac.ad} · {arac.bataryaKwh.toLocaleString('tr-TR')} kWh ·</Yazi>
           <Pressable
             onPress={() => setSarjMetni(sarjMetni === null ? String(t.cikisYuzde) : null)}
             accessibilityRole="button"
