@@ -11,9 +11,9 @@
         "web",
         "--",
         "--port",
-        "8081"
+        "8090"
       ],
-      "port": 8081
+      "port": 8090
     },
     {
       "name": "mola-onizleme",

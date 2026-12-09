@@ -144,7 +144,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 3. **Fiyatlar:** EPDK'da yok. Elle girilecek tablo için hangi ağlarla başlayalım?
 4. ~~Sunucu girdisi~~ 9 Aralık 2026'da eklendi (`mola-sunucu`). Eski not: `mola-sunucu` onaylandı ama yan oturum `.claude/` klasörünü düzenleyemiyor. `.claude/launch.json` içindeki `configurations` listesine: `{"name": "mola-sunucu", "runtimeExecutable": "python", "runtimeArgs": ["-m", "uvicorn", "main:app", "--app-dir", "server", "--host", "127.0.0.1", "--port", "8000"], "port": 8000}`
 
-5. **8081 portu:** Bu Mac'te 8081'i Docker tutuyor, `mola-web` açılamıyor. `.claude/launch.json` içinde portu kalıcı olarak 8090 yapayım mı?
+5. ~~8081 portu~~ Bu Mac'te 8081'i Docker tutuyor; `mola-web` 9 Aralık 2026'da 8090'a alındı.
 6. **Çıkış saati:** Plan "şimdi çıkıyorum" sayıyor. Planla ekranına çıkış saati seçimi eklensin mi?
 7. **Tuvalet temizlik bildirimleri:** Sunucuya ne zaman ve nasıl gönderilsin (hesap, kötüye kullanım, KVKK)?
 8. **Üst menü:** Tasarımda Planla / Yolculuklarım / Aracım var; görevde istenmediği için eklenmedi.
