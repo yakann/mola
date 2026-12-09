@@ -136,6 +136,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 - Geliştirme modunda tek konsol hatası, API sunucusu kapalıyken denenen isteklerin "bağlantı reddedildi" satırı.
 - "Plan hesaplanıyor" kartı çok kısa göründüğü için ekranda ayrıca yakalanıp bakılmadı.
 - Gerçek telefonda / iOS-Android'de denenmedi.
+- Önizleme 9 Aralık 2026'da aynı adrese yeniden yayınlandı (sunucusuz örnek veri). claude.ai çerçevesi içinde açılışı ayrıca kontrol edilmedi.
 
 ## Karar bekleyenler
 1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.
