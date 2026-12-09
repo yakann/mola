@@ -1,4 +1,4 @@
-import type { AdresOnerisi, Plan, RotaOnizlemesi, YakinIstasyon } from './data/tipler';
+import type { AdresOnerisi, Plan, RotaCizgisi, RotaOnizlemesi, TuvaletYeri, YakinIstasyon, YemekOnerisi, YerBilgisi, YolUstuYaniti } from './data/tipler';
 import type { Tercihler } from './state/plan';
 import { ORNEK_ONIZLEME, ornekPlan } from './data/ornek';
 import type { Arac } from './lib/arac';
@@ -44,6 +44,14 @@ export const adresAra = async (metin: string, oturum: string): Promise<AdresOner
   (await sor<{ oneriler: AdresOnerisi[] }>('/adres-ara', { metin, oturum }))?.oneriler ?? [];
 
 // Önizleme süs değil ama şart da değil: alınamazsa kart gösterilmez.
+export const yakindakiYemek = async (rota: RotaCizgisi | undefined, sarjDa: boolean) =>
+  rota ? sor<YolUstuYaniti<YemekOnerisi>>('/yakindaki-yemek', { ...rota, sarjDa }) : null;
+
+export const yakindakiTuvaletler = async (rota: RotaCizgisi | undefined) =>
+  rota ? sor<YolUstuYaniti<TuvaletYeri>>('/tuvaletler', rota) : null;
+
+export const yerAyrintisi = (placeId: string) => sor<YerBilgisi>('/yer', { placeId });
+
 export async function rotayiOnizle(
   yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde'>,
   a: Arac,

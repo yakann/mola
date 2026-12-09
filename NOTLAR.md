@@ -214,3 +214,12 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 - **Telefon:** `src/components/Harita.tsx` aynı arayüzle `react-native-maps` (Google) kullanır ama **cihazda denenmedi**. Gerekenler: `app.json`'a `react-native-maps` eklentisi ve Android/iOS harita anahtarları, sonra yerel derleme (`npx expo run:ios` ya da EAS).
 - Tek dosyalık önizleme harita anahtarı olmadan üretilir; sayfada anahtar bulunursa betik durur.
 
+### C. Yemek ve tuvalet
+- `POST /yakindaki-yemek` (önümüzdeki 40 dk, açık restoranlar) ve `POST /tuvaletler` (60 dk; akaryakıt, dinlenme tesisi, cami, AVM): Places Text Search (New) + rota boyunca arama. Google'a yalnızca rotanın önümüzdeki parçası gider.
+- İlk listede yalnızca ad, konum, tür. "Açık mı" yemekte arama süzgeci (`openNow`) olarak veriliyor; alan olarak istemek bütün aramayı pahalı fiyat sınıfına taşırdı. Tuvalette süzgeç yok: cami ve istasyonların çoğunda saat bilgisi eksik, hepsi elenirdi.
+- Puan, yorum sayısı ve açılış saati yalnızca kullanıcı bir yeri açınca (`POST /yer`).
+- Sapma süresi kendi hesabımız: rotaya kuş uçuşu uzaklık × 2 × 1,3, 40 km/sa. Karşı yöndeki yer "rota üstünde" görünebilir.
+- "Yanında şarj var" EPDK verisinden: yemekte 500 m, tuvalette 300 m içinde DC istasyon.
+- Aynı rota 10 dk bellekte. Anahtar yoksa, günlük sınır dolunca ya da Google cevap vermezse uygulama örnek listeyi gösterip bunu yazar.
+- Konum olmadığı için uzaklık ve dakikalar çıkış noktasından.
+

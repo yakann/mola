@@ -27,8 +27,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 import google_api
+import yol_ustu
 from corridor import STATIONS_PATH, cumulative_km, fetch_route, haversine, simplify, stations_along
-from ortak import ServisYok, bellekten, cizgi_yap, env_yukle
+from ortak import ServisYok, bellekten, cizgi_coz, cizgi_yap, env_yukle
 
 CIKIS_YUZDE = 85           # uygulama göndermezse çıkış şarjı
 SARJ_HEDEF_YUZDE = 70
@@ -356,6 +357,56 @@ def adres_ara(i: AdresIstegi):
         return {"oneriler": google_api.adres_oner(i.metin, i.oturum)}
     except ServisYok:
         return {"oneriler": []}  # öneri yoksa il/ilçe yazarak devam edilir
+
+
+class YolUstuIstegi(BaseModel):
+    cizgi: str = Field(min_length=4, max_length=100_000)  # /plan'ın döndürdüğü rota
+    surusDk: int = Field(ge=1, le=10_000)
+    konumKm: float = Field(default=0, ge=0, le=5000)
+
+
+class YemekIstegi(YolUstuIstegi):
+    sarjDa: bool
+
+
+def _noktalar(cizgi: str) -> list:
+    try:
+        noktalar = cizgi_coz(cizgi)
+    except ValueError:
+        noktalar = []
+    if len(noktalar) < 2:
+        raise HTTPException(422, "Rota çizgisi okunamadı.")
+    return noktalar
+
+
+# "ornek": anahtar yok, günlük sınır doldu ya da Google cevap vermedi; uygulama örnek listeyi gösterir.
+@app.post("/yakindaki-yemek")
+def yakindaki_yemek(i: YemekIstegi, liste: list = Depends(istasyonlar)):
+    try:
+        return {"kaynak": "google",
+                "yerler": yol_ustu.yemek(_noktalar(i.cizgi), i.surusDk, i.konumKm, i.sarjDa, liste)}
+    except ServisYok:
+        return {"kaynak": "ornek", "yerler": []}
+
+
+@app.post("/tuvaletler")
+def tuvaletler(i: YolUstuIstegi, liste: list = Depends(istasyonlar)):
+    try:
+        return {"kaynak": "google", "yerler": yol_ustu.tuvalet(_noktalar(i.cizgi), i.surusDk, i.konumKm, liste)}
+    except ServisYok:
+        return {"kaynak": "ornek", "yerler": []}
+
+
+class YerIstegi(BaseModel):
+    placeId: PlaceId
+
+
+@app.post("/yer")
+def yer_ayrinti(i: YerIstegi):
+    try:
+        return google_api.yer_ayrinti(i.placeId)
+    except ServisYok:
+        raise HTTPException(503, "Yer bilgisi şu an alınamıyor.")
 
 
 @app.post("/stations/corridor")

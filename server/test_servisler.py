@@ -112,5 +112,67 @@ class RotaTestleri(ServisTesti):
         self.assertEqual(self.api.post("/plan", json=kotu).status_code, 422)
 
 
+def _yer(no, boylam, enlem=40.0, ad="[YER]"):
+    return {"id": f"ChIJ-ornek-{no}", "displayName": {"text": ad}, "location": {"latitude": enlem, "longitude": boylam},
+            "primaryTypeDisplayName": {"text": "Lokanta"}}
+
+
+class YolUstuTestleri(ServisTesti):
+    # UZUN_ROTA ~587 km; 360 dk sürüş: 40 dk ≈ 65 km ≈ 0,76 boylam derecesi.
+    GOVDE = {"cizgi": ortak.cizgi_yap(UZUN_ROTA), "surusDk": 360}
+
+    def setUp(self):
+        super().setUp()
+        self.yerler = [_yer("sarjli", 29.4), _yer("sarjsiz", 29.2), _yer("uzakta", 29.3, enlem=40.2),
+                       _yer("ileride", 33.0)]
+        self.sahte_istek(lambda url, govde: {"places": self.yerler})
+        istasyon = {"id": "a", "lat": 40.001, "lon": 29.4, "max_dc_kw": 150}
+        main.app.dependency_overrides[main.istasyonlar] = lambda: [istasyon]
+
+    def test_yemek_yalniz_ucuz_alanlar_ve_yakindakiler(self):
+        yanit = self.api.post("/yakindaki-yemek", json=self.GOVDE | {"sarjDa": False}).json()
+        self.assertEqual(yanit["kaynak"], "google")
+        self.assertEqual([y["id"] for y in yanit["yerler"]], ["ChIJ-ornek-sarjsiz", "ChIJ-ornek-sarjli"])
+        url, govde, basliklar = self.istekler[0]
+        self.assertEqual(basliklar["X-Goog-FieldMask"], google_api.ARAMA_ALANLARI)
+        for pahali in ("rating", "userRatingCount", "OpeningHours"):
+            self.assertNotIn(pahali, basliklar["X-Goog-FieldMask"])
+        self.assertTrue(govde["openNow"])
+        # Google'a yalnızca önümüzdeki 40 dakikalık parça gider.
+        parca = ortak.cizgi_coz(govde["searchAlongRouteParameters"]["polyline"]["encodedPolyline"])
+        self.assertLess(parca[-1][1], 30.0)
+
+    def test_sarj_da_olsun_yalniz_istasyonu_olanlar_ve_ikinci_kez_google_yok(self):
+        self.api.post("/yakindaki-yemek", json=self.GOVDE | {"sarjDa": False})
+        yerler = self.api.post("/yakindaki-yemek", json=self.GOVDE | {"sarjDa": True}).json()["yerler"]
+        self.assertEqual([y["id"] for y in yerler], ["ChIJ-ornek-sarjli"])
+        self.assertEqual(yerler[0]["sarj"]["kw"], 150)
+        self.assertEqual(len(self.istekler), 1)  # aynı rota 10 dk bellekte
+
+    def test_tuvalet_dort_tur_dort_istek_tekrarsiz(self):
+        yanit = self.api.post("/tuvaletler", json=self.GOVDE).json()
+        self.assertEqual(len(self.istekler), 4)
+        self.assertEqual({i[1]["includedType"] for i in self.istekler},
+                         {"gas_station", "rest_stop", "mosque", "shopping_mall"})
+        idler = [y["id"] for y in yanit["yerler"]]
+        self.assertEqual(len(idler), len(set(idler)))
+        self.assertEqual([y["dakika"] for y in yanit["yerler"]], sorted(y["dakika"] for y in yanit["yerler"]))
+
+    def test_sinir_dolunca_ornek(self):
+        with mock.patch.dict(os.environ, {"GOOGLE_GUNLUK_SINIR": "0"}):
+            self.assertEqual(self.api.post("/tuvaletler", json=self.GOVDE).json(), {"kaynak": "ornek", "yerler": []})
+        self.assertEqual(self.istekler, [])
+
+    def test_bozuk_cizgi_422(self):
+        self.assertEqual(self.api.post("/tuvaletler", json={"cizgi": "bozuk ", "surusDk": 60}).status_code, 422)
+
+    def test_puan_yalniz_yer_acilinca(self):
+        self.sahte_istek(lambda url, govde: {"rating": 4.3, "userRatingCount": 120,
+                                             "currentOpeningHours": {"openNow": True}})
+        yanit = self.api.post("/yer", json={"placeId": "ChIJ-ornek-sarjli"}).json()
+        self.assertEqual(yanit, {"puan": 4.3, "yorumSayisi": 120, "acik": True, "saatler": None})
+        self.assertIn("rating", self.istekler[0][2]["X-Goog-FieldMask"])
+
+
 if __name__ == "__main__":
     unittest.main()

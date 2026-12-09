@@ -6,29 +6,35 @@ import { KoyuEkran, useYoldaDon } from '../src/components/KoyuEkran';
 import { Tabela } from '../src/components/Tabela';
 import { IkiliSecici, Yazi } from '../src/components/Ogeler';
 import { ornekYemekOnerileri } from '../src/data/ornek';
+import { yakindakiYemek } from '../src/api';
+import { YerAyrintisi } from '../src/components/YerAyrintisi';
+import { useYolUstu } from '../src/lib/useYolUstu';
 import type { YemekOnerisi } from '../src/data/tipler';
 import { usePlan } from '../src/state/plan';
 import { renk } from '../src/theme';
 
 const beyaz = { color: renk.beyaz };
 
-function OneriTabelasi({ o, sec }: { o: YemekOnerisi; sec: () => void }) {
+type TabelaProps = { o: YemekOnerisi; gercek: boolean; acik: boolean; ac: () => void; sec: () => void };
+
+function OneriTabelasi({ o, gercek, acik, ac, sec }: TabelaProps) {
   return (
-    <Pressable onPress={sec} accessibilityRole="button">
-      <Tabela tur="yemek" bitisik={o.sarj ? 'ust' : undefined}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1 }}>
-            <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 19 }}>{o.ad}</Yazi>
-            <Yazi style={{ ...beyaz, fontSize: 15, marginTop: 3 }}>{o.tur}</Yazi>
-            {/* ponytail: puan ve kapanış saati için kaynak yok; veri gelince YemekOnerisi'ne alan eklenir. */}
-            <Yazi style={{ ...beyaz, fontSize: 13, marginTop: 3 }}>★ [PUAN] · [SAAT]'e kadar açık</Yazi>
+    <View>
+      <Pressable onPress={ac} accessibilityRole="button" aria-expanded={acik}>
+        <Tabela tur="yemek" bitisik={o.sarj ? 'ust' : undefined}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1 }}>
+              <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 19 }}>{o.ad}</Yazi>
+              <Yazi style={{ ...beyaz, fontSize: 15, marginTop: 3 }}>{o.tur}</Yazi>
+              <Yazi style={{ ...beyaz, fontSize: 13, marginTop: 3 }}>{gercek ? 'Şu an açık · puan için dokun' : "★ [PUAN] · [SAAT]'e kadar açık"}</Yazi>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 24 }}>{o.ileriKm} km</Yazi>
+              <Yazi style={{ ...beyaz, fontSize: 13 }}>{o.sapma}</Yazi>
+            </View>
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 24 }}>{o.ileriKm} km</Yazi>
-            <Yazi style={{ ...beyaz, fontSize: 13 }}>{o.sapma}</Yazi>
-          </View>
-        </View>
-      </Tabela>
+        </Tabela>
+      </Pressable>
       {o.sarj ? (
         <Tabela tur="sarj" bitisik="alt">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
@@ -43,24 +49,34 @@ function OneriTabelasi({ o, sec }: { o: YemekOnerisi; sec: () => void }) {
           </View>
         </Tabela>
       ) : null}
-    </Pressable>
+      {acik ? (
+        <View style={{ gap: 10, paddingTop: 8 }}>
+          {gercek ? <YerAyrintisi placeId={o.id} /> : null}
+          <Pressable onPress={sec} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 10, backgroundColor: renk.beyaz, alignItems: 'center', justifyContent: 'center' }}>
+            <Yazi kalinlik="ekstra">Buraya uğra</Yazi>
+          </Pressable>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
 export default function Aciktim() {
   const { plan, setAraMola } = usePlan();
   const [sarjDa, setSarjDa] = useState<'evet' | 'hayir'>('evet');
+  const [acikYer, setAcikYer] = useState<string | null>(null);
   const don = useYoldaDon();
+  const evet = sarjDa === 'evet';
+  const liste = useYolUstu(() => yakindakiYemek(plan?.rota, evet), () => ornekYemekOnerileri(evet), `${sarjDa}:${plan?.rota?.cizgi}`);
   if (!plan) return <Redirect href="/" />;
 
-  const oneriler = ornekYemekOnerileri(sarjDa === 'evet');
+  const oneriler = liste?.yerler ?? [];
   const ikinciSarjVar = plan.duraklar.filter((d) => d.tur === 'sarj').length > 1;
-  const ipucu =
-    sarjDa === 'hayir'
-      ? 'Planındaki şarj molaları aynen kalır.'
-      : ikinciSarjVar && oneriler.some((o) => o.ikinciMolayiAtlatir)
-        ? 'Öneririz: yemekteyken şarj edersen planındaki 2. molaya gerek kalmayabilir.'
-        : 'Yemek yerken şarj da edersin.';
+  const ipucu = !evet
+    ? 'Planındaki şarj molaları aynen kalır.'
+    : ikinciSarjVar && oneriler.some((o) => o.ikinciMolayiAtlatir)
+      ? 'Öneririz: yemekteyken şarj edersen planındaki 2. molaya gerek kalmayabilir.'
+      : 'Yemek yerken şarj da edersin.';
 
   return (
     <KoyuEkran baslik="Acıktım" sag="önümüzdeki 40 dk">
@@ -80,10 +96,17 @@ export default function Aciktim() {
       </View>
 
       <View style={{ gap: 14 }}>
+        {!liste ? <Yazi style={beyaz}>Yerler aranıyor…</Yazi> : null}
+        {liste && !oneriler.length ? (
+          <Yazi style={beyaz}>{evet ? 'Yanında hızlı şarj olan açık bir yer bulamadık. "Sadece yemek" ile bak.' : 'Önümüzde açık bir yer bulamadık.'}</Yazi>
+        ) : null}
         {oneriler.map((o) => (
           <OneriTabelasi
             key={o.id}
             o={o}
+            gercek={liste!.gercek}
+            acik={acikYer === o.id}
+            ac={() => setAcikYer(acikYer === o.id ? null : o.id)}
             sec={() => {
               setAraMola(o);
               don();
@@ -92,8 +115,10 @@ export default function Aciktim() {
         ))}
       </View>
 
-      {plan.ornekVeri ? (
-        <Yazi style={{ fontSize: 13, color: renk.koyuSoluk }}>Örnek öneriler: gerçek yerler sunucu bağlanınca gelecek.</Yazi>
+      {liste ? (
+        <Yazi style={{ fontSize: 13, color: renk.koyuSoluk }}>
+          {liste.gercek ? 'Google Maps · uzaklıklar çıkış noktasından, sapma süreleri tahmini.' : 'Örnek öneriler: gerçek yerler şu an alınamıyor.'}
+        </Yazi>
       ) : null}
     </KoyuEkran>
   );

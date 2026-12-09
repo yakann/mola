@@ -65,7 +65,9 @@ export type TuvaletYeri = {
   dakika: number; // şu andan itibaren; eksi: geride kaldı
   sapma: string;
   temizlik?: TemizlikBildirimi; // yoksa henüz bildirim yok
-  sarjEkDk?: number; // burada şarj da var: bu molada eklenebilecek süre
+  sarjEkDk?: number; // örnek veride: bu molada eklenebilecek şarj süresi
+  sarjKw?: number; // yürüme mesafesinde hızlı şarj var
+  konum?: Konum;
 };
 
 export type Temizlik = 'temiz' | 'idare' | 'kotu';
@@ -78,6 +80,11 @@ export type YolUyarisi = {
   ileriKm: number; // şu andan itibaren; eksi: geride kaldı
   gecikmeDk: number | null; // bilinmiyorsa null
 };
+
+// kaynak "ornek": anahtar yok, günlük sınır doldu ya da Google cevap vermedi.
+export type YolUstuYaniti<T> = { kaynak: 'google' | 'ornek'; yerler: T[] };
+
+export type YerBilgisi = { puan: number | null; yorumSayisi: number | null; acik: boolean | null; saatler: string | null };
 
 export type YemekOnerisi = {
   id: string;
