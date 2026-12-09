@@ -81,8 +81,7 @@ export default function Ozet() {
 
   const molaSayisi = plan.duraklar.filter((d) => d.tur === 'sarj').length;
   const geziSayisi = plan.duraklar.filter((d) => d.tur === 'gezi').length;
-  const molaMetni = molaSayisi ? `${molaSayisi} mola` : 'Şarj molası yok';
-  const baslik = geziSayisi ? `${molaMetni}${molaSayisi ? ' ve' : ','} ${geziSayisi} görülecek yer` : molaMetni;
+  const baslik = [molaSayisi ? `${molaSayisi} şarj molası` : '', geziSayisi ? `${geziSayisi} görülecek yer` : ''].filter(Boolean).join(', ');
 
   const kisa = (yer: string) => yer.split(',').pop()?.trim();
 
@@ -108,13 +107,26 @@ export default function Ozet() {
           <Bilgi etiket="Tahmini varış" deger={plan.varisSaati} />
           <Bilgi etiket="Yol" deger={`${plan.toplamKm ?? '[KM]'} km`} />
         </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
-          <Yazi kalinlik="ekstra" style={{ fontSize: 20 }}>{baslik}</Yazi>
-          <Yazi style={{ fontSize: 14, color: renk.soluk }}>şarj ₺{plan.sarjTutariTl ?? '[TUTAR]'}</Yazi>
-        </View>
+        {!molaSayisi ? (
+          <View style={{ backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 14, padding: 16, gap: 10 }}>
+            <Tabela tur="sarj" yaricap={10}>
+              <Yazi kalinlik="ekstra" style={beyaz}>Şarj molası gerekmiyor</Yazi>
+            </Tabela>
+            <Yazi style={{ fontSize: 14, color: '#4A524F' }}>
+              {kisa(plan.nereden)} → {kisa(plan.nereye)}, {plan.toplamKm ?? '[KM]'} km.
+              {plan.varisYuzde != null ? ` Varışta tahmini %${plan.varisYuzde}.` : ''} İstersen yolda "Acıktım" ile yemek molası ekleyebilirsin.
+            </Yazi>
+          </View>
+        ) : null}
+        {baslik ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
+            <Yazi kalinlik="ekstra" style={{ fontSize: 20 }}>{baslik}</Yazi>
+            {molaSayisi ? <Yazi style={{ fontSize: 14, color: renk.soluk }}>şarj ₺{plan.sarjTutariTl ?? '[TUTAR]'}</Yazi> : null}
+          </View>
+        ) : null}
         <View accessibilityLabel="Molalar" style={{ gap: 12 }}>
           <Satir saat={plan.cikisSaati} ortala>
-            <Yazi style={{ fontSize: 15 }}>{kisa(plan.nereden)} · çıkış</Yazi>
+            <Yazi style={{ fontSize: 15 }}>{kisa(plan.nereden)} · çıkışta %{plan.cikisYuzde}</Yazi>
           </Satir>
           {plan.duraklar.map((d) => (
             <Satir key={d.id} saat={d.varisSaati}>

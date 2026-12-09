@@ -17,7 +17,7 @@ function Deger({ deger, etiket }: { deger: string; etiket: string }) {
   );
 }
 
-export function OnizlemeKarti({ nereden, nereye, arac }: { nereden: string; nereye: string; arac: Arac }) {
+export function OnizlemeKarti({ nereden, nereye, cikisYuzde, arac }: { nereden: string; nereye: string; cikisYuzde: number; arac: Arac }) {
   const [o, setO] = useState<RotaOnizlemesi | null>(null);
   useEffect(() => {
     let guncel = true;
@@ -25,7 +25,7 @@ export function OnizlemeKarti({ nereden, nereye, arac }: { nereden: string; nere
     if (!nereden.trim() || !nereye.trim()) return;
     // Her tuşta rota sorulmasın: yazma bitince bir kez.
     const zaman = setTimeout(() => {
-      rotayiOnizle(nereden, nereye, arac)
+      rotayiOnizle(nereden, nereye, cikisYuzde, arac)
         .then((s) => guncel && setO(s))
         .catch(() => {});
     }, 800);
@@ -33,7 +33,7 @@ export function OnizlemeKarti({ nereden, nereye, arac }: { nereden: string; nere
       guncel = false;
       clearTimeout(zaman);
     };
-  }, [nereden, nereye, arac]);
+  }, [nereden, nereye, cikisYuzde, arac]);
 
   if (!o) return null;
   return (

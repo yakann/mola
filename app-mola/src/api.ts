@@ -1,4 +1,4 @@
-import type { Plan, RotaOnizlemesi } from './data/tipler';
+import type { Plan, RotaOnizlemesi, YakinIstasyon } from './data/tipler';
 import type { Tercihler } from './state/plan';
 import { ORNEK_ONIZLEME, ornekPlan } from './data/ornek';
 import type { Arac } from './lib/arac';
@@ -9,6 +9,17 @@ const API_URL = process.env.EXPO_PUBLIC_API_URL;
 
 export const sunucuVar = !!API_URL;
 
+// "sunucu": ulaşılamadı ya da sunucu hata verdi; tekrar denemek işe yarayabilir.
+export class PlanHatasi extends Error {
+  constructor(
+    mesaj: string,
+    public tur: 'sunucu' | 'sarj-yetmiyor' | 'diger',
+    public yakin: YakinIstasyon[] = [],
+  ) {
+    super(mesaj);
+  }
+}
+
 const gonder = (yol: string, govde: object, a: Arac) =>
   fetch(`${API_URL}${yol}`, {
     method: 'POST',
@@ -17,21 +28,30 @@ const gonder = (yol: string, govde: object, a: Arac) =>
   });
 
 // Önizleme süs değil ama şart da değil: alınamazsa kart gösterilmez.
-export async function rotayiOnizle(nereden: string, nereye: string, a: Arac): Promise<RotaOnizlemesi | null> {
+export async function rotayiOnizle(nereden: string, nereye: string, cikisYuzde: number, a: Arac): Promise<RotaOnizlemesi | null> {
   if (!API_URL) return ORNEK_ONIZLEME;
-  const yanit = await gonder('/rota-onizleme', { nereden, nereye }, a).catch(() => null);
+  const yanit = await gonder('/rota-onizleme', { nereden, nereye, cikisYuzde }, a).catch(() => null);
   return yanit?.ok ? ((await yanit.json()) as RotaOnizlemesi) : null;
 }
 
 export async function planiCikar(t: Tercihler, a: Arac): Promise<Plan> {
-  if (!API_URL) return ornekPlan(t);
+  if (!API_URL) {
+    // Örnek modda da düşük şarj ekranı görülebilsin.
+    if (t.cikisYuzde <= 20) {
+      throw new PlanHatasi(`%${t.cikisYuzde} ile çıkarsan rotadaki ilk hızlı şarj istasyonuna güvenli payla ulaşamazsın. Çıkmadan önce şarj et ya da rotayı değiştir.`, 'sarj-yetmiyor', [
+        { ad: '[İSTASYON ADI]', km: 3, kw: 150 },
+      ]);
+    }
+    return ornekPlan(t);
+  }
   const yanit = await gonder('/plan', t, a).catch(() => {
-    throw new Error('Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.');
+    throw new PlanHatasi('Bağlantı kurulamadı.', 'sunucu');
   });
   if (!yanit.ok) {
-    // Sunucu nedeni Türkçe yazar ("detail" metni); yoksa durum kodunu göster.
-    const govde = await yanit.json().catch(() => null);
-    throw new Error(typeof govde?.detail === 'string' ? govde.detail : `Plan çıkarılamadı (${yanit.status}).`);
+    // Sunucu nedeni Türkçe yazar ("detail"); yoksa durum kodunu göster.
+    const d = (await yanit.json().catch(() => null))?.detail;
+    if (d?.kod === 'sarj-yetmiyor') throw new PlanHatasi(d.mesaj, 'sarj-yetmiyor', d.yakinIstasyonlar);
+    throw new PlanHatasi(typeof d === 'string' ? d : `Plan çıkarılamadı (${yanit.status}).`, yanit.status >= 500 ? 'sunucu' : 'diger');
   }
   return (await yanit.json()) as Plan;
 }

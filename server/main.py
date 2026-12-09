@@ -24,9 +24,9 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from corridor import STATIONS_PATH, cumulative_km, fetch_route, simplify, stations_along
+from corridor import STATIONS_PATH, cumulative_km, fetch_route, haversine, simplify, stations_along
 
-CIKIS_YUZDE = 85           # uygulamadaki "şimdi %85" ile aynı
+CIKIS_YUZDE = 85           # uygulama göndermezse çıkış şarjı
 SARJ_HEDEF_YUZDE = 70
 EN_AZ_VARIS_YUZDE = 20     # tutucu: %15'in altına hiç düşülmesin diye pay
 ORTALAMA_GUC_ORANI = 0.65  # şarj eğrisi: ortalama güç tepe gücün altında
@@ -51,6 +51,7 @@ class Yolculuk(BaseModel):
     nereden: str = Field(min_length=1, max_length=120)
     nereye: str = Field(min_length=1, max_length=120)
     arac: Optional[Arac] = None
+    cikisYuzde: int = Field(default=CIKIS_YUZDE, ge=1, le=100)
 
 
 class Tercihler(Yolculuk):
@@ -145,18 +146,28 @@ def _yedek(adaylar: list[dict], secilen: dict, konum: float, yuzde: float,
             "kw": round(min(y["max_dc_kw"], arac.maksDcKw))}
 
 
-def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac) -> tuple[list[dict], int]:
+class SarjYetmiyor(Exception):
+    """Çıkış şarjıyla ilk istasyona varılamıyor ama dolu bataryayla varılırdı."""
+
+
+def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac,
+                    cikis_yuzde: int) -> tuple[list[dict], int]:
     """Sırayla durak seçer; (duraklar, varış yüzdesi) döndürür."""
     duraklar = []
     km_per_yuzde = arac.bataryaKwh / arac.tuketimKwh100
-    konum, yuzde = 0.0, CIKIS_YUZDE
+    konum, yuzde = 0.0, cikis_yuzde
     while True:
         menzil = (yuzde - EN_AZ_VARIS_YUZDE) * km_per_yuzde
         if toplam_km - konum <= menzil:
             return duraklar, math.floor(yuzde - (toplam_km - konum) / km_per_yuzde)
         sinir = konum + menzil
-        erisilen = [s for s in adaylar if konum + 1 < s["route_km"] <= sinir]
+        # Şarj hedefinin üstünde varılacak kadar yakın istasyonda durmanın anlamı yok.
+        erisilen = [s for s in adaylar if konum + 1 < s["route_km"] <= sinir
+                    and yuzde - (s["route_km"] - konum) / km_per_yuzde < SARJ_HEDEF_YUZDE]
         if not erisilen:
+            dolu_menzil = (100 - EN_AZ_VARIS_YUZDE) * km_per_yuzde
+            if not duraklar and any(s["route_km"] <= dolu_menzil and s["route_km"] > sinir for s in adaylar):
+                raise SarjYetmiyor
             raise HTTPException(422, f"Yolun {konum:.0f}. ve {sinir:.0f}. km'leri arasında uygun hızlı şarj "
                                      "istasyonu bulunamadı; bu rota için plan çıkaramıyoruz.")
         pencere = [s for s in erisilen if s["route_km"] >= sinir - TERCIH_PENCERESI_KM]
@@ -195,7 +206,7 @@ def _saat(cikis: datetime, dk: int) -> str:
 
 
 def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float, surus_dk: float, cikis: datetime) -> dict:
-    duraklar, varis = _sarj_duraklari(adaylar, toplam_km, t.arac or ORNEK_ARAC)
+    duraklar, varis = _sarj_duraklari(adaylar, toplam_km, t.arac or ORNEK_ARAC, t.cikisYuzde)
     if duraklar and t.yemek and t.yemekYeri == "sarjla-ayni":
         # İstasyonda yemek olup olmadığını bilmiyoruz: yer tutucu.
         duraklar[0]["yemek"] = "[YEMEK YERİ], şarjla aynı sürede"
@@ -205,13 +216,21 @@ def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float, surus_dk: fl
         duraklar.sort(key=lambda d: d["yolKm"])
     toplam_dk = _saatleri_ekle(duraklar, toplam_km, surus_dk, cikis)
     return {"nereden": t.nereden, "nereye": t.nereye, "toplamKm": round(toplam_km), "toplamDk": toplam_dk,
-            "cikisSaati": _saat(cikis, 0), "varisSaati": _saat(cikis, toplam_dk), "sarjTutariTl": None, "varisYuzde": varis, "duraklar": duraklar, "ornekVeri": True}
+            "cikisYuzde": t.cikisYuzde, "cikisSaati": _saat(cikis, 0), "varisSaati": _saat(cikis, toplam_dk), "sarjTutariTl": None, "varisYuzde": varis, "duraklar": duraklar, "ornekVeri": True}
 
 
-def _kaba_sarj_sayisi(toplam_km: float, arac: Arac) -> int:
+def _yakin_istasyonlar(konum: tuple[float, float], liste: list[dict], adet: int = 3) -> list[dict]:
+    """Çıkışa kuş uçuşu en yakın DC istasyonlar."""
+    uzaklik = sorted(((haversine(konum, (s["lat"], s["lon"])), s) for s in liste if s.get("max_dc_kw", 0) > 0),
+                     key=lambda x: x[0])
+    return [{"ad": s.get("name") or "[TESİS ADI]", "km": round(km), "kw": round(s["max_dc_kw"])}
+            for km, s in uzaklik[:adet]]
+
+
+def _kaba_sarj_sayisi(toplam_km: float, arac: Arac, cikis_yuzde: int) -> int:
     """İstasyonlara bakmadan: menzil hesabıyla kaç şarj molası gerekir."""
     km_per_yuzde = arac.bataryaKwh / arac.tuketimKwh100
-    kalan = toplam_km - (CIKIS_YUZDE - EN_AZ_VARIS_YUZDE) * km_per_yuzde
+    kalan = toplam_km - max(cikis_yuzde - EN_AZ_VARIS_YUZDE, 0) * km_per_yuzde
     return max(0, math.ceil(kalan / ((SARJ_HEDEF_YUZDE - EN_AZ_VARIS_YUZDE) * km_per_yuzde)))
 
 
@@ -242,11 +261,20 @@ app.add_middleware(
 @app.post("/plan")
 def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
          cikis: datetime = Depends(simdi)):
-    rota, surus_sn = _rota_al(servis, *_uclar(t, liste))
+    uclar = _uclar(t, liste)
+    rota, surus_sn = _rota_al(servis, *uclar)
     # Aracı zaten daha yavaş olan sürücü için 100 kW şartı aranmaz.
     min_kw = min(EN_AZ_DC_KW, (t.arac or ORNEK_ARAC).maksDcKw)
     adaylar, toplam_km = stations_along(rota, liste, max_km=KORIDOR_KM, dc_only=True, min_kw=min_kw)
-    return ornek_plan(t, adaylar, toplam_km, surus_sn / 60, cikis)
+    try:
+        return ornek_plan(t, adaylar, toplam_km, surus_sn / 60, cikis)
+    except SarjYetmiyor:
+        raise HTTPException(422, {
+            "kod": "sarj-yetmiyor",
+            "mesaj": f"%{t.cikisYuzde} ile çıkarsan rotadaki ilk hızlı şarj istasyonuna güvenli payla "
+                     "ulaşamazsın. Çıkmadan önce şarj et ya da rotayı değiştir.",
+            "yakinIstasyonlar": _yakin_istasyonlar(uclar[0], liste),
+        })
 
 
 @app.post("/rota-onizleme")
@@ -254,7 +282,7 @@ def rota_onizleme(t: Yolculuk, liste: list = Depends(istasyonlar), servis: Calla
     rota, surus_sn = _rota_al(servis, *_uclar(t, liste))
     toplam_km = cumulative_km(simplify(rota))[-1]
     return {"toplamKm": round(toplam_km), "surusDk": round(surus_sn / 60),
-            "sarjSayisi": _kaba_sarj_sayisi(toplam_km, t.arac or ORNEK_ARAC)}
+            "sarjSayisi": _kaba_sarj_sayisi(toplam_km, t.arac or ORNEK_ARAC, t.cikisYuzde)}
 
 
 @app.post("/stations/corridor")

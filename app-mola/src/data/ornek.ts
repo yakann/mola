@@ -34,6 +34,7 @@ export function ornekPlan(t: Tercihler): Plan {
     toplamKm: 664,
     toplamDk: t.gorulecekYerler ? 545 : 495,
     cikisSaati: '08:00',
+    cikisYuzde: t.cikisYuzde,
     varisSaati: t.gorulecekYerler ? '17:05' : '16:15',
     sarjTutariTl: null,
     varisYuzde: 24,

@@ -174,3 +174,11 @@ Mac'te yapıldı. EPDK bu bilgisayarda bir kez çekildi: 17.353 kayıt, 13.321 h
 ### 7. Araç seçimi
 - Arama kutusu, markaya göre açılır gruplar, seçili sürüm yeşil; "Listede yok mu? Elle gir"; altta "Bu aracı kullan".
 - Tasarımdaki "gerçek tüketimine göre düzeltilir" cümlesi yazılmadı: böyle bir özellik yok.
+
+### 8. Durum ekranları
+- **Hesaplanıyor:** Planla'da akan yol şeridi ("hareketi azalt" açıksa durur). Tasarımdaki "430 istasyon" sayısı yazılmadı: sonuç gelmeden bilinmiyor.
+- **İlk molaya yetmiyor:** Bunun için çıkış şarjı artık değiştirilebiliyor (Planla'da "şimdi %85"). Sunucu `cikisYuzde` alıyor; 422 ile `kod: "sarj-yetmiyor"` ve çıkışa en yakın 3 DC istasyonu (kuş uçuşu) döndürüyor.
+- **Şarj molası gerekmiyor:** Özet ve Yolda'da.
+- **Sunucuya ulaşılamadı:** "Tekrar dene" / "Kayıtlı plan". Son plan cihazda (`mola.plan`); sunucuda rota saklanmıyor.
+- Düzeltilen hata: yüksek çıkış şarjında, %70'in üstünde varılan istasyon seçilip eksi şarj süresi çıkabiliyordu.
+- Sunucusuz modda %20 ve altı "yetmiyor" ekranını örnek istasyonla gösterir; "sunucuya ulaşılamadı" ekranı yalnızca sunucu ayarlıyken görülür.

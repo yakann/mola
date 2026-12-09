@@ -2,8 +2,10 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Plan, YemekOnerisi } from '../data/tipler';
 import { ORNEK_ARAC, kayittanArac, type Arac } from '../lib/arac';
+import { kayittanPlan, type KayitliPlan } from '../lib/kayit';
 
 const ARAC_ANAHTARI = 'mola.arac';
+const PLAN_ANAHTARI = 'mola.plan'; // son plan yalnızca cihazda: sunucuya ulaşılamazsa gösterilir
 
 export type YemekYeri = 'sarjla-ayni' | 'iyi-bir-yer';
 
@@ -15,6 +17,7 @@ export type Tercihler = {
   dinlenme: boolean;
   enUcuzSarj: boolean;
   gorulecekYerler: boolean;
+  cikisYuzde: number; // şu anki batarya
 };
 
 const varsayilan: Tercihler = {
@@ -25,6 +28,7 @@ const varsayilan: Tercihler = {
   dinlenme: false,
   enUcuzSarj: true,
   gorulecekYerler: true,
+  cikisYuzde: 85,
 };
 
 type Durum = {
@@ -34,6 +38,8 @@ type Durum = {
   setArac: (a: Arac) => void; // seçimi cihazda saklar, eski planı siler
   plan: Plan | null;
   setPlan: (p: Plan | null) => void;
+  kayitli: KayitliPlan | null; // en son çıkarılan plan
+  kayitliPlaniAc: () => void;
   araMola: YemekOnerisi | null; // yolda "Acıktım" ile seçilen yer
   setAraMola: (y: YemekOnerisi | null) => void;
 };
@@ -44,9 +50,26 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   const [tercihler, setTercihler] = useState<Tercihler>(varsayilan);
   const [plan, planiYaz] = useState<Plan | null>(null);
   const [araMola, setAraMola] = useState<YemekOnerisi | null>(null);
+  const [kayitli, setKayitli] = useState<KayitliPlan | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem(PLAN_ANAHTARI)
+      .then((m) => setKayitli((k) => k ?? kayittanPlan(m)))
+      .catch(() => {});
+  }, []);
   const setPlan = (p: Plan | null) => {
     planiYaz(p);
     setAraMola(null); // yeni plan, eski ara molayı geçersiz kılar
+    if (p) {
+      const k = { plan: p, tercihler };
+      setKayitli(k);
+      AsyncStorage.setItem(PLAN_ANAHTARI, JSON.stringify(k)).catch(() => {});
+    }
+  };
+  const kayitliPlaniAc = () => {
+    if (!kayitli) return;
+    setTercihler((t) => ({ ...t, ...kayitli.tercihler }));
+    planiYaz(kayitli.plan);
+    setAraMola(null);
   };
   const [arac, aracYaz] = useState<Arac>(ORNEK_ARAC);
   const secildi = useRef(false);
@@ -65,7 +88,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   };
   const guncelle = (d: Partial<Tercihler>) => setTercihler((t) => ({ ...t, ...d }));
   return (
-    <PlanContext.Provider value={{ tercihler, guncelle, arac, setArac, plan, setPlan, araMola, setAraMola }}>{children}</PlanContext.Provider>
+    <PlanContext.Provider value={{ tercihler, guncelle, arac, setArac, plan, setPlan, kayitli, kayitliPlaniAc, araMola, setAraMola }}>{children}</PlanContext.Provider>
   );
 }
 

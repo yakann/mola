@@ -71,7 +71,7 @@ export default function Yolda() {
   const yakinda = (ne: string) => () => setBildirim(`${ne} henüz hazır değil.`);
 
   // Konum ve araç verisi henüz yok: ekran, planın çıkış anını gösterir.
-  const batarya = 85; // Planla ekranındaki "şimdi %85"
+  const batarya = plan?.cikisYuzde ?? 0;
   const uyari = siradakiUyari(ornekYolUyarilari());
   const sonraki = plan?.duraklar.find((d) => d.tur === 'sarj');
   const gezi = plan?.duraklar.find((d) => d.tur === 'gezi');
@@ -132,7 +132,10 @@ export default function Yolda() {
             </View>
           </Tabela>
         ) : (
-          <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 22 }}>Bu planda şarj molası yok</Yazi>
+          <Tabela tur="sarj" yaricap={14}>
+            <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 22 }}>Şarj molası gerekmiyor</Yazi>
+            <Yazi style={{ ...beyaz, fontSize: 15, marginTop: 4 }}>Tahmini varış {plan.varisSaati}</Yazi>
+          </Tabela>
         )}
 
         <View style={{ gap: 12 }}>

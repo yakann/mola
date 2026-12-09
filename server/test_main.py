@@ -52,7 +52,8 @@ class ApiTestleri(unittest.TestCase):
         yanit = self.plan()
         self.assertEqual(yanit.status_code, 200, yanit.text)
         p = yanit.json()
-        self.assertEqual(set(p), {"nereden", "nereye", "toplamKm", "toplamDk", "sarjTutariTl",
+        self.assertEqual(p["cikisYuzde"], 85)
+        self.assertEqual(set(p), {"nereden", "nereye", "toplamKm", "toplamDk", "sarjTutariTl", "cikisYuzde",
                                   "cikisSaati", "varisSaati", "varisYuzde", "duraklar", "ornekVeri"})
         self.assertIs(p["ornekVeri"], True)
         self.assertEqual(p["nereden"], "İstanbul, Kadıköy")
@@ -109,6 +110,37 @@ class ApiTestleri(unittest.TestCase):
         self.rota = UZUN_ROTA[:11]
         self.assertEqual(self.api.post("/rota-onizleme", json=govde).json()["sarjSayisi"], 0)
         self.assertEqual(self.api.post("/rota-onizleme", json={**govde, "nereye": "Bilinmezköy"}).status_code, 422)
+
+    def test_dusuk_sarjla_ilk_molaya_yetmiyor(self):
+        yanit = self.plan(cikisYuzde=20)
+        self.assertEqual(yanit.status_code, 422, yanit.text)
+        d = yanit.json()["detail"]
+        self.assertEqual(d["kod"], "sarj-yetmiyor")
+        self.assertIn("%20", d["mesaj"])
+        # Çıkışa en yakın hızlı istasyonlar; DC'si olmayan sayılmaz.
+        yakin = d["yakinIstasyonlar"]
+        self.assertEqual([y["ad"] for y in yakin], ["İstasyon yavas", "İstasyon bir", "İstasyon iki"])
+        self.assertEqual(set(yakin[0]), {"ad", "km", "kw"})
+        self.assertAlmostEqual(yakin[0]["km"], 170, delta=3)
+
+    def test_dolu_batarya_ile_de_istasyon_yoksa_genel_hata(self):
+        main.app.dependency_overrides[main.istasyonlar] = lambda: [ISTASYONLAR[0], ISTASYONLAR[-1]]
+        self.assertIsInstance(self.plan(cikisYuzde=20).json()["detail"], str)
+
+    def test_cikis_sarji_plani_degistirir(self):
+        self.rota = UZUN_ROTA[:11]  # ~85 km
+        p = self.plan(cikisYuzde=60, gorulecekYerler=False).json()
+        self.assertEqual((p["cikisYuzde"], p["duraklar"]), (60, []))
+        self.assertLess(p["varisYuzde"], 60)
+        for bozuk in (0, 101):
+            self.assertEqual(self.plan(cikisYuzde=bozuk).status_code, 422)
+
+    def test_hedefin_ustunde_varilan_istasyonda_durulmaz(self):
+        # %100 ile ~43. km'ye ~%89 ile varılır: orada "%70'e şarj" eksi süre verirdi.
+        main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR + [_istasyon("erken", 29.5, kw=500)]
+        duraklar = self.plan(cikisYuzde=100).json()["duraklar"]
+        self.assertNotIn("erken", [d["id"] for d in duraklar])
+        self.assertTrue(all(d["sarj"]["dakika"] > 0 for d in duraklar if d["tur"] == "sarj"))
 
     def test_duraklar_koridordaki_hizli_istasyonlardan(self):
         duraklar = self.plan().json()["duraklar"]

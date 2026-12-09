@@ -32,12 +32,15 @@ export type Plan = {
   toplamKm: number | null;
   toplamDk: number | null; // molalar dahil
   cikisSaati: string; // "08:00"
+  cikisYuzde: number; // yola çıkarken batarya
   varisSaati: string; // tahmini
   sarjTutariTl: number | null;
   varisYuzde: number | null;
   duraklar: Durak[];
   ornekVeri: boolean; // true: gerçek hesap değil, ekranı doldurmak için örnek
 };
+
+export type YakinIstasyon = { ad: string; km: number; kw: number }; // km: çıkıştan kuş uçuşu
 
 export type RotaOnizlemesi = {
   toplamKm: number;
