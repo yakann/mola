@@ -96,6 +96,20 @@ class ApiTestleri(unittest.TestCase):
         # ~290 km'deki istasyona %85 ile %15 payın altında varılır.
         self.assertIsNone(self._yedekli(_istasyon("cok-ileride", 32.4, kw=120))["bir"])
 
+    def test_rota_onizleme(self):
+        govde = {"nereden": "İstanbul, Kadıköy", "nereye": "Antalya"}
+        yanit = self.api.post("/rota-onizleme", json=govde)
+        self.assertEqual(yanit.status_code, 200, yanit.text)
+        p = yanit.json()
+        self.assertEqual(set(p), {"toplamKm", "surusDk", "sarjSayisi"})
+        self.assertAlmostEqual(p["toplamKm"], 579, delta=3)
+        self.assertEqual((p["surusDk"], p["sarjSayisi"]), (360, 2))
+        kucuk = {**govde, "arac": {"bataryaKwh": 45, "tuketimKwh100": 22, "maksDcKw": 150}}
+        self.assertGreater(self.api.post("/rota-onizleme", json=kucuk).json()["sarjSayisi"], 2)
+        self.rota = UZUN_ROTA[:11]
+        self.assertEqual(self.api.post("/rota-onizleme", json=govde).json()["sarjSayisi"], 0)
+        self.assertEqual(self.api.post("/rota-onizleme", json={**govde, "nereye": "Bilinmezköy"}).status_code, 422)
+
     def test_duraklar_koridordaki_hizli_istasyonlardan(self):
         duraklar = self.plan().json()["duraklar"]
         sarj = [d for d in duraklar if d["tur"] == "sarj"]

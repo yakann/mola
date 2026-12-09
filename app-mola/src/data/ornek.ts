@@ -1,6 +1,6 @@
 // ÖRNEK VERİ: sunucu bağlanana kadar ekranları doldurmak için.
 // Tesis adları ve fiyatlar bilinçli olarak yer tutucu bırakıldı.
-import type { Plan, TuvaletYeri, YemekOnerisi, YolUyarisi } from './tipler';
+import type { Plan, RotaOnizlemesi, TuvaletYeri, YemekOnerisi, YolUyarisi } from './tipler';
 import type { Tercihler } from '../state/plan';
 
 export function ornekPlan(t: Tercihler): Plan {
@@ -41,6 +41,8 @@ export function ornekPlan(t: Tercihler): Plan {
     ornekVeri: true,
   };
 }
+
+export const ORNEK_ONIZLEME: RotaOnizlemesi = { toplamKm: 664, surusDk: 460, sarjSayisi: 2 };
 
 export function ornekYemekOnerileri(sarjDa: boolean): YemekOnerisi[] {
   if (sarjDa) {

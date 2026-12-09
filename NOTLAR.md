@@ -154,3 +154,8 @@ Mac'te yapıldı. EPDK bu bilgisayarda bir kez çekildi: 17.353 kayıt, 13.321 h
 - Her şarj durağında isteğe bağlı `yedek`: ad, `farkKm` (artı ileride, eksi geride), DC kW. Özet'te tabelanın altında, Yolda'da tabelanın içinde.
 - Seçim: aynı koridorda yolda en yakın uygun istasyon. Yedeğe %15'in altında varılacaksa gösterilmiyor.
 - Sınır: yedekten şarj edip bir sonraki durağa yetişip yetişmeyeceği ayrıca hesaplanmıyor.
+
+### 3. Rota önizleme kartı
+- Planla'da haritanın sol altında: km, molasız sürüş süresi, tahmini şarj molası sayısı. Yazma bitince 0,8 sn sonra sorulur; alınamazsa kart gizlenir.
+- Sunucu: `POST /rota-onizleme`. Şarj sayısı istasyonlara bakmadan menzilden hesaplanıyor; planla farklı çıkabilir.
+- Sunucusuz modda kart "örnek" yazıyor ve sabit değer gösteriyor.

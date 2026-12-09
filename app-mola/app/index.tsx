@@ -4,6 +4,7 @@ import { TextInput, View, Pressable } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { WebKabuk } from '../src/components/WebKabuk';
 import { RotaHaritasi } from '../src/components/RotaHaritasi';
+import { OnizlemeKarti } from '../src/components/OnizlemeKarti';
 import { AnahtarSatiri, AnaButon, IkiliSecici, Yazi } from '../src/components/Ogeler';
 import { usePlan, type YemekYeri } from '../src/state/plan';
 import { planiCikar } from '../src/api';
@@ -108,5 +109,12 @@ export default function Planla() {
     </>
   );
 
-  return <WebKabuk panel={panel} harita={<RotaHaritasi duraklar={null} nereden={t.nereden} nereye={t.nereye} />} />;
+  const harita = (
+    <View style={{ flex: 1 }}>
+      <RotaHaritasi duraklar={null} nereden={t.nereden} nereye={t.nereye} />
+      <OnizlemeKarti nereden={t.nereden} nereye={t.nereye} arac={arac} />
+    </View>
+  );
+
+  return <WebKabuk panel={panel} harita={harita} />;
 }

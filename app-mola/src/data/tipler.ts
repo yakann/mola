@@ -39,6 +39,12 @@ export type Plan = {
   ornekVeri: boolean; // true: gerçek hesap değil, ekranı doldurmak için örnek
 };
 
+export type RotaOnizlemesi = {
+  toplamKm: number;
+  surusDk: number; // molasız
+  sarjSayisi: number; // kaba tahmin
+};
+
 export type TuvaletTuru = 'akaryakit' | 'otoyol-tesisi' | 'cami' | 'avm';
 
 export type TuvaletYeri = {

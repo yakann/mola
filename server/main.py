@@ -24,7 +24,7 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from corridor import STATIONS_PATH, fetch_route, stations_along
+from corridor import STATIONS_PATH, cumulative_km, fetch_route, simplify, stations_along
 
 CIKIS_YUZDE = 85           # uygulamadaki "şimdi %85" ile aynı
 SARJ_HEDEF_YUZDE = 70
@@ -47,15 +47,18 @@ class Arac(BaseModel):
 ORNEK_ARAC = Arac(bataryaKwh=77, tuketimKwh100=20, maksDcKw=150)
 
 
-class Tercihler(BaseModel):
+class Yolculuk(BaseModel):
     nereden: str = Field(min_length=1, max_length=120)
     nereye: str = Field(min_length=1, max_length=120)
+    arac: Optional[Arac] = None
+
+
+class Tercihler(Yolculuk):
     yemek: bool
     yemekYeri: Literal["sarjla-ayni", "iyi-bir-yer"]
     dinlenme: bool
     enUcuzSarj: bool  # fiyat verisi henüz yok: seçimi etkilemiyor
     gorulecekYerler: bool
-    arac: Optional[Arac] = None
 
 
 Enlem = Annotated[float, Field(ge=-90, le=90)]
@@ -205,6 +208,23 @@ def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float, surus_dk: fl
             "cikisSaati": _saat(cikis, 0), "varisSaati": _saat(cikis, toplam_dk), "sarjTutariTl": None, "varisYuzde": varis, "duraklar": duraklar, "ornekVeri": True}
 
 
+def _kaba_sarj_sayisi(toplam_km: float, arac: Arac) -> int:
+    """İstasyonlara bakmadan: menzil hesabıyla kaç şarj molası gerekir."""
+    km_per_yuzde = arac.bataryaKwh / arac.tuketimKwh100
+    kalan = toplam_km - (CIKIS_YUZDE - EN_AZ_VARIS_YUZDE) * km_per_yuzde
+    return max(0, math.ceil(kalan / ((SARJ_HEDEF_YUZDE - EN_AZ_VARIS_YUZDE) * km_per_yuzde)))
+
+
+def _uclar(t: Yolculuk, liste: list[dict]) -> list:
+    uclar = []
+    for metin in (t.nereden, t.nereye):
+        konum = konum_bul(metin, liste)
+        if konum is None:
+            raise HTTPException(422, f"\"{metin}\" bulunamadı. İl ya da \"il, ilçe\" olarak yaz.")
+        uclar.append(konum)
+    return uclar
+
+
 # --- Uç noktalar ---
 
 app = FastAPI(title="Mola")
@@ -222,17 +242,19 @@ app.add_middleware(
 @app.post("/plan")
 def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
          cikis: datetime = Depends(simdi)):
-    uclar = []
-    for metin in (t.nereden, t.nereye):
-        konum = konum_bul(metin, liste)
-        if konum is None:
-            raise HTTPException(422, f"\"{metin}\" bulunamadı. İl ya da \"il, ilçe\" olarak yaz.")
-        uclar.append(konum)
-    rota, surus_sn = _rota_al(servis, *uclar)
+    rota, surus_sn = _rota_al(servis, *_uclar(t, liste))
     # Aracı zaten daha yavaş olan sürücü için 100 kW şartı aranmaz.
     min_kw = min(EN_AZ_DC_KW, (t.arac or ORNEK_ARAC).maksDcKw)
     adaylar, toplam_km = stations_along(rota, liste, max_km=KORIDOR_KM, dc_only=True, min_kw=min_kw)
     return ornek_plan(t, adaylar, toplam_km, surus_sn / 60, cikis)
+
+
+@app.post("/rota-onizleme")
+def rota_onizleme(t: Yolculuk, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi)):
+    rota, surus_sn = _rota_al(servis, *_uclar(t, liste))
+    toplam_km = cumulative_km(simplify(rota))[-1]
+    return {"toplamKm": round(toplam_km), "surusDk": round(surus_sn / 60),
+            "sarjSayisi": _kaba_sarj_sayisi(toplam_km, t.arac or ORNEK_ARAC)}
 
 
 @app.post("/stations/corridor")
