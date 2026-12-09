@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 import google_api
 import main
 import ortak
+import tomtom_api
 from test_main import ISTASYONLAR, TERCIHLER, UZUN_ROTA
 
 
@@ -172,6 +173,54 @@ class YolUstuTestleri(ServisTesti):
         yanit = self.api.post("/yer", json={"placeId": "ChIJ-ornek-sarjli"}).json()
         self.assertEqual(yanit, {"puan": 4.3, "yorumSayisi": 120, "acik": True, "saatler": None})
         self.assertIn("rating", self.istekler[0][2]["X-Goog-FieldMask"])
+
+
+def _olay(no, tur, noktalar, gecikme=None):
+    return {"geometry": {"type": "LineString", "coordinates": [[lon, lat] for lat, lon in noktalar]},
+            "properties": {"id": no, "iconCategory": tur, "delay": gecikme, "from": "[A]", "to": "[B]"}}
+
+
+class TrafikTestleri(ServisTesti):
+    GOVDE = {"cizgi": ortak.cizgi_yap(UZUN_ROTA)}
+
+    def sahte_tomtom(self, olaylar):
+        self.adresler = []
+
+        def al(url, govde=None, basliklar=None):
+            self.adresler.append(url)
+            if olaylar is None:
+                raise ortak.ServisYok
+            return {"incidents": olaylar}
+
+        yama = mock.patch.object(tomtom_api, "istek", al)
+        yama.start()
+        self.addCleanup(yama.stop)
+
+    def test_yalniz_rotadaki_olaylar_ve_15_dk_icinde_tek_istek(self):
+        self.sahte_tomtom([
+            _olay("calisma", 9, [(40.0, 29.5), (40.0, 29.52)], gecikme=300),
+            _olay("kaza", 1, [(40.0, 29.2), (40.0, 29.21)]),
+            _olay("yan-yol", 9, [(40.0, 29.3), (40.1, 29.3)]),   # yalnızca kesip geçiyor
+            _olay("sis", 2, [(40.0, 29.4), (40.0, 29.41)]),      # istenmeyen tür
+        ])
+        for _ in range(2):
+            yanit = self.api.post("/yol-uyarilari", json=self.GOVDE).json()
+        self.assertEqual(yanit["kaynak"], "tomtom")
+        self.assertEqual([(u["id"], u["tur"], u["gecikmeDk"]) for u in yanit["uyarilar"]],
+                         [("kaza", "kaza", None), ("calisma", "calisma", 5)])
+        self.assertEqual(len(self.adresler), 1)
+
+    def test_hata_da_15_dk_saklanir(self):
+        self.sahte_tomtom(None)
+        for _ in range(3):
+            self.assertEqual(self.api.post("/yol-uyarilari", json=self.GOVDE).json(),
+                             {"kaynak": "yok", "uyarilar": []})
+        self.assertEqual(len(self.adresler), 1)
+
+    def test_kutu_tomtom_sinirini_asmaz(self):
+        capraz = [[40.0 - i * 0.02, 29.0 + i * 0.03] for i in range(200)]
+        parca = tomtom_api._onumuzdeki_parca(capraz, 0)
+        self.assertLessEqual(tomtom_api._kutu(parca)[1], tomtom_api.EN_BUYUK_ALAN_KM2)
 
 
 if __name__ == "__main__":

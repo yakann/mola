@@ -27,6 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 import google_api
+import tomtom_api
 import yol_ustu
 from corridor import STATIONS_PATH, cumulative_km, fetch_route, haversine, simplify, stations_along
 from ortak import ServisYok, bellekten, cizgi_coz, cizgi_yap, env_yukle
@@ -395,6 +396,19 @@ def tuvaletler(i: YolUstuIstegi, liste: list = Depends(istasyonlar)):
         return {"kaynak": "google", "yerler": yol_ustu.tuvalet(_noktalar(i.cizgi), i.surusDk, i.konumKm, liste)}
     except ServisYok:
         return {"kaynak": "ornek", "yerler": []}
+
+
+class UyariIstegi(BaseModel):
+    cizgi: str = Field(min_length=4, max_length=100_000)
+    konumKm: float = Field(default=0, ge=0, le=5000)
+
+
+@app.post("/yol-uyarilari")
+def yol_uyarilari(i: UyariIstegi):
+    try:
+        return {"kaynak": "tomtom", "uyarilar": tomtom_api.uyarilar(_noktalar(i.cizgi), i.konumKm, i.cizgi)}
+    except ServisYok:
+        return {"kaynak": "yok", "uyarilar": []}
 
 
 class YerIstegi(BaseModel):

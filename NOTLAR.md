@@ -223,3 +223,9 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 - Aynı rota 10 dk bellekte. Anahtar yoksa, günlük sınır dolunca ya da Google cevap vermezse uygulama örnek listeyi gösterip bunu yazar.
 - Konum olmadığı için uzaklık ve dakikalar çıkış noktasından.
 
+### D. Yol çalışması ve kaza (TomTom)
+- `POST /yol-uyarilari`: rotanın önümüzdeki ~80 km'si için TomTom Incident Details v5 (kaza, yol kapalı, yol çalışması). Yolda ekranındaki sarı kutu en yakınını gösterir.
+- Aynı rota 15 dakikada en çok bir kez sorulur (hata alınsa da). Aylık sayaç 2.500'de durur.
+- Bir olayın en az iki noktası rotaya 150 m'den yakınsa sayılır. Karşı şeritteki olay da görünebilir.
+- Uyarı yalnızca yazı kutusunda; haritaya çizilmiyor. TomTom verisini Google haritalı bir uygulamada göstermenin koşulları hâlâ doğrulanmadı.
+

@@ -1,5 +1,5 @@
 // Telefon, yolda: bir bakışta okunur; her şey tek dokunuş.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View, type PressableProps } from 'react-native';
 import { Link, Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +9,7 @@ import { Ikon, type IkonAdi } from '../src/components/Ikon';
 import { Bildirim, Yazi } from '../src/components/Ogeler';
 import { usePlan } from '../src/state/plan';
 import { ornekYolUyarilari } from '../src/data/ornek';
+import { yolUyarilari } from '../src/api';
 import { siradakiUyari } from '../src/lib/yolUyarisi';
 import { yedekMetni } from '../src/lib/yedek';
 import { saatEkle } from '../src/lib/sure';
@@ -47,17 +48,18 @@ function BataryaSeridi({ yuzde }: { yuzde: number }) {
 }
 
 // Yol çalışması / kaza uyarısı. Sarı çerçeve: dikkat; tabela renkleri molalara ayrılı.
-function UyariKutusu({ u }: { u: YolUyarisi }) {
-  const baslik = u.tur === 'kaza' ? 'Kaza' : 'Yol çalışması';
+const UYARI_ADI = { kaza: 'Kaza', calisma: 'Yol çalışması', kapali: 'Yol kapalı' };
+
+function UyariKutusu({ u, ornek }: { u: YolUyarisi; ornek: boolean }) {
   return (
     <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 2, borderColor: renk.vurgu, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
       <Ikon ad="uyari" boyut={26} renk={renk.vurgu} />
       <View style={{ flex: 1 }}>
-        <Yazi kalinlik="ekstra" style={beyaz}>{baslik} · {u.ileriKm} km ileride</Yazi>
+        <Yazi kalinlik="ekstra" style={beyaz}>{UYARI_ADI[u.tur]} · {u.ileriKm} km ileride</Yazi>
         <Yazi style={{ fontSize: 14, color: renk.koyuSoluk, marginTop: 2 }}>
           {u.yer} · {u.gecikmeDk == null ? 'gecikme bilinmiyor' : `tahminen +${u.gecikmeDk} dk`}
         </Yazi>
-        <Yazi style={{ fontSize: 13, color: renk.koyuSoluk, marginTop: 2 }}>Örnek uyarı · canlı trafik verisi henüz yok</Yazi>
+        <Yazi style={{ fontSize: 13, color: renk.koyuSoluk, marginTop: 2 }}>{ornek ? 'Örnek uyarı · canlı trafik verisi yok' : 'TomTom trafik bilgisi'}</Yazi>
       </View>
     </View>
   );
@@ -68,11 +70,22 @@ export default function Yolda() {
   const [bildirim, setBildirim] = useState<string | null>(null);
   const [geziDurumu, setGeziDurumu] = useState<'sor' | 'ugra' | 'gec'>('sor');
 
+  // Rota yoksa (örnek ya da kayıtlı plan) örnek uyarı; rota varsa yalnızca gerçek olaylar.
+  const rota = plan?.rota;
+  const [canli, setCanli] = useState<YolUyarisi[]>([]);
+  useEffect(() => {
+    let guncel = true;
+    if (rota) yolUyarilari(rota).then((u) => guncel && setCanli(u));
+    return () => {
+      guncel = false;
+    };
+  }, [rota]);
+
   const yakinda = (ne: string) => () => setBildirim(`${ne} henüz hazır değil.`);
 
   // Konum ve araç verisi henüz yok: ekran, planın çıkış anını gösterir.
   const batarya = plan?.cikisYuzde ?? 0;
-  const uyari = siradakiUyari(ornekYolUyarilari());
+  const uyari = siradakiUyari(rota ? canli : ornekYolUyarilari());
   const sonraki = plan?.duraklar.find((d) => d.tur === 'sarj');
   const gezi = plan?.duraklar.find((d) => d.tur === 'gezi');
   // Gezi sonraki moladan önceyse ve geçildiyse o kadar erken varılır.
@@ -154,7 +167,7 @@ export default function Yolda() {
           <BataryaSeridi yuzde={batarya} />
         </View>
 
-        {uyari ? <UyariKutusu u={uyari} /> : null}
+        {uyari ? <UyariKutusu u={uyari} ornek={!rota} /> : null}
 
         {gezi ? (
           <Tabela tur="gezi" yaricap={14}>

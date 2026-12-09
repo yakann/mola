@@ -1,4 +1,4 @@
-import type { AdresOnerisi, Plan, RotaCizgisi, RotaOnizlemesi, TuvaletYeri, YakinIstasyon, YemekOnerisi, YerBilgisi, YolUstuYaniti } from './data/tipler';
+import type { AdresOnerisi, Plan, RotaCizgisi, RotaOnizlemesi, TuvaletYeri, YakinIstasyon, YemekOnerisi, YerBilgisi, YolUstuYaniti, YolUyarisi } from './data/tipler';
 import type { Tercihler } from './state/plan';
 import { ORNEK_ONIZLEME, ornekPlan } from './data/ornek';
 import type { Arac } from './lib/arac';
@@ -49,6 +49,10 @@ export const yakindakiYemek = async (rota: RotaCizgisi | undefined, sarjDa: bool
 
 export const yakindakiTuvaletler = async (rota: RotaCizgisi | undefined) =>
   rota ? sor<YolUstuYaniti<TuvaletYeri>>('/tuvaletler', rota) : null;
+
+// Sunucu aynı rotayı TomTom'a 15 dakikada en çok bir kez sorar.
+export const yolUyarilari = async (rota: RotaCizgisi) =>
+  (await sor<{ uyarilar: YolUyarisi[] }>('/yol-uyarilari', { cizgi: rota.cizgi }))?.uyarilar ?? [];
 
 export const yerAyrintisi = (placeId: string) => sor<YerBilgisi>('/yer', { placeId });
 

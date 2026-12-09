@@ -75,7 +75,7 @@ export type TemizlikBildirimi = { durum: Temizlik; zaman: number }; // zaman: ms
 
 export type YolUyarisi = {
   id: string;
-  tur: 'calisma' | 'kaza';
+  tur: 'calisma' | 'kaza' | 'kapali';
   yer: string;
   ileriKm: number; // şu andan itibaren; eksi: geride kaldı
   gecikmeDk: number | null; // bilinmiyorsa null
