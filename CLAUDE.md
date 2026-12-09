@@ -4,7 +4,7 @@ Türkiye'deki EV sürücüleri için: rotaya ve araca göre şarj duraklarını 
 
 ## Kaynaklar (önce bunlara bak)
 - Proje planı (araştırma, kararlar, riskler, yol haritası): https://claude.ai/artifact/Dd99iNjWD4b9thvNKLMeKz
-- Ekran tasarımı (4 ekran): https://claude.ai/artifact/J97TeJcghNA1rZwoBoym8K
+- Ekran tasarımı (7 ekran: Planla, Özet, Yolda, Acıktım, Tuvalet, Araç, Durumlar): https://claude.ai/artifact/J97TeJcghNA1rZwoBoym8K
 - Akış ve veri kaynakları (whiteboard): https://claude.ai/artifact/QZnJvW3sP3HTpJF6jxyF2L
 
 ## Verilmiş kararlar
