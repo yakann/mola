@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARACLAR, ORNEK_ARAC, elleArac, etkinDcKw, kayittanArac, kullanilabilirKwh, menzildenTuketim, otoyolTuketimi } from './arac.ts';
+import { ARACLAR, ORNEK_ARAC, elleArac, etkinDcKw, kayittanArac, kullanilabilirKwh, markayaGore, menzildenTuketim, otoyolTuketimi } from './arac.ts';
 
 const girdi = { ad: '', batarya: '77,4', tuketim: '21', guc: '135' };
 
@@ -64,4 +64,13 @@ test('tablodaki her satır kaynaklı ve sunucunun kabul ettiği aralıkta', () =
     assert.ok(a.tuketimKwh100 >= 8 && a.tuketimKwh100 <= 45, a.id);
     assert.ok(a.maksDcKw >= 20 && a.maksDcKw <= 500, a.id);
   }
+});
+
+test('araçlar markaya göre gruplanır ve aranır', () => {
+  const hepsi = markayaGore(ARACLAR, '');
+  assert.deepEqual(hepsi.map(([m]) => m), ['Togg', 'BYD', 'Hyundai', 'Kia', 'Renault']);
+  assert.equal(hepsi.reduce((n, [, l]) => n + l.length, 0), ARACLAR.length);
+  assert.deepEqual(markayaGore(ARACLAR, ' togg  4more ').flatMap(([, l]) => l.map((a) => a.id)), ['togg-t10x-4more', 'togg-t10f-4more']);
+  assert.deepEqual(markayaGore(ARACLAR, 'KİA').map(([m]) => m), ['Kia']);
+  assert.deepEqual(markayaGore(ARACLAR, 'yokböylearaç'), []);
 });

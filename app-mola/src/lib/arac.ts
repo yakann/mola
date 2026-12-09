@@ -120,3 +120,17 @@ export function kayittanArac(metin: string | null): Arac {
   }
   return ORNEK_ARAC;
 }
+
+// "KİA", "Kia" ve "kia" aynı sayılır.
+const sade = (m: string) => m.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i');
+
+export function markayaGore(liste: Arac[], arama: string): [string, Arac[]][] {
+  const kelimeler = sade(arama).split(' ').filter(Boolean);
+  const gruplar = new Map<string, Arac[]>();
+  for (const a of liste) {
+    if (!kelimeler.every((k) => sade(a.ad).includes(k))) continue;
+    const marka = a.ad.split(' ')[0];
+    gruplar.set(marka, [...(gruplar.get(marka) ?? []), a]);
+  }
+  return [...gruplar];
+}

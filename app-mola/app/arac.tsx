@@ -1,29 +1,33 @@
-// Araç seçimi: tablodan seç ya da değerleri elle gir.
+// Araç seçimi: ara, markadan seç ya da değerleri elle gir; "Bu aracı kullan" ile kaydet.
 import { useState } from 'react';
-import { Linking, Pressable, TextInput, View } from 'react-native';
+import { Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { WebKabuk } from '../src/components/WebKabuk';
-import { RotaHaritasi } from '../src/components/RotaHaritasi';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ikon } from '../src/components/Ikon';
 import { AnaButon, Yazi } from '../src/components/Ogeler';
 import { usePlan } from '../src/state/plan';
-import { ARACLAR, ORNEK_ARAC, elleArac, type Arac, type ElleGirdi } from '../src/lib/arac';
-import { renk, yazi, dokunma } from '../src/theme';
+import { ARACLAR, ORNEK_ARAC, elleArac, markayaGore, type Arac, type ElleGirdi } from '../src/lib/arac';
+import { renk, yazi, dokunma, telefonGenisligi } from '../src/theme';
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
 const kutu = { backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 12 } as const;
+const sutun = { width: '100%', maxWidth: telefonGenisligi, alignSelf: 'center', paddingHorizontal: 18 } as const;
 
 function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => void }) {
   return (
-    <View style={{ ...kutu, borderWidth: secili ? 2 : 1, borderColor: secili ? renk.sarj : renk.cizgi }}>
-      <Pressable onPress={sec} accessibilityRole="radio" aria-checked={secili} style={{ paddingHorizontal: 16, paddingVertical: 12, minHeight: dokunma }}>
-        <Yazi kalinlik="kalin" style={{ fontSize: 17 }}>{a.ad}</Yazi>
-        <Yazi style={{ fontSize: 14, color: renk.soluk, marginTop: 2 }}>
-          {sayi(a.bataryaKwh)} kWh · {sayi(a.maksDcKw)} kW DC · otoyolda tahminen {sayi(a.tuketimKwh100)} kWh/100 km
-        </Yazi>
-        {a.not ? <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>{a.not}</Yazi> : null}
+    <View style={{ backgroundColor: secili ? '#E3F0EA' : 'transparent', borderWidth: 2, borderColor: secili ? renk.sarj : 'transparent', borderRadius: 11 }}>
+      <Pressable onPress={sec} accessibilityRole="radio" aria-checked={secili} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10 }}>
+        <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: secili ? 6 : 2, borderColor: secili ? renk.sarj : '#9AA39E' }} />
+        <View style={{ flex: 1 }}>
+          <Yazi kalinlik={secili ? 'ekstra' : 'kalin'}>{a.ad}</Yazi>
+          <Yazi style={{ fontSize: 13, color: '#4A524F', marginTop: 2 }}>
+            {sayi(a.bataryaKwh)} kWh net · DC {sayi(a.maksDcKw)} kW · {sayi(a.tuketimKwh100)} kWh/100 km
+          </Yazi>
+          {secili && a.not ? <Yazi style={{ fontSize: 13, color: '#4A524F', marginTop: 2 }}>{a.not}</Yazi> : null}
+        </View>
       </Pressable>
-      {a.kaynak ? (
-        <Pressable onPress={() => Linking.openURL(a.kaynak!)} accessibilityRole="link" accessibilityLabel={`${a.ad} kaynağı`} style={{ paddingHorizontal: 16, paddingBottom: 12 }}>
+      {secili && a.kaynak ? (
+        <Pressable onPress={() => Linking.openURL(a.kaynak!)} accessibilityRole="link" accessibilityLabel={`${a.ad} kaynağı`} style={{ paddingLeft: 44, paddingRight: 12, paddingBottom: 12 }}>
           <Yazi kalinlik="orta" style={{ fontSize: 13, color: renk.sarj }}>Üretici kaynağı · {a.dogrulama!.split('-').reverse().join('.')} tarihinde okundu</Yazi>
         </Pressable>
       ) : null}
@@ -31,75 +35,125 @@ function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => v
   );
 }
 
-function Giris({ etiket, deger, degistir, sayisal = true }: { etiket: string; deger: string; degistir: (v: string) => void; sayisal?: boolean }) {
+function Giris({ etiket, deger, degistir, ornek, sayisal = true }: { etiket: string; deger: string; degistir: (v: string) => void; ornek: string; sayisal?: boolean }) {
   return (
-    <View style={{ gap: 4 }}>
-      <Yazi kalinlik="orta" style={{ fontSize: 14, color: renk.soluk }}>{etiket}</Yazi>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+      <Yazi style={{ flex: 1, fontSize: 14 }}>{etiket}</Yazi>
       <TextInput
         value={deger}
         onChangeText={degistir}
         accessibilityLabel={etiket}
+        placeholder={ornek}
+        placeholderTextColor="#8A928E"
         inputMode={sayisal ? 'decimal' : 'text'}
-        style={{ ...kutu, fontFamily: yazi.orta, fontSize: 17, color: renk.asfalt, paddingHorizontal: 12, minHeight: 48 }}
+        style={{ width: sayisal ? 96 : 150, minHeight: dokunma, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 8, paddingHorizontal: 10, fontFamily: yazi.orta, fontSize: 16, color: renk.asfalt }}
       />
     </View>
   );
 }
 
 const metne = (a: Arac): ElleGirdi => ({ ad: a.ad, batarya: sayi(a.bataryaKwh), tuketim: sayi(a.tuketimKwh100), guc: sayi(a.maksDcKw) });
+const BOS: ElleGirdi = { ad: '', batarya: '', tuketim: '', guc: '' };
 
 export default function AracSec() {
-  const { arac, setArac, tercihler: t } = usePlan();
+  const { arac, setArac } = usePlan();
   const router = useRouter();
+  const [secim, setSecim] = useState<Arac | null>(null); // null: kayıtlı araç
+  const secili = secim ?? arac;
+  const [arama, setArama] = useState('');
+  const [acikMarka, setAcikMarka] = useState<string | null>(null);
   const [elle, setElle] = useState(arac.id === 'elle');
-  const [girdi, setGirdi] = useState<ElleGirdi>(arac.id === 'elle' ? metne(arac) : { ad: '', batarya: '', tuketim: '', guc: '' });
+  const [girdi, setGirdi] = useState<ElleGirdi>(arac.id === 'elle' ? metne(arac) : BOS);
   const [hata, setHata] = useState<string | null>(null);
 
+  const gruplar = markayaGore(ARACLAR, arama);
+  const seciliMarka = secili.ad.split(' ')[0];
   const don = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const yaz = (alan: keyof ElleGirdi) => (v: string) => {
+    setGirdi((g) => ({ ...g, [alan]: v }));
+    setHata(null);
+  };
   const sec = (a: Arac) => {
-    setArac(a);
+    setSecim(a);
+    setElle(false);
+    setHata(null);
+  };
+  const kullan = () => {
+    // Elle giriş açık ve bir değer yazılmışsa o geçerli; yoksa listeden seçilen.
+    if (elle && (girdi.batarya || girdi.tuketim || girdi.guc)) {
+      const s = elleArac(girdi);
+      if ('hata' in s) return setHata(s.hata);
+      setArac(s.arac);
+    } else if (secili.id !== arac.id) {
+      setArac(secili); // aynı araç yeniden seçilince eldeki plan silinmesin
+    }
     don();
   };
-  const yaz = (alan: keyof ElleGirdi) => (v: string) => setGirdi((g) => ({ ...g, [alan]: v }));
-  const kaydet = () => {
-    const s = elleArac(girdi);
-    if ('hata' in s) setHata(s.hata);
-    else sec(s.arac);
-  };
 
-  const panel = (
-    <>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-        <Yazi kalinlik="ekstra" style={{ flex: 1, fontSize: 26 }}>Aracın hangisi?</Yazi>
-        <Pressable onPress={don} accessibilityRole="button" style={{ paddingVertical: 10 }}>
-          <Yazi kalinlik="orta" style={{ fontSize: 15, color: renk.sarj }}>Geri</Yazi>
-        </Pressable>
-      </View>
-      <Yazi style={{ fontSize: 14, color: renk.soluk, marginTop: -8 }}>
-        Tüketim ve kullanılabilir kapasite tutucu tahmindir. Hava, eğim ve hız sonucu değiştirir.
-      </Yazi>
-
-      <View accessibilityRole="radiogroup" accessibilityLabel="Araç" style={{ gap: 10 }}>
-        {[ORNEK_ARAC, ...ARACLAR].map((a) => (
-          <AracSatiri key={a.id} a={a} secili={a.id === arac.id} sec={() => sec(a)} />
-        ))}
-      </View>
-
-      <Pressable onPress={() => setElle(!elle)} accessibilityRole="button" aria-expanded={elle} style={{ minHeight: dokunma, justifyContent: 'center' }}>
-        <Yazi kalinlik="kalin" style={{ color: renk.sarj }}>Listede yok, elle gireceğim</Yazi>
-      </Pressable>
-      {elle ? (
-        <View style={{ gap: 12 }}>
-          <Giris etiket="Araç adı (isteğe bağlı)" deger={girdi.ad} degistir={yaz('ad')} sayisal={false} />
-          <Giris etiket="Kullanılabilir batarya (kWh)" deger={girdi.batarya} degistir={yaz('batarya')} />
-          <Giris etiket="Otoyol tüketimi (kWh/100 km)" deger={girdi.tuketim} degistir={yaz('tuketim')} />
-          <Giris etiket="En yüksek DC şarj gücü (kW)" deger={girdi.guc} degistir={yaz('guc')} />
-          {hata ? <Yazi style={{ color: '#A12B1F', fontSize: 15 }}>{hata}</Yazi> : null}
-          <AnaButon etiket="Bu aracı kullan" onPress={kaydet} />
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: renk.panel }}>
+      <ScrollView contentContainerStyle={{ ...sutun, paddingTop: 20, paddingBottom: 16, gap: 16 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Pressable onPress={don} accessibilityRole="button" accessibilityLabel="Geri" style={{ ...kutu, width: dokunma, height: dokunma, borderRadius: dokunma / 2, alignItems: 'center', justifyContent: 'center' }}>
+            <Ikon ad="geri" boyut={20} renk={renk.asfalt} kalinlik={2.2} />
+          </Pressable>
+          <Yazi kalinlik="ekstra" style={{ fontSize: 26 }}>Aracın</Yazi>
         </View>
-      ) : null}
-    </>
-  );
 
-  return <WebKabuk panel={panel} harita={<RotaHaritasi duraklar={null} nereden={t.nereden} nereye={t.nereye} />} />;
+        <TextInput
+          value={arama}
+          onChangeText={setArama}
+          accessibilityLabel="Araç ara"
+          placeholder="Marka ya da model ara"
+          placeholderTextColor={renk.soluk}
+          style={{ ...kutu, minHeight: 52, paddingHorizontal: 14, fontFamily: yazi.orta, fontSize: 16, color: renk.asfalt }}
+        />
+
+        {gruplar.map(([marka, araclar]) => {
+          const acik = !!arama.trim() || (acikMarka ?? seciliMarka) === marka;
+          return (
+            <View key={marka} style={kutu}>
+              <Pressable onPress={() => setAcikMarka(acik ? '' : marka)} accessibilityRole="button" aria-expanded={acik} style={{ minHeight: 52, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Yazi kalinlik="ekstra">{marka}</Yazi>
+                <Yazi style={{ fontSize: 14, color: renk.soluk }}>{araclar.length} sürüm</Yazi>
+              </Pressable>
+              {acik ? (
+                <View accessibilityRole="radiogroup" accessibilityLabel={`${marka} sürümleri`} style={{ padding: 4, gap: 2 }}>
+                  {araclar.map((a) => (
+                    <AracSatiri key={a.id} a={a} secili={!elle && a.id === secili.id} sec={() => sec(a)} />
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          );
+        })}
+        {gruplar.length === 0 ? <Yazi style={{ color: renk.soluk }}>Bu adla araç bulamadık. Aşağıdan elle girebilirsin.</Yazi> : null}
+        {!arama.trim() ? (
+          <View style={{ ...kutu, padding: 4 }}>
+            <AracSatiri a={ORNEK_ARAC} secili={!elle && secili.id === ORNEK_ARAC.id} sec={() => sec(ORNEK_ARAC)} />
+          </View>
+        ) : null}
+
+        <View style={{ ...kutu, paddingHorizontal: 14 }}>
+          <Pressable onPress={() => setElle(!elle)} accessibilityRole="button" aria-expanded={elle} style={{ minHeight: 52, justifyContent: 'center' }}>
+            <Yazi kalinlik="kalin">Listede yok mu? Elle gir</Yazi>
+          </Pressable>
+          {elle ? (
+            <View style={{ gap: 10, paddingBottom: 14 }}>
+              <Giris etiket="Araç adı (isteğe bağlı)" deger={girdi.ad} degistir={yaz('ad')} ornek="Aracım" sayisal={false} />
+              <Giris etiket="Kullanılabilir batarya (kWh)" deger={girdi.batarya} degistir={yaz('batarya')} ornek="77" />
+              <Giris etiket="Otoyol tüketimi (kWh/100 km)" deger={girdi.tuketim} degistir={yaz('tuketim')} ornek="19" />
+              <Giris etiket="En yüksek DC gücü (kW)" deger={girdi.guc} degistir={yaz('guc')} ornek="150" />
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <View style={{ ...sutun, paddingTop: 8, paddingBottom: 20, gap: 8 }}>
+        {hata ? <Yazi style={{ color: '#A12B1F', fontSize: 15 }}>{hata}</Yazi> : null}
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>Değerler üretici verilerinden; kapasite ve tüketim tutucu tahmindir.</Yazi>
+        <AnaButon etiket="Bu aracı kullan" onPress={kullan} />
+      </View>
+    </SafeAreaView>
+  );
 }

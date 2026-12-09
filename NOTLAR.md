@@ -170,3 +170,7 @@ Mac'te yapıldı. EPDK bu bilgisayarda bir kez çekildi: 17.353 kayıt, 13.321 h
 ### 6. Tuvalet
 - Temizlik rozeti, şarj şeridi, "Son durduğun yer nasıldı?". Bildirim yalnızca cihazda (`mola.tuvaletBildirim`).
 - Konum olmadığı için "son durduğun yer" listedeki ilk yer. Rozet ve "10 dk eklenebilir" örnek değer.
+
+### 7. Araç seçimi
+- Arama kutusu, markaya göre açılır gruplar, seçili sürüm yeşil; "Listede yok mu? Elle gir"; altta "Bu aracı kullan".
+- Tasarımdaki "gerçek tüketimine göre düzeltilir" cümlesi yazılmadı: böyle bir özellik yok.
