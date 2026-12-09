@@ -35,6 +35,7 @@ const sayfa = html
   .replace(/<script src="[^"]+"[^>]*><\/script>/g, '')
   .replace(/<link rel="icon"[^>]*>/g, '')
   .replace('lang="en"', 'lang="tr"')
+  .replace('</title>', '</title>\n<meta name="claude:search" content="Mola: elektrikli araçla uzun yol için mola planlayıcının örnek verili önizlemesi. Rota planla, şarj molalarını ve tahmini saatleri gör, yolda yemek ya da tuvalet ara.">')
   .replace('</body>', () => `<script>${basla}</script>\n<script>${js.replace(/<\/script/gi, '<\\/script')}</script>\n</body>`);
 
 mkdirSync('onizleme', { recursive: true });

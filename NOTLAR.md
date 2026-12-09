@@ -114,7 +114,6 @@ Depo bu oturumda açıldı (`main`). Her adım ayrı commit: `git log --oneline`
 - Web: İstanbul, Kadıköy → Antalya, Kaleiçi: Planla → Özet → Yola çık; 664 km, 3 şarj molası, varışta tahmini %44. Yolda ekranı telefon genişliğinde bakıldı, konsolda hata yok. Bilinmeyen yer hata mesajı veriyor. Rota OSRM demo sunucusundan.
 
 ### Sunucuda eksikler
-- Yedek istasyon yok (`Plan` biçiminde alanı da yok).
 - Sapma kuş uçuşu: karşı yöndeki ya da otoyoldan çıkış gerektiren istasyon seçilebilir.
 - "En ucuz şarj" ve "Dinlenme tesisi" seçimleri planı etkilemiyor.
 
@@ -130,11 +129,24 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 - Denendi (web, telefon boyutu): BYD Atto 2 seçimi sayfa yenilenince duruyor ve istekte gidiyor; İstanbul→Antalya 7 şarj molası, varış %22 (geçici 8001 sunucusuyla). Elle girişte aralık dışı değer reddedildi, "77,4" kabul edildi.
 - Sınır: şarj hedefi her araçta %70, küçük bataryada mola sayısı artıyor. Sunucusuz örnek veri modunda araç planı değiştirmez. Önizleme adresi araç seçimiyle yeniden yayınlandı (4 Aralık 2026, sunucusuz örnek veri: araç seçilebiliyor ama plan değişmiyor); yerelde Togg seçimi → Planla → Özet denendi, konsol hatası görülmedi.
 
+### 9. Kontrol (9 Aralık 2026, Mac)
+- `server`: 35 test, `app-mola`: 20 test ve typecheck geçiyor.
+- Sunucuyla, 390 genişlikte (İstanbul → Antalya, gerçek istasyonlar ve OSRM): Planla önizleme kartı, Özet, Yolda, Tuvalet (bildirim), Acıktım, Araç seçimi, "ilk molaya yetmiyor", "şarj molası gerekmiyor" (Konya → Karaman), "sunucuya ulaşılamadı" ve "Kayıtlı plan". 1280 genişlikte Planla ve Özet.
+- Tek dosyalık önizlemede 1280 genişlikte: Planla, Özet, Yolda, Tuvalet, Acıktım, Araç; konsol hatası yok.
+- Geliştirme modunda tek konsol hatası, API sunucusu kapalıyken denenen isteklerin "bağlantı reddedildi" satırı.
+- "Plan hesaplanıyor" kartı çok kısa göründüğü için ekranda ayrıca yakalanıp bakılmadı.
+- Gerçek telefonda / iOS-Android'de denenmedi.
+
 ## Karar bekleyenler
 1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.
 2. **Google Maps anahtarı:** Harita şu an şematik. Anahtar oluşturup `app-mola/.env` içine yazman gerekiyor.
 3. **Fiyatlar:** EPDK'da yok. Elle girilecek tablo için hangi ağlarla başlayalım?
-4. **Sunucu girdisi (elle eklenecek):** `mola-sunucu` onaylandı ama yan oturum `.claude/` klasörünü düzenleyemiyor. `.claude/launch.json` içindeki `configurations` listesine: `{"name": "mola-sunucu", "runtimeExecutable": "python", "runtimeArgs": ["-m", "uvicorn", "main:app", "--app-dir", "server", "--host", "127.0.0.1", "--port", "8000"], "port": 8000}`
+4. ~~Sunucu girdisi~~ 9 Aralık 2026'da eklendi (`mola-sunucu`). Eski not: `mola-sunucu` onaylandı ama yan oturum `.claude/` klasörünü düzenleyemiyor. `.claude/launch.json` içindeki `configurations` listesine: `{"name": "mola-sunucu", "runtimeExecutable": "python", "runtimeArgs": ["-m", "uvicorn", "main:app", "--app-dir", "server", "--host", "127.0.0.1", "--port", "8000"], "port": 8000}`
+
+5. **8081 portu:** Bu Mac'te 8081'i Docker tutuyor, `mola-web` açılamıyor. `.claude/launch.json` içinde portu kalıcı olarak 8090 yapayım mı?
+6. **Çıkış saati:** Plan "şimdi çıkıyorum" sayıyor. Planla ekranına çıkış saati seçimi eklensin mi?
+7. **Tuvalet temizlik bildirimleri:** Sunucuya ne zaman ve nasıl gönderilsin (hesap, kötüye kullanım, KVKK)?
+8. **Üst menü:** Tasarımda Planla / Yolculuklarım / Aracım var; görevde istenmediği için eklenmedi.
 
 ## Diğer
 - `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
