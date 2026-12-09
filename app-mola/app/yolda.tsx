@@ -11,6 +11,7 @@ import { usePlan } from '../src/state/plan';
 import { ornekYolUyarilari } from '../src/data/ornek';
 import { siradakiUyari } from '../src/lib/yolUyarisi';
 import { yedekMetni } from '../src/lib/yedek';
+import { saatEkle } from '../src/lib/sure';
 import type { YolUyarisi } from '../src/data/tipler';
 import { renk, telefonGenisligi } from '../src/theme';
 
@@ -22,7 +23,7 @@ function KucukButon({ ikon, etiket, ...diger }: PressableProps & { ikon: IkonAdi
     <Pressable
       accessibilityRole="button"
       {...diger}
-      style={{ flex: 1, height: 80, borderRadius: 14, borderWidth: 2, borderColor: renk.koyuCizgi, alignItems: 'center', justifyContent: 'center', gap: 6 }}
+      style={{ flex: 1, height: 72, borderRadius: 14, borderWidth: 2, borderColor: renk.koyuCizgi, alignItems: 'center', justifyContent: 'center', gap: 6 }}
     >
       <Ikon ad={ikon} />
       <Yazi kalinlik="kalin" style={beyaz}>{etiket}</Yazi>
@@ -49,16 +50,15 @@ function BataryaSeridi({ yuzde }: { yuzde: number }) {
 function UyariKutusu({ u }: { u: YolUyarisi }) {
   const baslik = u.tur === 'kaza' ? 'Kaza' : 'Yol çalışması';
   return (
-    <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 2, borderColor: renk.vurgu, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 }}>
-      <Ikon ad="uyari" boyut={28} renk={renk.vurgu} />
+    <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 2, borderColor: renk.vurgu, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
+      <Ikon ad="uyari" boyut={26} renk={renk.vurgu} />
       <View style={{ flex: 1 }}>
-        <Yazi kalinlik="ekstra" style={{ color: renk.vurgu, fontSize: 18 }}>{baslik}</Yazi>
-        <Yazi style={{ ...beyaz, fontSize: 14, marginTop: 2 }}>
+        <Yazi kalinlik="ekstra" style={beyaz}>{baslik} · {u.ileriKm} km ileride</Yazi>
+        <Yazi style={{ fontSize: 14, color: renk.koyuSoluk, marginTop: 2 }}>
           {u.yer} · {u.gecikmeDk == null ? 'gecikme bilinmiyor' : `tahminen +${u.gecikmeDk} dk`}
         </Yazi>
         <Yazi style={{ fontSize: 13, color: renk.koyuSoluk, marginTop: 2 }}>Örnek uyarı · canlı trafik verisi henüz yok</Yazi>
       </View>
-      <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 22 }}>{u.ileriKm} km</Yazi>
     </View>
   );
 }
@@ -75,10 +75,13 @@ export default function Yolda() {
   const uyari = siradakiUyari(ornekYolUyarilari());
   const sonraki = plan?.duraklar.find((d) => d.tur === 'sarj');
   const gezi = plan?.duraklar.find((d) => d.tur === 'gezi');
+  // Gezi sonraki moladan önceyse ve geçildiyse o kadar erken varılır.
+  const atlananDk = geziDurumu === 'gec' && gezi?.gezi && sonraki && gezi.yolKm < sonraki.yolKm ? gezi.gezi.sapmaDk + gezi.gezi.geziDk : 0;
+  const sonrakiSaat = sonraki ? saatEkle(sonraki.varisSaati, -atlananDk) : '';
   const geziMetni = {
     sor: gezi?.gezi ? `Yol üstünde · +${gezi.gezi.sapmaDk} dk sapma, ${gezi.gezi.geziDk} dk gezi` : '',
-    ugra: gezi?.gezi ? `Rotaya eklendi · varış ${gezi.gezi.sapmaDk + gezi.gezi.geziDk} dk gecikir` : '',
-    gec: 'Geçildi · planın aynı kaldı',
+    ugra: gezi?.gezi ? `Planında · ${gezi.gezi.sapmaDk + gezi.gezi.geziDk} dk saatlere dahil` : '',
+    gec: gezi?.gezi ? `Geçildi · yaklaşık ${gezi.gezi.sapmaDk + gezi.gezi.geziDk} dk kazandın` : '',
   }[geziDurumu];
 
   if (!plan) return <Redirect href="/" />;
@@ -116,9 +119,9 @@ export default function Yolda() {
                 </View>
                 <Ikon ad="yukari" boyut={40} kalinlik={2.4} />
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 14 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 14 }}>
                 <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 56, lineHeight: 60 }}>{sonraki.yolKm} km</Yazi>
-                <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 18 }}>çıkıştan</Yazi>
+                <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 18 }}>çıkıştan · varış {sonrakiSaat}</Yazi>
               </View>
               {sonraki.yemek ? (
                 <View style={{ alignSelf: 'flex-start', backgroundColor: renk.yemek, borderRadius: 8, borderWidth: 2, borderColor: renk.beyaz, paddingHorizontal: 12, paddingVertical: 6 }}>
@@ -132,8 +135,6 @@ export default function Yolda() {
           <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 22 }}>Bu planda şarj molası yok</Yazi>
         )}
 
-        {uyari ? <UyariKutusu u={uyari} /> : null}
-
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
             <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 44, lineHeight: 48 }}>%{batarya}</Yazi>
@@ -141,7 +142,7 @@ export default function Yolda() {
               {araMola
                 ? 'yeni mola için tahmin henüz yok'
                 : sonraki?.sarj
-                  ? `molaya tahminen %${sonraki.sarj.baslangicYuzde} ile varırsın`
+                  ? `molada tahmini %${sonraki.sarj.baslangicYuzde}`
                   : plan.varisYuzde != null
                     ? `varışa tahminen %${plan.varisYuzde} kalır`
                     : ''}
@@ -149,6 +150,8 @@ export default function Yolda() {
           </View>
           <BataryaSeridi yuzde={batarya} />
         </View>
+
+        {uyari ? <UyariKutusu u={uyari} /> : null}
 
         {gezi ? (
           <Tabela tur="gezi" yaricap={14}>

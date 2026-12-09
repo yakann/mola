@@ -20,6 +20,8 @@ function OneriTabelasi({ o, sec }: { o: YemekOnerisi; sec: () => void }) {
           <View style={{ flex: 1 }}>
             <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 19 }}>{o.ad}</Yazi>
             <Yazi style={{ ...beyaz, fontSize: 15, marginTop: 3 }}>{o.tur}</Yazi>
+            {/* ponytail: puan ve kapanış saati için kaynak yok; veri gelince YemekOnerisi'ne alan eklenir. */}
+            <Yazi style={{ ...beyaz, fontSize: 13, marginTop: 3 }}>★ [PUAN] · [SAAT]'e kadar açık</Yazi>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 24 }}>{o.ileriKm} km</Yazi>
@@ -61,7 +63,7 @@ export default function Aciktim() {
         : 'Yemek yerken şarj da edersin.';
 
   return (
-    <KoyuEkran baslik="Önümüzdeki 40 dk">
+    <KoyuEkran baslik="Acıktım" sag="önümüzdeki 40 dk">
       <View style={{ gap: 10 }}>
         <Yazi kalinlik="kalin" style={{ ...beyaz, fontSize: 17 }}>Şarj da olsun mu?</Yazi>
         <IkiliSecici<'evet' | 'hayir'>

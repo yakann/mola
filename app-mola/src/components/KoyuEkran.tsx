@@ -13,7 +13,7 @@ export function useYoldaDon() {
   return () => (router.canGoBack() ? router.back() : router.replace('/yolda'));
 }
 
-export function KoyuEkran({ baslik, children }: { baslik: string; children: ReactNode }) {
+export function KoyuEkran({ baslik, sag, children }: { baslik: string; sag?: string; children: ReactNode }) {
   const don = useYoldaDon();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: renk.asfalt }}>
@@ -29,6 +29,7 @@ export function KoyuEkran({ baslik, children }: { baslik: string; children: Reac
             <Ikon ad="geri" boyut={20} kalinlik={2.4} />
           </Pressable>
           <Yazi kalinlik="ekstra" style={{ flex: 1, color: renk.beyaz, fontSize: 26 }}>{baslik}</Yazi>
+          {sag ? <Yazi style={{ fontSize: 14, color: renk.koyuSoluk }}>{sag}</Yazi> : null}
         </View>
         {children}
       </ScrollView>

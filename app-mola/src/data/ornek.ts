@@ -65,9 +65,9 @@ export function ornekYolUyarilari(): YolUyarisi[] {
 
 export function ornekTuvaletler(): TuvaletYeri[] {
   return [
-    { id: 't1', ad: '[İSTASYON ADI]', tur: 'akaryakit', dakika: 6, sapma: 'rota üstünde' },
-    { id: 't2', ad: '[CAMİ ADI]', tur: 'cami', dakika: 11, sapma: '+4 dk sapma' },
-    { id: 't3', ad: '[TESİS ADI]', tur: 'otoyol-tesisi', dakika: 19, sapma: 'rota üstünde' },
+    { id: 't1', ad: '[İSTASYON ADI]', tur: 'akaryakit', dakika: 6, sapma: 'rota üstünde', temizlik: { durum: 'temiz', zaman: Date.now() - 2 * 3600_000 } },
+    { id: 't2', ad: '[CAMİ ADI]', tur: 'cami', dakika: 11, sapma: '+4 dk sapma', temizlik: { durum: 'idare', zaman: Date.now() - 26 * 3600_000 } },
+    { id: 't3', ad: '[TESİS ADI]', tur: 'otoyol-tesisi', dakika: 19, sapma: 'rota üstünde', sarjEkDk: 10 },
     { id: 't4', ad: '[AVM ADI]', tur: 'avm', dakika: 34, sapma: '+7 dk sapma' },
   ];
 }

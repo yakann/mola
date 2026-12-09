@@ -159,3 +159,14 @@ Mac'te yapıldı. EPDK bu bilgisayarda bir kez çekildi: 17.353 kayıt, 13.321 h
 - Planla'da haritanın sol altında: km, molasız sürüş süresi, tahmini şarj molası sayısı. Yazma bitince 0,8 sn sonra sorulur; alınamazsa kart gizlenir.
 - Sunucu: `POST /rota-onizleme`. Şarj sayısı istasyonlara bakmadan menzilden hesaplanıyor; planla farklı çıkabilir.
 - Sunucusuz modda kart "örnek" yazıyor ve sabit değer gösteriyor.
+
+### 4. Yolda
+- Sonraki mola tabelasında tahmini varış saati ve yedek satırı; batarya metni "molada tahmini %…". Uyarı kutusu ve Tuvalet simgesi tasarıma göre.
+- Görülecek yer plan saatlerine zaten dahil: "Bu sefer geç" denince sonraki molanın saati o kadar erkene alınıyor.
+
+### 5. Acıktım
+- Başlık ve "önümüzdeki 40 dk"; her öneride "★ [PUAN] · [SAAT]'e kadar açık" yer tutucusu. "Atlayabilirsin" metni zaten vardı.
+
+### 6. Tuvalet
+- Temizlik rozeti, şarj şeridi, "Son durduğun yer nasıldı?". Bildirim yalnızca cihazda (`mola.tuvaletBildirim`).
+- Konum olmadığı için "son durduğun yer" listedeki ilk yer. Rozet ve "10 dk eklenebilir" örnek değer.

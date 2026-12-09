@@ -12,7 +12,7 @@ const yollar: Record<IkonAdi, string> = {
   geri: 'M15 6l-6 6 6 6',
   yukari: 'M7 20V9l5-5 5 5M12 4v16',
   uyari: 'M12 3 2 20h20zM12 9v5M12 17h.01',
-  tuvalet: 'M6 3h.01M6 7a2 2 0 0 0-2 2v5h1v7h2v-7h1V9a2 2 0 0 0-2-2zM18 3h.01M18 7l-3 8h2v6h2v-6h2zM12 3v18',
+  tuvalet: 'M6 3h6v9H6zM4 12h16a6 6 0 0 1-6 6h-3v3H8v-3',
 };
 
 export function Ikon({ ad, boyut = 24, renk = '#FFFFFF', kalinlik = 2 }: { ad: IkonAdi; boyut?: number; renk?: string; kalinlik?: number }) {

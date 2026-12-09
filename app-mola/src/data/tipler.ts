@@ -53,7 +53,12 @@ export type TuvaletYeri = {
   tur: TuvaletTuru;
   dakika: number; // şu andan itibaren; eksi: geride kaldı
   sapma: string;
+  temizlik?: TemizlikBildirimi; // yoksa henüz bildirim yok
+  sarjEkDk?: number; // burada şarj da var: bu molada eklenebilecek süre
 };
+
+export type Temizlik = 'temiz' | 'idare' | 'kotu';
+export type TemizlikBildirimi = { durum: Temizlik; zaman: number }; // zaman: ms
 
 export type YolUyarisi = {
   id: string;
