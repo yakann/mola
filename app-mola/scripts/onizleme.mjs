@@ -7,10 +7,11 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 
-// EXPO_PUBLIC_API_URL boş: örnek veri. (app.json'da asyncRoutes kapalı: ekranlar bölünmez.)
+// EXPO_PUBLIC_API_URL boş: örnek veri. Harita anahtarı da boş: yayınlanan sayfaya anahtar gömülmez.
+// (app.json'da asyncRoutes kapalı: ekranlar bölünmez.)
 execSync('npx expo export -p web --clear', {
   stdio: 'inherit',
-  env: { ...process.env, EXPO_PUBLIC_API_URL: '' },
+  env: { ...process.env, EXPO_PUBLIC_API_URL: '', EXPO_PUBLIC_GOOGLE_MAPS_KEY: '' },
 });
 
 const html = readFileSync('dist/index.html', 'utf8');
@@ -39,5 +40,6 @@ const sayfa = html
   .replace('</body>', () => `<script>${basla}</script>\n<script>${js.replace(/<\/script/gi, '<\\/script')}</script>\n</body>`);
 
 mkdirSync('onizleme', { recursive: true });
+if (/AIza[0-9A-Za-z_-]{35}/.test(sayfa)) throw new Error('Sayfada API anahtarı var; yazılmadı.');
 writeFileSync('onizleme/index.html', sayfa);
 console.log(`onizleme/index.html yazıldı (${(sayfa.length / 1024 / 1024).toFixed(2)} MB).`);

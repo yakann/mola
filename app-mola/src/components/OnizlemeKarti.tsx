@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { rotayiOnizle, sunucuVar } from '../api';
 import type { RotaOnizlemesi } from '../data/tipler';
 import type { Arac } from '../lib/arac';
+import type { Tercihler } from '../state/plan';
 import { sureMetni } from '../lib/sure';
 import { renk } from '../theme';
 import { Yazi } from './Ogeler';
@@ -17,23 +18,35 @@ function Deger({ deger, etiket }: { deger: string; etiket: string }) {
   );
 }
 
-export function OnizlemeKarti({ nereden, nereye, cikisYuzde, arac }: { nereden: string; nereye: string; cikisYuzde: number; arac: Arac }) {
+type Props = {
+  yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde'>;
+  arac: Arac;
+  rotaBulundu: (cizgi: string | undefined) => void; // harita aynı rotayı çizer
+};
+
+export function OnizlemeKarti({ yolculuk, arac, rotaBulundu }: Props) {
+  const { nereden, nereye, neredenYer, nereyeYer, cikisYuzde } = yolculuk;
   const [o, setO] = useState<RotaOnizlemesi | null>(null);
   useEffect(() => {
     let guncel = true;
     setO(null);
+    rotaBulundu(undefined);
     if (!nereden.trim() || !nereye.trim()) return;
     // Her tuşta rota sorulmasın: yazma bitince bir kez.
     const zaman = setTimeout(() => {
-      rotayiOnizle(nereden, nereye, cikisYuzde, arac)
-        .then((s) => guncel && setO(s))
+      rotayiOnizle({ nereden, nereye, neredenYer, nereyeYer, cikisYuzde }, arac)
+        .then((s) => {
+          if (!guncel) return;
+          setO(s);
+          rotaBulundu(s?.rota?.cizgi);
+        })
         .catch(() => {});
     }, 800);
     return () => {
       guncel = false;
       clearTimeout(zaman);
     };
-  }, [nereden, nereye, cikisYuzde, arac]);
+  }, [nereden, nereye, neredenYer, nereyeYer, cikisYuzde, arac, rotaBulundu]);
 
   if (!o) return null;
   return (

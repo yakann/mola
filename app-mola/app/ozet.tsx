@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { View, Pressable } from 'react-native';
 import { Link, Redirect } from 'expo-router';
 import { WebKabuk } from '../src/components/WebKabuk';
-import { RotaHaritasi } from '../src/components/RotaHaritasi';
+import { Harita } from '../src/components/Harita';
+import { kisaAd as kisa } from '../src/lib/kisaAd';
 import { Tabela } from '../src/components/Tabela';
 import { Ikon } from '../src/components/Ikon';
 import { AnaButon, Yazi } from '../src/components/Ogeler';
@@ -76,14 +77,12 @@ function DurakTabelasi({ d }: { d: Durak }) {
 }
 
 export default function Ozet() {
-  const { plan, tercihler } = usePlan();
+  const { plan, tercihler, araMola } = usePlan();
   if (!plan) return <Redirect href="/" />;
 
   const molaSayisi = plan.duraklar.filter((d) => d.tur === 'sarj').length;
   const geziSayisi = plan.duraklar.filter((d) => d.tur === 'gezi').length;
   const baslik = [molaSayisi ? `${molaSayisi} şarj molası` : '', geziSayisi ? `${geziSayisi} görülecek yer` : ''].filter(Boolean).join(', ');
-
-  const kisa = (yer: string) => yer.split(',').pop()?.trim();
 
   const panel = (
     <>
@@ -156,5 +155,5 @@ export default function Ozet() {
     </>
   );
 
-  return <WebKabuk panel={panel} harita={<RotaHaritasi duraklar={plan.duraklar} nereden={plan.nereden} nereye={plan.nereye} />} />;
+  return <WebKabuk panel={panel} harita={<Harita duraklar={plan.duraklar} nereden={plan.nereden} nereye={plan.nereye} rota={plan.rota?.cizgi} araMola={araMola} />} />;
 }

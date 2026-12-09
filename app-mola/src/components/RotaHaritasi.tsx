@@ -4,6 +4,7 @@ import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { View } from 'react-native';
 import type { Durak } from '../data/tipler';
 import { renk, yazi } from '../theme';
+import { kisaAd } from '../lib/kisaAd';
 
 const YOL = 'M260 70 C 300 160, 250 230, 330 300 S 470 380, 430 470 S 360 600, 470 720';
 // Yol üzerinde sırayla kullanılan işaret noktaları (şematik).
@@ -46,8 +47,8 @@ export function RotaHaritasi({ duraklar, nereden, nereye }: { duraklar: Durak[] 
             </G>
           );
         })}
-        <SvgText x={280} y={62} fontSize={15} fontFamily={yazi.kalin} fill={renk.asfalt}>{nereden.split(',').pop()?.trim()}</SvgText>
-        <SvgText x={495} y={726} fontSize={15} fontFamily={yazi.kalin} fill={renk.asfalt}>{nereye.split(',').pop()?.trim()}</SvgText>
+        <SvgText x={280} y={62} fontSize={15} fontFamily={yazi.kalin} fill={renk.asfalt}>{kisaAd(nereden)}</SvgText>
+        <SvgText x={495} y={726} fontSize={15} fontFamily={yazi.kalin} fill={renk.asfalt}>{kisaAd(nereye)}</SvgText>
       </Svg>
     </View>
   );

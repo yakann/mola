@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { TextInput, View, Pressable } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { WebKabuk } from '../src/components/WebKabuk';
-import { RotaHaritasi } from '../src/components/RotaHaritasi';
+import { Harita } from '../src/components/Harita';
+import { AdresAlani } from '../src/components/AdresAlani';
 import { OnizlemeKarti } from '../src/components/OnizlemeKarti';
 import { AnahtarSatiri, AnaButon, IkiliSecici, Yazi } from '../src/components/Ogeler';
 import { usePlan, type YemekYeri } from '../src/state/plan';
@@ -15,26 +16,13 @@ function Ayrac() {
   return <View style={{ height: 1, backgroundColor: '#E1E4E0', marginHorizontal: 16 }} />;
 }
 
-function Alan({ etiket, deger, degistir }: { etiket: string; deger: string; degistir: (v: string) => void }) {
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56 }}>
-      <Yazi style={{ fontSize: 13, color: renk.soluk, width: 56 }}>{etiket}</Yazi>
-      <TextInput
-        value={deger}
-        onChangeText={degistir}
-        accessibilityLabel={etiket}
-        style={{ flex: 1, fontFamily: yazi.orta, fontSize: 17, color: renk.asfalt, paddingVertical: 12 }}
-      />
-    </View>
-  );
-}
-
 export default function Planla() {
   const { tercihler: t, guncelle, arac, setPlan, kayitli, kayitliPlaniAc } = usePlan();
   const router = useRouter();
   const [hata, setHata] = useState<PlanHatasi | null>(null);
   const [bekliyor, setBekliyor] = useState(false);
   const [sarjMetni, setSarjMetni] = useState<string | null>(null); // null: giriş kapalı
+  const [onizlemeRotasi, setOnizlemeRotasi] = useState<string>();
 
   const sarjYaz = (v: string) => {
     const rakam = v.replace(/\D/g, '').slice(0, 3);
@@ -68,9 +56,9 @@ export default function Planla() {
       <Yazi kalinlik="ekstra" style={{ fontSize: 26 }}>Nereye gidiyoruz?</Yazi>
 
       <View style={{ backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 12 }}>
-        <Alan etiket="Nereden" deger={t.nereden} degistir={(v) => guncelle({ nereden: v })} />
+        <AdresAlani etiket="Nereden" deger={t.nereden} degistir={(v, yer) => guncelle({ nereden: v, neredenYer: yer })} />
         <View style={{ borderTopWidth: 2, borderStyle: 'dashed', borderColor: renk.cizgi, marginHorizontal: 16 }} />
-        <Alan etiket="Nereye" deger={t.nereye} degistir={(v) => guncelle({ nereye: v })} />
+        <AdresAlani etiket="Nereye" deger={t.nereye} degistir={(v, yer) => guncelle({ nereye: v, nereyeYer: yer })} />
       </View>
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: -8 }}>
@@ -169,8 +157,8 @@ export default function Planla() {
 
   const harita = (
     <View style={{ flex: 1 }}>
-      <RotaHaritasi duraklar={null} nereden={t.nereden} nereye={t.nereye} />
-      <OnizlemeKarti nereden={t.nereden} nereye={t.nereye} cikisYuzde={t.cikisYuzde} arac={arac} />
+      <Harita duraklar={null} nereden={t.nereden} nereye={t.nereye} rota={onizlemeRotasi} />
+      <OnizlemeKarti yolculuk={t} arac={arac} rotaBulundu={setOnizlemeRotasi} />
     </View>
   );
 

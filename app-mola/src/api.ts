@@ -1,4 +1,4 @@
-import type { Plan, RotaOnizlemesi, YakinIstasyon } from './data/tipler';
+import type { AdresOnerisi, Plan, RotaOnizlemesi, YakinIstasyon } from './data/tipler';
 import type { Tercihler } from './state/plan';
 import { ORNEK_ONIZLEME, ornekPlan } from './data/ornek';
 import type { Arac } from './lib/arac';
@@ -20,18 +20,36 @@ export class PlanHatasi extends Error {
   }
 }
 
-const gonder = (yol: string, govde: object, a: Arac) =>
+const gonder = (yol: string, govde: object) =>
   fetch(`${API_URL}${yol}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...govde, arac: { bataryaKwh: a.bataryaKwh, tuketimKwh100: a.tuketimKwh100, maksDcKw: a.maksDcKw } }),
+    body: JSON.stringify(govde),
   });
 
+const aracBilgisi = (a: Arac) => ({ bataryaKwh: a.bataryaKwh, tuketimKwh100: a.tuketimKwh100, maksDcKw: a.maksDcKw });
+
+// Alınamazsa null: yan bilgiler ekranı durdurmaz.
+async function sor<T>(yol: string, govde: object): Promise<T | null> {
+  if (!API_URL) return null;
+  try {
+    const yanit = await gonder(yol, govde);
+    return yanit.ok ? ((await yanit.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const adresAra = async (metin: string, oturum: string): Promise<AdresOnerisi[]> =>
+  (await sor<{ oneriler: AdresOnerisi[] }>('/adres-ara', { metin, oturum }))?.oneriler ?? [];
+
 // Önizleme süs değil ama şart da değil: alınamazsa kart gösterilmez.
-export async function rotayiOnizle(nereden: string, nereye: string, cikisYuzde: number, a: Arac): Promise<RotaOnizlemesi | null> {
+export async function rotayiOnizle(
+  yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde'>,
+  a: Arac,
+): Promise<RotaOnizlemesi | null> {
   if (!API_URL) return ORNEK_ONIZLEME;
-  const yanit = await gonder('/rota-onizleme', { nereden, nereye, cikisYuzde }, a).catch(() => null);
-  return yanit?.ok ? ((await yanit.json()) as RotaOnizlemesi) : null;
+  return sor<RotaOnizlemesi>('/rota-onizleme', { ...yolculuk, arac: aracBilgisi(a) });
 }
 
 export async function planiCikar(t: Tercihler, a: Arac): Promise<Plan> {
@@ -44,7 +62,7 @@ export async function planiCikar(t: Tercihler, a: Arac): Promise<Plan> {
     }
     return ornekPlan(t);
   }
-  const yanit = await gonder('/plan', t, a).catch(() => {
+  const yanit = await gonder('/plan', { ...t, arac: aracBilgisi(a) }).catch(() => {
     throw new PlanHatasi('Bağlantı kurulamadı.', 'sunucu');
   });
   if (!yanit.ok) {

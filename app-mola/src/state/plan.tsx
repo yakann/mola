@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Plan, YemekOnerisi } from '../data/tipler';
+import type { Plan, Yer, YemekOnerisi } from '../data/tipler';
 import { ORNEK_ARAC, kayittanArac, type Arac } from '../lib/arac';
 import { kayittanPlan, type KayitliPlan } from '../lib/kayit';
 
@@ -12,6 +12,8 @@ export type YemekYeri = 'sarjla-ayni' | 'iyi-bir-yer';
 export type Tercihler = {
   nereden: string;
   nereye: string;
+  neredenYer?: Yer; // adres önerisinden seçildiyse
+  nereyeYer?: Yer;
   yemek: boolean;
   yemekYeri: YemekYeri;
   dinlenme: boolean;
@@ -60,7 +62,8 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     planiYaz(p);
     setAraMola(null); // yeni plan, eski ara molayı geçersiz kılar
     if (p) {
-      const k = { plan: p, tercihler };
+      // Rota çizgisi Google'dan gelmiş olabilir: cihaza kaydedilmez.
+      const k = { plan: { ...p, rota: undefined }, tercihler };
       setKayitli(k);
       AsyncStorage.setItem(PLAN_ANAHTARI, JSON.stringify(k)).catch(() => {});
     }

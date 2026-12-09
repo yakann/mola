@@ -2,11 +2,17 @@
 
 export type DurakTuru = 'sarj' | 'gezi';
 
+export type Konum = { lat: number; lon: number };
+export type RotaCizgisi = { cizgi: string; surusDk: number }; // surusDk: molasız
+export type Yer = { placeId: string; oturum: string }; // adres önerisinden seçilen yer
+export type AdresOnerisi = { placeId: string; metin: string };
+
 export type Durak = {
   id: string;
   tur: DurakTuru;
   ad: string;
   yolKm: number; // çıkıştan itibaren yol üzerindeki km
+  konum?: Konum; // örnek veride yok
   varisSaati: string; // tahmini, "10:40"
   sarj?: {
     dakika: number;
@@ -37,6 +43,7 @@ export type Plan = {
   sarjTutariTl: number | null;
   varisYuzde: number | null;
   duraklar: Durak[];
+  rota?: RotaCizgisi; // örnek veride ve cihaza kaydedilen planda yok
   ornekVeri: boolean; // true: gerçek hesap değil, ekranı doldurmak için örnek
 };
 
@@ -46,6 +53,7 @@ export type RotaOnizlemesi = {
   toplamKm: number;
   surusDk: number; // molasız
   sarjSayisi: number; // kaba tahmin
+  rota?: RotaCizgisi;
 };
 
 export type TuvaletTuru = 'akaryakit' | 'otoyol-tesisi' | 'cami' | 'avm';
@@ -73,6 +81,7 @@ export type YolUyarisi = {
 
 export type YemekOnerisi = {
   id: string;
+  konum?: Konum;
   ad: string;
   tur: string;
   ileriKm: number;

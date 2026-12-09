@@ -1,0 +1,35 @@
+// Telefon haritası: react-native-maps, Google sağlayıcı. Web için Harita.web.tsx.
+// Henüz cihazda denenmedi: yerel derleme ve app.json'da harita anahtarı gerekir (NOTLAR.md).
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import { RotaHaritasi } from './RotaHaritasi';
+import { isaretler, type HaritaProps } from './haritaTipi';
+import { cizgiCoz } from '../lib/cizgi';
+import { kisaAd } from '../lib/kisaAd';
+import { renk } from '../theme';
+
+export function Harita(p: HaritaProps) {
+  const yol = p.rota ? cizgiCoz(p.rota).map((n) => ({ latitude: n.lat, longitude: n.lon })) : [];
+  if (!yol.length) return <RotaHaritasi duraklar={p.duraklar} nereden={p.nereden} nereye={p.nereye} />;
+  return (
+    <MapView
+      key={p.rota}
+      provider={PROVIDER_GOOGLE}
+      style={{ flex: 1, minHeight: 520 }}
+      initialRegion={bolge(yol)}
+      accessibilityLabel={`${kisaAd(p.nereden)} ile ${kisaAd(p.nereye)} arası rota`}
+    >
+      <Polyline coordinates={yol} strokeColor={p.duraklar ? renk.asfalt : renk.soluk} strokeWidth={p.duraklar ? 8 : 5} />
+      {p.duraklar ? <Polyline coordinates={yol} strokeColor={renk.vurgu} strokeWidth={2} lineDashPattern={[10, 10]} /> : null}
+      {isaretler(p).map((i) => (
+        <Marker key={i.id} coordinate={{ latitude: i.konum.lat, longitude: i.konum.lon }} title={i.etiket} pinColor={i.renk} />
+      ))}
+    </MapView>
+  );
+}
+
+function bolge(yol: { latitude: number; longitude: number }[]) {
+  const enlem = yol.map((n) => n.latitude);
+  const boylam = yol.map((n) => n.longitude);
+  const [g, k, b, d] = [Math.min(...enlem), Math.max(...enlem), Math.min(...boylam), Math.max(...boylam)];
+  return { latitude: (g + k) / 2, longitude: (b + d) / 2, latitudeDelta: (k - g) * 1.3 + 0.05, longitudeDelta: (d - b) * 1.3 + 0.05 };
+}
