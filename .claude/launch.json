@@ -17,7 +17,7 @@
     },
     {
       "name": "mola-onizleme",
-      "runtimeExecutable": "python",
+      "runtimeExecutable": "python3",
       "runtimeArgs": [
         "-m",
         "http.server",
@@ -28,6 +28,22 @@
         "app-mola/onizleme"
       ],
       "port": 8082
+    },
+    {
+      "name": "mola-sunucu",
+      "runtimeExecutable": "server/.venv/bin/python",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "main:app",
+        "--app-dir",
+        "server",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "8000"
+      ],
+      "port": 8000
     }
   ]
 }

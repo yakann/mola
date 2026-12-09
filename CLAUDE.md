@@ -27,14 +27,15 @@ Türkiye'deki EV sürücüleri için: rotaya ve araca göre şarj duraklarını 
 - Ücretsiz katman tuzakları: Open-Meteo ve GraphHopper bulutun ücretsiz katmanı ticari kullanıma kapalı; Nominatim genel sunucusunda yazarken öneri yasak.
 
 ## Kod ve komutlar
-Bu bilgisayarda Python komutu `python` (`python3` yok).
+Mac'te Python komutu `python3` (Windows'ta `python`). Sunucu paketleri `server/.venv` içinde (git'e girmez):
+`python3 -m venv server/.venv` ve `server/.venv/bin/pip install -r server/requirements.txt`.
 
 - `app-mola/`: Expo uygulaması (SDK 58). Ekranlar `app/` (Planla, Özet, Yolda, Acıktım, Tuvalet), ortak kod `src/`. Şimdilik örnek veriyle çalışır; harita şematik. Paket eklerken `npx expo install`.
   - Geliştirme: `npm --prefix app-mola run web`
   - Kontrol: `npm --prefix app-mola test` ve `npm --prefix app-mola run typecheck`
   - Tek dosyalık web önizlemesi: `npm --prefix app-mola run onizleme` → `app-mola/onizleme/index.html`
   - `.env` dosyası `app-mola/` içinde (örnek: `app-mola/.env.example`).
-- `server/`: EPDK çekme ve rota koridoru süzme. Testler: `cd server` içinde `python -m unittest`.
+- `server/`: EPDK çekme ve rota koridoru süzme. Testler: `cd server` içinde `.venv/bin/python -m unittest`.
 - Önizleme adresi (yalnızca sahibine açık): https://claude.ai/artifact/Dk2sM7QLe7yprrqrewoEQL
 - Yapılanlar, bilinen sınırlar ve "Karar bekleyenler": NOTLAR.md.
 
