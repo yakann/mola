@@ -1,0 +1,100 @@
+"""Google Routes ve Places (New). Her istek günlük kotadan düşer.
+
+Google koşulları: yalnızca place_id süresiz saklanabilir. Buradaki hiçbir sonuç
+diske ya da veritabanına yazılmaz; kısa süre bellekte durur.
+"""
+
+import os
+import urllib.parse
+from datetime import datetime, timedelta, timezone
+
+from ortak import ServisYok, bellekten, cizgi_coz, istek, kotadan_al
+
+ROTA_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
+PLACES = "https://places.googleapis.com/v1/places"
+GUNLUK_SINIR = 500
+BELLEK_SN = 10 * 60
+
+# İlk liste: yalnızca "Pro" alanlar. currentOpeningHours ve rating istemek bütün aramayı
+# pahalı sınıfa (Enterprise) taşır; onlar yalnızca yer_ayrinti'da.
+ARAMA_ALANLARI = "places.id,places.displayName,places.location,places.primaryTypeDisplayName"
+AYRINTI_ALANLARI = "rating,userRatingCount,currentOpeningHours"
+
+
+def anahtar_var() -> bool:
+    return bool(os.environ.get("GOOGLE_SERVER_KEY"))
+
+
+def _google(url: str, alanlar: str | None, govde: dict | None = None) -> dict:
+    anahtar = os.environ.get("GOOGLE_SERVER_KEY")
+    if not anahtar:
+        raise ServisYok
+    kotadan_al("google", int(os.environ.get("GOOGLE_GUNLUK_SINIR", GUNLUK_SINIR)), "%Y-%m-%d")
+    basliklar = {"X-Goog-Api-Key": anahtar}
+    if alanlar:
+        basliklar["X-Goog-FieldMask"] = alanlar
+    return istek(url, govde, basliklar)
+
+
+def rota(bas, son) -> tuple[list, float]:
+    """(noktalar, trafiksiz sürüş süresi sn)."""
+    def nokta(p):
+        return {"location": {"latLng": {"latitude": p[0], "longitude": p[1]}}}
+
+    yanit = _google(ROTA_URL, "routes.duration,routes.polyline.encodedPolyline",
+                    {"origin": nokta(bas), "destination": nokta(son), "travelMode": "DRIVE"})
+    try:
+        yol = yanit["routes"][0]
+        return cizgi_coz(yol["polyline"]["encodedPolyline"]), float(yol["duration"].rstrip("s"))
+    except (KeyError, IndexError, ValueError):
+        raise ServisYok from None
+
+
+def adres_oner(metin: str, oturum: str) -> list[dict]:
+    yanit = _google(f"{PLACES}:autocomplete", None,
+                    {"input": metin, "sessionToken": oturum, "includedRegionCodes": ["tr"], "languageCode": "tr"})
+    oneriler = (s.get("placePrediction") or {} for s in yanit.get("suggestions", []))
+    return [{"placeId": p["placeId"], "metin": p["text"]["text"]} for p in oneriler if p.get("placeId")]
+
+
+def yer_konumu(place_id: str, oturum: str) -> tuple[float, float]:
+    """Seçilen önerinin koordinatı. Bu istek otomatik tamamlama oturumunu kapatır."""
+    def sor():
+        q = urllib.parse.urlencode({"sessionToken": oturum})
+        yanit = _google(f"{PLACES}/{place_id}?{q}", "location")
+        try:
+            return yanit["location"]["latitude"], yanit["location"]["longitude"]
+        except KeyError:
+            raise ServisYok from None
+
+    return bellekten(("konum", place_id), BELLEK_SN, sor)
+
+
+def rota_boyunca_ara(sorgu: str, cizgi: str, tur: str | None = None, yalniz_acik: bool = False) -> list[dict]:
+    def sor():
+        govde = {"textQuery": sorgu, "languageCode": "tr", "regionCode": "TR",
+                 "searchAlongRouteParameters": {"polyline": {"encodedPolyline": cizgi}}}
+        if tur:
+            govde |= {"includedType": tur, "strictTypeFiltering": True}
+        if yalniz_acik:
+            govde["openNow"] = True  # süzgeç; alan istemediğimiz için pahalı sınıfa geçmez
+        yanit = _google(f"{PLACES}:searchText", ARAMA_ALANLARI, govde)
+        return [{"placeId": p["id"], "ad": p["displayName"]["text"],
+                 "tur": (p.get("primaryTypeDisplayName") or {}).get("text"),
+                 "lat": p["location"]["latitude"], "lon": p["location"]["longitude"]}
+                for p in yanit.get("places", []) if p.get("id") and p.get("displayName") and p.get("location")]
+
+    return bellekten(("ara", sorgu, tur, yalniz_acik, cizgi), BELLEK_SN, sor)
+
+
+def yer_ayrinti(place_id: str) -> dict:
+    """Pahalı alanlar: yalnızca kullanıcı bir yeri açınca."""
+    def sor():
+        yanit = _google(f"{PLACES}/{place_id}?languageCode=tr", AYRINTI_ALANLARI)
+        saat = yanit.get("currentOpeningHours") or {}
+        gunler = saat.get("weekdayDescriptions") or []
+        bugun = datetime.now(timezone(timedelta(hours=3))).weekday()  # liste pazartesiden başlar
+        return {"puan": yanit.get("rating"), "yorumSayisi": yanit.get("userRatingCount"),
+                "acik": saat.get("openNow"), "saatler": gunler[bugun] if len(gunler) == 7 else None}
+
+    return bellekten(("ayrinti", place_id), BELLEK_SN, sor)

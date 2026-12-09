@@ -54,7 +54,7 @@ class ApiTestleri(unittest.TestCase):
         p = yanit.json()
         self.assertEqual(p["cikisYuzde"], 85)
         self.assertEqual(set(p), {"nereden", "nereye", "toplamKm", "toplamDk", "sarjTutariTl", "cikisYuzde",
-                                  "cikisSaati", "varisSaati", "varisYuzde", "duraklar", "ornekVeri"})
+                                  "cikisSaati", "varisSaati", "varisYuzde", "duraklar", "ornekVeri", "rota"})
         self.assertIs(p["ornekVeri"], True)
         self.assertEqual(p["nereden"], "İstanbul, Kadıköy")
         self.assertIsNone(p["sarjTutariTl"])
@@ -102,7 +102,7 @@ class ApiTestleri(unittest.TestCase):
         yanit = self.api.post("/rota-onizleme", json=govde)
         self.assertEqual(yanit.status_code, 200, yanit.text)
         p = yanit.json()
-        self.assertEqual(set(p), {"toplamKm", "surusDk", "sarjSayisi"})
+        self.assertEqual(set(p), {"toplamKm", "surusDk", "sarjSayisi", "rota"})
         self.assertAlmostEqual(p["toplamKm"], 579, delta=3)
         self.assertEqual((p["surusDk"], p["sarjSayisi"]), (360, 2))
         kucuk = {**govde, "arac": {"bataryaKwh": 45, "tuketimKwh100": 22, "maksDcKw": 150}}

@@ -195,3 +195,14 @@ Mac'te yapıldı. EPDK bu bilgisayarda bir kez çekildi: 17.353 kayıt, 13.321 h
 - **Sunucuya ulaşılamadı:** "Tekrar dene" / "Kayıtlı plan". Son plan cihazda (`mola.plan`); sunucuda rota saklanmıyor.
 - Düzeltilen hata: yüksek çıkış şarjında, %70'in üstünde varılan istasyon seçilip eksi şarj süresi çıkabiliyordu.
 - Sunucusuz modda %20 ve altı "yetmiyor" ekranını örnek istasyonla gösterir; "sunucuya ulaşılamadı" ekranı yalnızca sunucu ayarlıyken görülür.
+
+## Gerçek veri (10 Aralık 2026)
+
+Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (doğrulandı: `git check-ignore`). Koda, commit'e ve bu dosyaya yazılmıyor.
+
+### A. Rota ve adres arama (sunucu)
+- `GOOGLE_SERVER_KEY` varsa rota Google Routes'tan (trafiksiz süre), hata ya da kota dolunca OSRM demo sunucusundan. Aynı rota 10 dk bellekte.
+- `POST /adres-ara`: Places Autocomplete (New), oturum belirteciyle. Seçilen yer `/plan` içinde `neredenYer: {placeId, oturum}` olarak gelir; koordinatı Place Details ile alınır ve oturum kapanır.
+- Günlük Google sınırı 500 istek (`GOOGLE_GUNLUK_SINIR` ile değişir). Sayaç `server/data/sayac.json`; sunucu yeniden başlasa da sayı durur. Google verisi diske yazılmaz.
+- `server/.env` yalnızca sunucu gerçekten başlarken okunur; testler gerçek anahtar kullanmaz.
+

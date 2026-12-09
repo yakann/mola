@@ -9,13 +9,15 @@
 KVKK: rotalar ve konumlar saklanmaz ve günlüğe yazılmaz. Koordinatlar bu yüzden
 adres satırında değil, istek gövdesinde gelir.
 
-Rota hâlâ OSRM'nin herkese açık demo sunucusundan alınıyor: yalnızca prototip.
+Anahtarlar server/.env içinde (git'e girmez). GOOGLE_SERVER_KEY varsa rota Google
+Routes'tan, yoksa (ya da kota dolunca) OSRM'nin demo sunucusundan alınır.
 """
 
 import json
 import math
 import os
 import statistics
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Annotated, Callable, Literal, Optional
@@ -24,7 +26,9 @@ from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+import google_api
 from corridor import STATIONS_PATH, cumulative_km, fetch_route, haversine, simplify, stations_along
+from ortak import ServisYok, bellekten, cizgi_yap, env_yukle
 
 CIKIS_YUZDE = 85           # uygulama göndermezse çıkış şarjı
 SARJ_HEDEF_YUZDE = 70
@@ -47,9 +51,21 @@ class Arac(BaseModel):
 ORNEK_ARAC = Arac(bataryaKwh=77, tuketimKwh100=20, maksDcKw=150)
 
 
+PlaceId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{10,300}$")]  # Google adresine yazılır
+Oturum = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{8,36}$")]
+
+
+class Yer(BaseModel):
+    """Adres önerisinden seçilen yer."""
+    placeId: PlaceId
+    oturum: Oturum
+
+
 class Yolculuk(BaseModel):
-    nereden: str = Field(min_length=1, max_length=120)
-    nereye: str = Field(min_length=1, max_length=120)
+    nereden: str = Field(min_length=1, max_length=200)
+    nereye: str = Field(min_length=1, max_length=200)
+    neredenYer: Optional[Yer] = None
+    nereyeYer: Optional[Yer] = None
     arac: Optional[Arac] = None
     cikisYuzde: int = Field(default=CIKIS_YUZDE, ge=1, le=100)
 
@@ -89,8 +105,18 @@ def istasyonlar() -> list[dict]:
         raise HTTPException(503, "İstasyon verisi yok ya da okunamadı: server/data/stations.json")
 
 
+def _rota(bas, son) -> tuple[list, float]:
+    if google_api.anahtar_var():
+        try:
+            return google_api.rota(bas, son)
+        except ServisYok:
+            pass  # kota doldu ya da Google cevap vermedi
+    return fetch_route(bas, son)
+
+
 def rota_servisi() -> Callable:
-    return fetch_route
+    # Önizleme ve plan aynı rotayı sorar: 10 dk bellekte.
+    return lambda bas, son: bellekten(("rota", tuple(bas), tuple(son)), google_api.BELLEK_SN, lambda: _rota(bas, son))
 
 
 def simdi() -> datetime:
@@ -181,6 +207,7 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac,
             "tur": "sarj",
             "ad": s.get("name") or "[TESİS ADI]",
             "yolKm": round(s["route_km"]),
+            "konum": {"lat": s["lat"], "lon": s["lon"]},
             "sarj": {"dakika": math.ceil(kwh / (kw * ORTALAMA_GUC_ORANI) * 60), "baslangicYuzde": varis,
                      "bitisYuzde": SARJ_HEDEF_YUZDE, "kw": kw, "fiyatTlKwh": None},
         })
@@ -234,19 +261,47 @@ def _kaba_sarj_sayisi(toplam_km: float, arac: Arac, cikis_yuzde: int) -> int:
     return max(0, math.ceil(kalan / ((SARJ_HEDEF_YUZDE - EN_AZ_VARIS_YUZDE) * km_per_yuzde)))
 
 
+def _yer_konumu(yer: Optional[Yer]) -> Optional[tuple[float, float]]:
+    if yer is None:
+        return None
+    try:
+        return google_api.yer_konumu(yer.placeId, yer.oturum)
+    except ServisYok:
+        return None  # yazılan metinden bulmayı dene
+
+
 def _uclar(t: Yolculuk, liste: list[dict]) -> list:
     uclar = []
-    for metin in (t.nereden, t.nereye):
-        konum = konum_bul(metin, liste)
+    for metin, yer in ((t.nereden, t.neredenYer), (t.nereye, t.nereyeYer)):
+        konum = _yer_konumu(yer) or konum_bul(metin, liste)
         if konum is None:
             raise HTTPException(422, f"\"{metin}\" bulunamadı. İl ya da \"il, ilçe\" olarak yaz.")
         uclar.append(konum)
     return uclar
 
 
+def _rota_cizgisi(rota: list, surus_sn: float) -> dict:
+    """Uygulama haritada çizer ve yol üstü sorgularında geri gönderir; sunucu saklamaz."""
+    return {"cizgi": cizgi_yap(simplify(rota)), "surusDk": round(surus_sn / 60)}
+
+
+def _rotada(rota: list, km: float) -> dict:
+    """Rotanın km'inci noktası."""
+    noktalar = simplify(rota)
+    toplamlar = cumulative_km(noktalar)
+    i = next((i for i, t in enumerate(toplamlar) if t >= km), len(noktalar) - 1)
+    return {"lat": noktalar[i][0], "lon": noktalar[i][1]}
+
+
 # --- Uç noktalar ---
 
-app = FastAPI(title="Mola")
+@asynccontextmanager
+async def _baslarken(_):
+    env_yukle()  # testler sunucuyu "with" ile açmaz: gerçek anahtar kullanmazlar
+    yield
+
+
+app = FastAPI(title="Mola", lifespan=_baslarken)
 
 # Web geliştirme sunucusu yerelde çalışır. Başka adresler: MOLA_CORS="https://a,https://b"
 app.add_middleware(
@@ -267,7 +322,11 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
     min_kw = min(EN_AZ_DC_KW, (t.arac or ORNEK_ARAC).maksDcKw)
     adaylar, toplam_km = stations_along(rota, liste, max_km=KORIDOR_KM, dc_only=True, min_kw=min_kw)
     try:
-        return ornek_plan(t, adaylar, toplam_km, surus_sn / 60, cikis)
+        p = ornek_plan(t, adaylar, toplam_km, surus_sn / 60, cikis)
+        p["rota"] = _rota_cizgisi(rota, surus_sn)
+        for d in p["duraklar"]:
+            d.setdefault("konum", _rotada(rota, d["yolKm"]))
+        return p
     except SarjYetmiyor:
         raise HTTPException(422, {
             "kod": "sarj-yetmiyor",
@@ -282,7 +341,21 @@ def rota_onizleme(t: Yolculuk, liste: list = Depends(istasyonlar), servis: Calla
     rota, surus_sn = _rota_al(servis, *_uclar(t, liste))
     toplam_km = cumulative_km(simplify(rota))[-1]
     return {"toplamKm": round(toplam_km), "surusDk": round(surus_sn / 60),
-            "sarjSayisi": _kaba_sarj_sayisi(toplam_km, t.arac or ORNEK_ARAC, t.cikisYuzde)}
+            "sarjSayisi": _kaba_sarj_sayisi(toplam_km, t.arac or ORNEK_ARAC, t.cikisYuzde),
+            "rota": _rota_cizgisi(rota, surus_sn)}
+
+
+class AdresIstegi(BaseModel):
+    metin: str = Field(min_length=3, max_length=120)
+    oturum: Oturum
+
+
+@app.post("/adres-ara")
+def adres_ara(i: AdresIstegi):
+    try:
+        return {"oneriler": google_api.adres_oner(i.metin, i.oturum)}
+    except ServisYok:
+        return {"oneriler": []}  # öneri yoksa il/ilçe yazarak devam edilir
 
 
 @app.post("/stations/corridor")
