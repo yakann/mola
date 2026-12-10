@@ -1,5 +1,5 @@
 // Web haritası: Google. Anahtar ya da sunucu yoksa şematik çizim kalır.
-import { Component, useEffect, useMemo, type ReactNode } from 'react';
+import { Component, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { AdvancedMarker, APILoadingStatus, APIProvider, Map, Polyline, useApiLoadingStatus, useMap } from '@vis.gl/react-google-maps';
 import { RotaHaritasi } from './RotaHaritasi';
@@ -53,9 +53,26 @@ class Koru extends Component<{ yedek: ReactNode; children: ReactNode }, { hata: 
   }
 }
 
+// Anahtar reddedilince Google yalnızca window.gm_authFailure'ı çağırır; kütüphanenin durumu değişmiyor.
+let reddedildi = false;
+const dinleyenler = new Set<() => void>();
+if (typeof window !== 'undefined') {
+  (window as { gm_authFailure?: () => void }).gm_authFailure = () => {
+    reddedildi = true;
+    dinleyenler.forEach((d) => d());
+  };
+}
+const dinle = (d: () => void) => {
+  dinleyenler.add(d);
+  return () => {
+    dinleyenler.delete(d);
+  };
+};
+
 function Yuklenebildiyse({ yedek, children }: { yedek: ReactNode; children: ReactNode }) {
   const durum = useApiLoadingStatus();
-  return durum === APILoadingStatus.AUTH_FAILURE || durum === APILoadingStatus.FAILED ? yedek : children;
+  const red = useSyncExternalStore(dinle, () => reddedildi, () => false);
+  return red || durum === APILoadingStatus.FAILED ? yedek : children;
 }
 
 export function Harita(p: HaritaProps) {

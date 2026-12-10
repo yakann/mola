@@ -140,7 +140,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 
 ## Karar bekleyenler
 1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.
-2. **Google Maps anahtarı `localhost:8090`'ı reddediyor** (`RefererNotAllowedMapError`): Google Cloud Console → APIs & Services → Credentials → tarayıcı anahtarı → "Website restrictions" listesine `http://localhost:8090/*` ekle. O zamana kadar şematik çizim görünür.
+2. ~~Google Maps anahtarı~~ `http://localhost:8090/*` anahtara eklendi; harita açılıyor. Yayın adresi belli olunca onu da eklemek gerekecek.
 3. **Fiyatlar:** `server/data/fiyatlar.json` hazır; fiyatları ben gireceğim.
 4. ~~Sunucu girdisi~~ 9 Aralık 2026'da eklendi (`mola-sunucu`). Eski not: `mola-sunucu` onaylandı ama yan oturum `.claude/` klasörünü düzenleyemiyor. `.claude/launch.json` içindeki `configurations` listesine: `{"name": "mola-sunucu", "runtimeExecutable": "python", "runtimeArgs": ["-m", "uvicorn", "main:app", "--app-dir", "server", "--host", "127.0.0.1", "--port", "8000"], "port": 8000}`
 
@@ -255,7 +255,7 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 ### G. Kontrol (10 Aralık 2026)
 - `server`: 55 test, `app-mola`: 23 test ve typecheck geçiyor. Tek dosyalık önizleme derleniyor, içinde anahtar yok. Bu sefer yayınlanmadı.
 - Gerçek anahtarlarla denendi: adres önerisi, Google rotası, istasyonlar, restoranlar ve puan, tuvalet adayları, TomTom uyarısı (web, 1280 ve telefon genişliği).
-- **Google haritasının kendisi görülemedi:** anahtar `localhost:8090`'ı reddediyor (Karar bekleyenler 2). Rota çizgisi ve işaretler bu yüzden ekranda doğrulanmadı.
+- Google haritası anahtar izni eklendikten sonra denendi (1280 genişlik): rota çizgisi (koyu yol + sarı kesikli şerit) ve tabela renginde mola işaretleri görünüyor. Anahtar reddedildiğinde şematik çizime dönmeme hatası düzeltildi.
 - Hâlâ örnek: görülecek yerler, şarj durağındaki "[YEMEK YERİ]" satırı, anlık konum.
 - Cihaza kaydedilen son planda, Google önerisinden seçilen adres metni de duruyor. Google koşulları için yalnızca `place_id` saklamaya geçilmeli mi, bakılacak.
 
