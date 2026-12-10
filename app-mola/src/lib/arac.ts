@@ -33,6 +33,7 @@ export type Arac = {
   satista?: boolean;
   evdbUrl?: string; // bu aracın EV Database sayfası: verisi gösterilen yerde bağlantı şart
   alanKaynaklari?: Record<string, AlanKaynagi>;
+  tahmini?: string[]; // bu alanlar ölçülmüş değil: başka kaynak biliyorsa onunki geçerli
 };
 
 export type Kosullar = Partial<Record<'otoyolIlik' | 'otoyolSoguk' | 'karmaIlik' | 'karmaSoguk' | 'sehirIlik' | 'sehirSoguk', number>>;
@@ -118,18 +119,21 @@ const ACIK = (acikVeri as Omit<Arac, 'kaynak' | 'dogrulama'>[]).map((a): Arac =>
 const EVDB = (evdbVeri as unknown as (Omit<Arac, 'kaynak'> & { url: string })[]).map(({ url, ...a }): Arac => ({ ...a, kaynak: url }));
 
 const ONCELIK: KaynakAdi[] = ['elle', 'ev-database', 'open-ev-data'];
-const KIMLIK = new Set(['id', 'ad', 'kaynak', 'dogrulama', 'not', 'evdbUrl', 'alanKaynaklari']);
+const KIMLIK = new Set(['id', 'ad', 'kaynak', 'dogrulama', 'not', 'evdbUrl', 'alanKaynaklari', 'tahmini']);
 
 // Her alan, onu bilen en öncelikli kaynaktan gelir. Ad ve kimlik en öncelikli kaydınki.
 export function birlestir(adaylar: { kaynak: KaynakAdi; arac: Arac }[]): Arac {
   const sirali = [...adaylar].sort((a, b) => ONCELIK.indexOf(a.kaynak) - ONCELIK.indexOf(b.kaynak));
   const sonuc: Record<string, unknown> = {};
   const alanKaynaklari: Record<string, AlanKaynagi> = {};
-  for (const { kaynak, arac } of sirali) {
-    for (const [alan, deger] of Object.entries(arac)) {
-      if (KIMLIK.has(alan) || deger === undefined || alan in sonuc) continue;
-      sonuc[alan] = deger;
-      alanKaynaklari[alan] = { kaynak, kaynak_url: arac.kaynak, son_dogrulama: arac.dogrulama };
+  // İki tur: önce bilinen değerler, sonra kalan boşluklara tahminler.
+  for (const tahminTuru of [false, true]) {
+    for (const { kaynak, arac } of sirali) {
+      for (const [alan, deger] of Object.entries(arac)) {
+        if (KIMLIK.has(alan) || deger === undefined || alan in sonuc || !!arac.tahmini?.includes(alan) !== tahminTuru) continue;
+        sonuc[alan] = deger;
+        alanKaynaklari[alan] = { kaynak, kaynak_url: arac.kaynak, son_dogrulama: arac.dogrulama };
+      }
     }
   }
   const ust = sirali[0].arac;
@@ -147,12 +151,20 @@ const ayniSurum = (a: Arac, b: Arac) =>
 type Kayit = { kaynak: KaynakAdi; arac: Arac }[];
 
 function katalogKur(): Arac[] {
-  const gruplar: Kayit[] = EVDB.map((arac) => [{ kaynak: 'ev-database', arac }]);
-  const ekle = (kaynak: KaynakAdi, arac: Arac) => {
-    const grup = gruplar.find((g) => g.every((k) => k.kaynak !== kaynak) && ayniSurum(g[0].arac, arac));
-    if (grup) grup.push({ kaynak, arac });
-    else gruplar.push([{ kaynak, arac }]);
+  const gruplar: Kayit[] = [];
+  const adaGore = new Map<string, Kayit[]>(); // binlerce kayıtta her seferinde bütün listeyi taramamak için
+  const yeni = (kaynak: KaynakAdi, arac: Arac) => {
+    const grup: Kayit = [{ kaynak, arac }];
+    gruplar.push(grup);
+    const ad = surumAdi(arac.ad);
+    adaGore.set(ad, [...(adaGore.get(ad) ?? []), grup]);
   };
+  const ekle = (kaynak: KaynakAdi, arac: Arac) => {
+    const grup = adaGore.get(surumAdi(arac.ad))?.find((g) => g.every((k) => k.kaynak !== kaynak) && ayniSurum(g[0].arac, arac));
+    if (grup) grup.push({ kaynak, arac });
+    else yeni(kaynak, arac);
+  };
+  for (const a of EVDB) yeni('ev-database', a);
   for (const a of ACIK) ekle('open-ev-data', a);
   for (const a of ELLE) ekle('elle', a);
   return gruplar.map(birlestir);

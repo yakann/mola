@@ -147,7 +147,6 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 
 5. ~~8081 portu~~ Bu Mac'te 8081'i Docker tutuyor; `mola-web` 9 Aralık 2026'da 8090'a alındı.
 6. ~~Çıkış saati~~ Eklendi (bkz. "Kalkış saati ve araç verisi").
-9. **Hava durumu:** Google Cloud Console'da Weather API'yi aç ve sunucu anahtarının izinli API listesine ekle. Şu an 403 dönüyor; plan temkinli olarak soğuk tüketimle hesaplanıyor.
 7. **Tuvalet temizlik bildirimleri:** Sunucuya ne zaman ve nasıl gönderilsin (hesap, kötüye kullanım, KVKK)?
 8. **Üst menü:** Tasarımda Planla / Yolculuklarım / Aracım var; görevde istenmediği için eklenmedi.
 
@@ -292,10 +291,11 @@ Yolda → "Şarj" düğmesi `app/sarj.tsx` ekranını açar.
 - Google Weather API. "Weather Usage Essentials": ayda 10.000 istek ücretsiz, sonrası 1.000 istek 0,15 $ (10 Aralık 2026'da belgeden okundu). Open-Meteo ücretsiz katmanı ticari kullanıma kapalı.
 - Yolun üç noktasındaki en düşük sıcaklık kullanılır. Aylık sayaç 9.000'de durur. Yanıt yalnızca bellekte 1 saat durur.
 - Gösterildiği yerde "Source: Includes weather data from Google." yazar.
-- Gerçek anahtarla bir kez denendi: 403 (API henüz açık değil). Gerçek yanıtla çalıştığı **doğrulanmadı**.
+- Weather API sunucu anahtarının izinli API listesine eklendi (Places, Routes, Weather). Gerçek yanıtla denendi: İstanbul → Antalya planında 1 °C okundu.
 
 ### Sınırlar
-- **EV Database:** yalnızca daha önce indirilen sayfalar dönüştürüldü (`server/evdb_donustur.py`, internete çıkmaz): 51 araç, çoğu eski model. Güncel modeller için EV Database'den veri dosyası ya da hız izni istenmeli. Yeni kazıma yapılmadı.
+- **EV Database:** 1.540 araç. 51'i araç sayfasından (tam veri), 1.489'u ana listenin kartlarından (`server/data/evdb_liste.html.gz`, tek istek). Araç sayfaları 429 verdiği için inemiyor; EV Database'den veri dosyası ya da hız izni istenmeli.
+- Kart verisinde soğuk tüketim, gerçek menzil, %10–80 süresi, soket yeri ve en yüksek DC gücü yok. Otoyol tüketimi = genel verim × 1,12 (`evdb_donustur.OTOYOL_ORANI`; 51 araçta ortanca 1,085). DC gücü yerine %10–80 ortalaması yazılır; başka kaynak en yüksek gücü biliyorsa o geçerli.
 - Open EV Data araçlarında soğuk tüketim, gerçek menzil ve %10–80 süresi yok; ekranda [KM], [DK] yazar.
 - Açılış saatine göre yer seçimi yok. Gece varılan yemek molasında yalnızca "[GECE AÇIK YEMEK YERİ]" yazar.
 - Yolda "Şarj" araması hâlâ ılık tüketimle hesaplar.

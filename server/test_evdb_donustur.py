@@ -45,6 +45,30 @@ class DonusturTest(unittest.TestCase):
     def test_hesap_icin_veri_yoksa_elenir(self):
         self.assertIsNone(evdb_donustur.donustur({**SAYFA, "bolumler": {}}, 7, "u", "t"))
 
+KART = (' data-jplist-item> <a href="/car/9/Marka-Model" class="title"><span class="marka">Marka</span> '
+        '<span class="model">Model 60 <span style=\'font-size: 13px;\'>(MY25)</span></span>'
+        '<span class="hidden">Marka Model 60</span></a> <div class="availability current" data-tooltip="x">'
+        '<span data-tooltip="Heat pump not available"></span> <span class="efficiency">175 Wh/km</span> '
+        '<span class="battery hidden">60</span> <span class="fastcharge_speed hidden">110</span> '
+        '<div class="hidden"> <span class="year_from hidden">2025</span><span class="id hidden">9</span>'
+        '<span class="obc_11kw hidden"></span><span class="battery-precon hidden"></span>'
+        '<span title="plug-type2-ccs" class="plug-type2-ccs hidden">Type 2 CCS</span> </div>')
+
+
+class ListeTest(unittest.TestCase):
+    def test_ozet_karti(self):
+        [a] = evdb_donustur.liste_donustur('<div class="list-item"' + KART, "2026-12-10")
+        self.assertEqual(a, {
+            "id": "evdb-9", "marka": "Marka", "ad": "Marka Model 60 (MY25)", "bataryaKwh": 60,
+            "tuketimKwh100": 19.6, "maksDcKw": 110, "dcOrtKw": 110, "dcSoket": "CCS", "acKw": 11,
+            "isiPompasi": False, "onIsitma": True, "modelYili": 2025, "satista": True,
+            "url": "https://ev-database.org/car/9/Marka-Model", "dogrulama": "2026-12-10",
+            "not": evdb_donustur.OZET_NOTU, "tahmini": ["maksDcKw"]})
+
+    def test_hizli_sarji_olmayan_elenir(self):
+        kart = KART.replace('fastcharge_speed hidden">110', 'fastcharge_speed hidden">0')
+        self.assertEqual(evdb_donustur.liste_donustur('<div class="list-item"' + kart, "t"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

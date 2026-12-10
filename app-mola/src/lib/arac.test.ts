@@ -117,3 +117,17 @@ test('EV Database araçlarının her birinde kendi sayfasının bağlantısı va
   assert.ok(evdb.length > 40);
   assert.ok(evdb.every((a) => a.evdbUrl?.startsWith('https://ev-database.org/car/')));
 });
+
+test('tahmini alan, başka kaynağın bilinen değerine yol verir', () => {
+  const temel = { bataryaKwh: 60, tuketimKwh100: 20, dogrulama: null, ad: 'X' };
+  const ozet = { ...temel, id: 'e', kaynak: 'e-url', maksDcKw: 100, tahmini: ['maksDcKw'] };
+  const acik = { ...temel, id: 'o', kaynak: 'o-url', maksDcKw: 175, tuketimKwh100: 22 };
+  const a = birlestir([{ kaynak: 'ev-database', arac: ozet }, { kaynak: 'open-ev-data', arac: acik }]);
+  assert.deepEqual([a.maksDcKw, a.tuketimKwh100], [175, 20]);
+  assert.equal(birlestir([{ kaynak: 'ev-database', arac: ozet }]).maksDcKw, 100);
+});
+
+test('güncel araçlar aramada bulunur', () => {
+  const { liste } = aracAra('ioniq 5 84', ARACLAR[0]);
+  assert.ok(liste.some((a) => a.evdbUrl && a.satista));
+});

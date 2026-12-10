@@ -1,4 +1,7 @@
-"""İndirilmiş EV Database sayfalarını (data/evdb/) uygulamanın araç alanlarına çevirir.
+"""İndirilmiş EV Database sayfalarını uygulamanın araç alanlarına çevirir.
+
+Araç sayfaları (data/evdb/) tam veri verir. Sayfası inmemiş araçlar ana listenin
+kartlarından (data/evdb_liste.html.gz) özet veriyle gelir.
 
     python3 evdb_donustur.py   # internete çıkmaz; app-mola/src/data/evdb-araclar.json yazar
 
@@ -7,6 +10,7 @@ görsel kullanılmaz.
 """
 import glob
 import gzip
+import html as html_modulu
 import json
 import os
 import re
@@ -80,6 +84,55 @@ def donustur(sayfa, no, url, tarih):
     return {k: v for k, v in a.items() if v is not None}
 
 
+LISTE_YOLU = os.path.join(evdb_cek.DATA_DIR, "evdb_liste.html.gz")
+# Kartta otoyol tüketimi yok, genel verim var. Sayfası inen 51 araçta otoyol/verim oranı
+# ortanca 1,085; araçların onda dokuzunda 1,12'nin altında.
+OTOYOL_ORANI = 1.12
+OZET_NOTU = "EV Database özet verisi: otoyol tüketimi genel verimden tahmin edildi."
+SOKET_SINIFI = {"plug-type2-ccs": "CCS", "plug-type2-cdm": "CHAdeMO", "plug-type1-cdm": "CHAdeMO"}
+
+
+def liste_donustur(html, tarih):
+    """Ana listedeki kartlar. Kartta en yüksek DC gücü yok: ortalama güç yazılır ve
+    "tahmini" diye işaretlenir, başka kaynak biliyorsa o geçerli olur."""
+    araclar = []
+    for kart in html.split('class="list-item"')[1:]:
+        bul = lambda desen: (m := re.search(desen, kart)) and m[1]
+        no, adres = bul(r'class="id hidden">(\d+)<'), bul(r'href="(/car/\d+/[^"]+)" class="title"')
+        marka = bul(r'class="title"><span class="[^"]*">([^<]+)</span>')
+        ad = bul(r'</span><span class="hidden">([^<]+)</span></a>')
+        kwh = _sayi(bul(r'class="battery hidden">([^<]*)<'))
+        verim = _sayi(bul(r'class="efficiency">([^<]*)<'))
+        dc = _sayi(bul(r'class="fastcharge_speed hidden">([^<]*)<'))
+        if not (no and adres and marka and ad and kwh and verim and dc):
+            continue
+        tuketim = round(verim * OTOYOL_ORANI / 10, 1)
+        if not (10 <= kwh <= 250 and 8 <= tuketim <= 45 and 20 <= dc <= 500):
+            continue
+        yil_eki = bul(r"\((MY\d\d[^)]*)\)</span>")
+        yil = bul(r'class="year_from hidden">(20\d\d)<')
+        ac = bul(r'class="obc_(\d+)kw hidden"')
+        a = {
+            "id": f"evdb-{no}", "marka": html_modulu.unescape(marka),
+            "ad": html_modulu.unescape(ad) + (f" ({yil_eki})" if yil_eki else ""),
+            "bataryaKwh": kwh, "tuketimKwh100": tuketim, "maksDcKw": dc, "dcOrtKw": dc,
+            "dcSoket": next((v for k, v in SOKET_SINIFI.items() if f'{k} hidden"' in kart), None),
+            "acKw": int(ac) if ac else None,
+            "isiPompasi": True if "Heat pump available" in kart else False if "Heat pump not available" in kart else None,
+            # İşaret yoksa "yok" mu "bilinmiyor" mu belli değil: boş kalır.
+            "onIsitma": True if 'class="battery-precon hidden"' in kart else None,
+            "modelYili": int(yil) if yil else None,
+            "satista": 'class="availability current"' in kart,
+            "url": evdb_cek.SITE + adres, "dogrulama": tarih, "not": OZET_NOTU, "tahmini": ["maksDcKw"],
+        }
+        araclar.append({k: v for k, v in a.items() if v is not None})
+    return araclar
+
+
+def _tarih(yol):
+    return time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(yol)))
+
+
 def main():
     araclar = []
     for yol in glob.glob(os.path.join(evdb_cek.SAYFA_DIR, "*.html.gz")):
@@ -87,14 +140,19 @@ def main():
         with gzip.open(yol, "rt", encoding="utf-8") as f:
             html = f.read()
         adres = re.search(r'<link rel="canonical" href="([^"]+)"', html)
-        tarih = time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(yol)))
-        a = adres and donustur(evdb_cek.ayristir(html), no, adres[1], tarih)
+        a = adres and donustur(evdb_cek.ayristir(html), no, adres[1], _tarih(yol))
         if a:
             araclar.append(a)
-    araclar.sort(key=lambda a: int(a["id"][5:]))
+    tam = len(araclar)
+    if os.path.exists(LISTE_YOLU):
+        with gzip.open(LISTE_YOLU, "rt", encoding="utf-8") as f:
+            inenler = {a["id"] for a in araclar}
+            araclar += [a for a in liste_donustur(f.read(), _tarih(LISTE_YOLU)) if a["id"] not in inenler]
+    # Aramada satıştakiler ve yeniler önce çıksın.
+    araclar.sort(key=lambda a: (not a.get("satista"), -int(a["id"][5:])))
     with open(APP_PATH, "w", encoding="utf-8") as f:
         f.write("[\n" + ",\n".join(json.dumps(a, ensure_ascii=False) for a in araclar) + "\n]\n")
-    print(f"{len(araclar)} araç {os.path.normpath(APP_PATH)} dosyasına yazıldı.")
+    print(f"{len(araclar)} araç ({tam} tam, {len(araclar) - tam} özet) {os.path.normpath(APP_PATH)} dosyasına yazıldı.")
 
 
 if __name__ == "__main__":

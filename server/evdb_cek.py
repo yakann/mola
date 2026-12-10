@@ -3,7 +3,7 @@
 Site otomatik toplamayı yalnızca izinle kabul ediyor. Proje sahibi bu izni aldığını
 bildirdi (10 Aralık 2026). İzin yoksa bu betiği çalıştırmayın.
 
-    python3 evdb_cek.py             # tüm araçlar (yaklaşık 1,5 saat), data/evdb.json yazar
+    python3 evdb_cek.py             # tüm araçlar, en yeniden eskiye (yaklaşık 9 saat), data/evdb.json yazar
     python3 evdb_cek.py --limit 5   # deneme
 
 İndirilen sayfalar data/evdb/ içinde saklanır; yarıda kalırsa kaldığı yerden sürer.
@@ -20,7 +20,7 @@ import urllib.request
 from html.parser import HTMLParser
 
 SITE = "https://ev-database.org"
-BEKLEME_SN = 3  # sunucuyu yormamak için istekler arası
+BEKLEME_SN = 20  # istekler arası; 3 saniyede site 429 ile durdurdu
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 SAYFA_DIR = os.path.join(DATA_DIR, "evdb")
 OUT_PATH = os.path.join(DATA_DIR, "evdb.json")
@@ -142,7 +142,7 @@ def main():
     os.makedirs(SAYFA_DIR, exist_ok=True)
 
     harita = _indir(f"{SITE}/sitemap.xml").decode("utf-8")
-    adresler = sorted(set(re.findall(rf"<loc>\s*({SITE}/car/(\d+)/[^<\s]+)", harita)), key=lambda a: int(a[1]))
+    adresler = sorted(set(re.findall(rf"<loc>\s*({SITE}/car/(\d+)/[^<\s]+)", harita)), key=lambda a: int(a[1]), reverse=True)  # güncel araçlar önce
     if not adresler:
         sys.exit("Site haritasında araç adresi bulunamadı.")
     adresler = adresler[:args.limit]
