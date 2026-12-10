@@ -1,6 +1,6 @@
 // ÖRNEK VERİ: sunucu bağlanana kadar ekranları doldurmak için.
 // Tesis adları ve fiyatlar bilinçli olarak yer tutucu bırakıldı.
-import type { Plan, RotaOnizlemesi, TuvaletYeri, YemekOnerisi, YolUyarisi } from './tipler';
+import type { Plan, RotaOnizlemesi, SarjIstasyonu, TuvaletYeri, YemekOnerisi, YolUyarisi } from './tipler';
 import type { Tercihler } from '../state/plan';
 
 export function ornekPlan(t: Tercihler): Plan {
@@ -42,6 +42,11 @@ export function ornekPlan(t: Tercihler): Plan {
     ornekVeri: true,
   };
 }
+
+export const ORNEK_SARJ_ISTASYONLARI: SarjIstasyonu[] = [
+  { id: 's1', ad: '[İSTASYON ADI]', km: 4, kw: 180, varisYuzde: 16, yeter: true, fiyatTlKwh: null },
+  { id: 's2', ad: '[İSTASYON ADI]', km: 11, kw: 120, varisYuzde: 13, yeter: true, fiyatTlKwh: null },
+];
 
 export const ORNEK_ONIZLEME: RotaOnizlemesi = { toplamKm: 664, surusDk: 460, sarjSayisi: 2 };
 

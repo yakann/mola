@@ -444,6 +444,65 @@ def yer_ayrinti(i: YerIstegi):
         raise HTTPException(503, "Yer bilgisi şu an alınamıyor.")
 
 
+YOL_KATSAYISI = 1.3     # yol, kuş uçuşundan ~%30 uzun sayılır
+ACIL_VARIS_YUZDE = 10   # yolda şarj ararken: istasyona bu payın altında varılacaksa "yetmeyebilir"
+
+
+class SarjAramaIstegi(BaseModel):
+    konum: Optional[Nokta] = None   # telefonun konumu; yoksa yazılan yer
+    nereden: str = Field(default="", max_length=200)
+    neredenYer: Optional[Yer] = None
+    bataryaYuzde: int = Field(ge=1, le=100)
+    arac: Optional[Arac] = None
+    ara: str = Field(default="", max_length=80)  # ad, marka, il ya da ilçe
+
+
+def _varis(yol_km: float, yuzde: int, arac: Arac) -> dict:
+    kalan = math.floor(yuzde - yol_km / (arac.bataryaKwh / arac.tuketimKwh100))
+    return {"varisYuzde": max(kalan, 0), "yeter": kalan >= ACIL_VARIS_YUZDE}
+
+
+@app.post("/yakindaki-sarj")
+def yakindaki_sarj(i: SarjAramaIstegi, liste: list = Depends(istasyonlar), tablo: dict = Depends(fiyatlar)):
+    konum = i.konum or _yer_konumu(i.neredenYer) or konum_bul(i.nereden, liste)
+    if konum is None:
+        raise HTTPException(422, "Konumunu bulamadık. İl ya da \"il, ilçe\" olarak yaz.")
+    arac = i.arac or ORNEK_ARAC
+    kelimeler = _sade(i.ara).split()
+    hizli = [s for s in liste if s.get("max_dc_kw", 0) > 0]
+    if kelimeler:
+        hizli = [s for s in hizli
+                 if all(k in _sade(" ".join(str(s.get(a) or "") for a in ("name", "brand", "city", "district")))
+                        for k in kelimeler)]
+    sirali = sorted(((haversine(konum, (s["lat"], s["lon"])) * YOL_KATSAYISI, s) for s in hizli),
+                    key=lambda x: x[0])
+    adaylar = [(km, s, _varis(km, i.bataryaYuzde, arac)) for km, s in sirali]
+    # Arama yoksa yalnızca yetişilenler; hiçbiri yoksa en yakın üçü, uyarıyla.
+    secilen = adaylar[:10] if kelimeler else [a for a in adaylar if a[2]["yeter"]][:10] or adaylar[:3]
+    return {"konum": {"lat": konum[0], "lon": konum[1]}, "istasyonlar": [
+        {"id": s["id"], "ad": s.get("name") or "[TESİS ADI]", "km": round(km, 1),
+         "kw": round(min(s["max_dc_kw"], arac.maksDcKw)), "konum": {"lat": s["lat"], "lon": s["lon"]},
+         **varis, **fiyat.bul(tablo, s.get("brand"))}
+        for km, s, varis in secilen]}
+
+
+class IstasyonaRotaIstegi(BaseModel):
+    baslangic: Nokta
+    bitis: Nokta
+    bataryaYuzde: int = Field(ge=1, le=100)
+    arac: Optional[Arac] = None
+
+
+@app.post("/istasyona-rota")
+def istasyona_rota(i: IstasyonaRotaIstegi, servis: Callable = Depends(rota_servisi)):
+    rota, surus_sn = _rota_al(servis, i.baslangic, i.bitis)
+    # Birkaç kilometrelik yol: uzun rotadaki 500 m'lik seyreltme virajları düz çizgi yapar.
+    noktalar = simplify(rota, 0.02)
+    km = cumulative_km(noktalar)[-1]
+    return {"km": round(km, 1), "cizgi": cizgi_yap(noktalar), "surusDk": round(surus_sn / 60),
+            **_varis(km, i.bataryaYuzde, i.arac or ORNEK_ARAC)}
+
+
 @app.post("/stations/corridor")
 def koridor(istek: KoridorIstegi, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi)):
     rota = istek.rota

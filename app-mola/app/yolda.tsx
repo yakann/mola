@@ -210,7 +210,9 @@ export default function Yolda() {
             <Link href="/tuvalet" asChild>
               <KucukButon ikon="tuvalet" etiket="Tuvalet" />
             </Link>
-            <KucukButon ikon="simsek" etiket="Şarj" onPress={yakinda('Şarj önerileri')} />
+            <Link href="/sarj" asChild>
+              <KucukButon ikon="simsek" etiket="Şarj" />
+            </Link>
           </View>
           <Pressable onPress={yakinda('Sesli sorma')} accessibilityRole="button" accessibilityLabel="Sesli sor" style={{ height: 60, borderRadius: 30, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
             <Ikon ad="mikrofon" boyut={22} renk={renk.asfalt} kalinlik={2.2} />

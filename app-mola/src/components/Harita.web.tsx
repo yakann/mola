@@ -89,7 +89,7 @@ export function Harita(p: HaritaProps) {
     </View>
   );
   const google = (
-    <View style={{ flex: 1, minHeight: 520, backgroundColor: renk.harita }} accessibilityLabel={`${kisaAd(p.nereden)} ile ${kisaAd(p.nereye)} arası rota`}>
+    <View style={{ flex: 1, minHeight: p.yukseklik ?? 520, backgroundColor: renk.harita }} accessibilityLabel={`${kisaAd(p.nereden)} ile ${kisaAd(p.nereye)} arası rota`}>
       <div style={{ position: 'absolute', inset: 0 }}>
           <Map mapId={HARITA_KIMLIGI} defaultCenter={{ lat: 39, lng: 33 }} defaultZoom={6} gestureHandling="greedy" disableDefaultUI zoomControl>
             {yol.length ? (
@@ -104,7 +104,7 @@ export function Harita(p: HaritaProps) {
                   />
                 ) : null}
                 <Etiketli konum={yol[0]} zemin={renk.asfalt} etiket={kisaAd(p.nereden)} />
-                <Etiketli konum={yol[yol.length - 1]} zemin={renk.asfalt} etiket={kisaAd(p.nereye)} />
+                <Etiketli konum={yol[yol.length - 1]} zemin={p.hedefRengi ?? renk.asfalt} etiket={kisaAd(p.nereye)} />
               </>
             ) : null}
             {isaretler(p).map((i) => (

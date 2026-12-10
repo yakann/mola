@@ -8,6 +8,8 @@ export type HaritaProps = {
   nereye: string;
   rota?: string; // sunucudan gelen rota çizgisi
   araMola?: YemekOnerisi | null; // yolda seçilen yemek yeri
+  hedefRengi?: string; // varış işaretinin rengi (şarj istasyonuna giderken yeşil)
+  yukseklik?: number; // en az yükseklik; verilmezse tam sayfa haritası
 };
 
 export type Isaret = { id: string; konum: Konum; renk: string; etiket: string };

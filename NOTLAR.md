@@ -126,6 +126,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 - Hiçbir sayfa kapasitenin net/brüt olduğunu yazmıyor: × 0,92. Resmi WLTP tüketimi olmayanlarda menzilden hesap (× 1,15 × 1,25). Kia EV3'te sürüm eşlemesi okunamadı, en yüksek tüketim alındı; DC 101/128 kW eşlemesi batarya boyuna göre varsayım.
 - Togg (T10X ve T10F, standart / uzun menzil / 4More): resmi katalog PDF'lerinden (`trumore-cdn.togg.cloud`, teknik veriler sayfası, kullanıcı onayıyla indirildi, depoya girmedi). Kapasite brüt diye yazıyor (52,4 / 89,6 kWh), tüketim resmi WLTP. Katalog 180 kW'ı şarj noktası gücü olarak veriyor; araç DC gücü %20–80 = 26,5 dk süresinden geri hesaplandı (standart 100, uzun menzil 172 kW).
 - **Tabloda yok:** Tesla ve Volvo (site 403), KGM ve Mini (site açılmadı), Atto 3 (kWh yok), Seal ve Inster (DC gücü yok).
+- Aramada ayrıca Open EV Data (CDLA-Permissive-2.0, v1.24.0) araçları çıkar: `server/arac_cek.py` → `app-mola/src/data/araclar.json` (700 araç; Togg, Kia, MG yok). Değerler elle doğrulanmadı; tüketim WLTP menzilinden. ev-database.org otomatik toplamayı yasaklıyor, kullanılmadı.
 - Denendi (web, telefon boyutu): BYD Atto 2 seçimi sayfa yenilenince duruyor ve istekte gidiyor; İstanbul→Antalya 7 şarj molası, varış %22 (geçici 8001 sunucusuyla). Elle girişte aralık dışı değer reddedildi, "77,4" kabul edildi.
 - Sınır: şarj hedefi her araçta %70, küçük bataryada mola sayısı artıyor. Sunucusuz örnek veri modunda araç planı değiştirmez. Önizleme adresi araç seçimiyle yeniden yayınlandı (4 Aralık 2026, sunucusuz örnek veri: araç seçilebiliyor ama plan değişmiyor); yerelde Togg seçimi → Planla → Özet denendi, konsol hatası görülmedi.
 
@@ -259,3 +260,15 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 - Hâlâ örnek: görülecek yerler, şarj durağındaki "[YEMEK YERİ]" satırı, anlık konum.
 - Cihaza kaydedilen son planda, Google önerisinden seçilen adres metni de duruyor. Google koşulları için yalnızca `place_id` saklamaya geçilmeli mi, bakılacak.
 
+
+## Yolda şarj arama (10 Aralık 2026)
+Yolda → "Şarj" düğmesi `app/sarj.tsx` ekranını açar.
+
+- Konum telefondan alınır (`expo-location`). İzin yoksa kullanıcı adres yazar. Konum sunucuda saklanmaz.
+- Liste yalnızca hızlı (DC) istasyonları, yakından uzağa gösterir. Varışta tahmini %10 kalmıyorsa istasyon listeye girmez. Hiçbiri yetmiyorsa en yakın 3 tanesi uyarıyla görünür.
+- Listedeki mesafe tahmindir (kuş uçuşu × 1,3). Bir istasyon seçilince gerçek rota hesaplanır.
+- Arama kutusu ad, marka, il ve ilçede arar.
+- "Google Maps ile yola çık" yol tarifini Google Maps'te açar.
+- Sunucu: `POST /yakindaki-sarj`, `POST /istasyona-rota`. Testler: `server/test_sarj_ara.py`.
+- Denendi: web, telefon genişliği, adres yazarak. Gerçek telefonda ve konum izni verilmiş halde denenmedi.
+- Bilinmeyen: istasyonun doluluk durumu ve fiyatı. "En ucuz şarj" anahtarı hâlâ etkisiz.

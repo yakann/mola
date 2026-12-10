@@ -87,6 +87,21 @@ export type YolUstuYaniti<T> = { kaynak: 'google' | 'ornek'; yerler: T[] };
 
 export type YerBilgisi = { puan: number | null; yorumSayisi: number | null; acik: boolean | null; saatler: string | null };
 
+export type SarjIstasyonu = {
+  id: string;
+  ad: string;
+  km: number; // yaklaşık yol uzaklığı
+  kw: number;
+  konum?: Konum; // örnek veride yok
+  varisYuzde: number;
+  yeter: boolean; // güvenli payla yetişiliyor
+  fiyatTlKwh: number | null;
+  fiyatTarihi?: string;
+};
+
+export type SarjAramasi = { konum?: Konum; istasyonlar: SarjIstasyonu[] };
+export type SarjRotasi = RotaCizgisi & { km: number; varisYuzde: number; yeter: boolean };
+
 export type YemekOnerisi = {
   id: string;
   konum?: Konum;

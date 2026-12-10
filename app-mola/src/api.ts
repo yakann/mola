@@ -1,4 +1,4 @@
-import type { AdresOnerisi, Plan, RotaCizgisi, RotaOnizlemesi, TuvaletYeri, YakinIstasyon, YemekOnerisi, YerBilgisi, YolUstuYaniti, YolUyarisi } from './data/tipler';
+import type { AdresOnerisi, Konum, Plan, RotaCizgisi, SarjAramasi, SarjRotasi, Yer, RotaOnizlemesi, TuvaletYeri, YakinIstasyon, YemekOnerisi, YerBilgisi, YolUstuYaniti, YolUyarisi } from './data/tipler';
 import type { Tercihler } from './state/plan';
 import { ORNEK_ONIZLEME, ornekPlan } from './data/ornek';
 import type { Arac } from './lib/arac';
@@ -53,6 +53,23 @@ export const yakindakiTuvaletler = async (rota: RotaCizgisi | undefined) =>
 // Sunucu aynı rotayı TomTom'a 15 dakikada en çok bir kez sorar.
 export const yolUyarilari = async (rota: RotaCizgisi) =>
   (await sor<{ uyarilar: YolUyarisi[] }>('/yol-uyarilari', { cizgi: rota.cizgi }))?.uyarilar ?? [];
+
+type SarjSorgusu = { konum?: Konum; nereden?: string; neredenYer?: Yer; bataryaYuzde: number; ara: string };
+const cift = (k: Konum) => [k.lat, k.lon];
+
+export async function yakindakiSarj(s: SarjSorgusu, a: Arac): Promise<SarjAramasi | { hata: string }> {
+  try {
+    const yanit = await gonder('/yakindaki-sarj', { ...s, konum: s.konum && cift(s.konum), arac: aracBilgisi(a) });
+    if (yanit.ok) return (await yanit.json()) as SarjAramasi;
+    const d = (await yanit.json().catch(() => null))?.detail;
+    return { hata: typeof d === 'string' ? d : 'İstasyonlar alınamadı. Biraz sonra tekrar dene.' };
+  } catch {
+    return { hata: 'Sunucuya ulaşılamadı.' };
+  }
+}
+
+export const istasyonaRota = (baslangic: Konum, bitis: Konum, bataryaYuzde: number, a: Arac) =>
+  sor<SarjRotasi>('/istasyona-rota', { baslangic: cift(baslangic), bitis: cift(bitis), bataryaYuzde, arac: aracBilgisi(a) });
 
 export const yerAyrintisi = (placeId: string) => sor<YerBilgisi>('/yer', { placeId });
 

@@ -18,7 +18,13 @@
           "asyncRoutes": false
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mola, yakındaki şarj istasyonlarını bulmak için konumunu kullanır. Konumun saklanmaz."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false
