@@ -1,3 +1,5 @@
+import acikVeri from '../data/araclar.json' with { type: 'json' };
+
 // Araç tablosu ve doğrulama. Sunucuya yalnızca üç sayı gider (api.ts).
 //
 // Tablo yalnızca üretici kaynaklarında okunan değerlerden kurulur. Togg kataloğu
@@ -7,6 +9,7 @@
 export type Arac = {
   id: string;
   ad: string;
+  marka?: string; // yoksa adın ilk kelimesi
   bataryaKwh: number; // kullanılabilir kapasite
   tuketimKwh100: number; // otoyol tüketimi tahmini
   maksDcKw: number;
@@ -78,6 +81,14 @@ export const ARACLAR: Arac[] = [
   arac({ id: 'renault-megane', ad: 'Renault Megane E-Tech 60 kWh', brutKwh: 60, menzilKm: 468, dcKw: 130, kaynak: `${RENAULT}/megane-e-tech-elektrikli.html` }),
 ];
 
+// Open EV Data (CDLA-Permissive-2.0); server/arac_cek.py üretir. Yalnızca aramada görünür.
+export const ACIK_VERI: Arac[] = acikVeri.map((a) => ({
+  ...a,
+  kaynak: 'https://github.com/open-ev-data/open-ev-data-dataset',
+  dogrulama: null,
+  not: 'Açık veriden; tüketim WLTP menzilinden hesaplandı.',
+}));
+
 // Sunucudaki sınırlarla aynı (server/main.py, Arac).
 const SINIR = {
   bataryaKwh: { en: 10, cok: 250, ad: 'Batarya kapasitesi', birim: 'kWh' },
@@ -110,7 +121,7 @@ export function elleArac(g: ElleGirdi): { arac: Arac } | { hata: string } {
 export function kayittanArac(metin: string | null): Arac {
   try {
     const k = JSON.parse(metin ?? 'null');
-    const tablodaki = ARACLAR.find((a) => a.id === k?.id);
+    const tablodaki = [...ARACLAR, ...ACIK_VERI].find((a) => a.id === k?.id);
     if (tablodaki) return tablodaki;
     if (k?.id === 'elle' && typeof k.ad === 'string' && (Object.keys(SINIR) as SayiAlani[]).every((a) => aralikta(a, k[a]))) {
       return { id: 'elle', ad: k.ad, bataryaKwh: k.bataryaKwh, tuketimKwh100: k.tuketimKwh100, maksDcKw: k.maksDcKw, kaynak: null, dogrulama: null };
@@ -129,8 +140,20 @@ export function markayaGore(liste: Arac[], arama: string): [string, Arac[]][] {
   const gruplar = new Map<string, Arac[]>();
   for (const a of liste) {
     if (!kelimeler.every((k) => sade(a.ad).includes(k))) continue;
-    const marka = a.ad.split(' ')[0];
+    const marka = a.marka ?? a.ad.split(' ')[0];
     gruplar.set(marka, [...(gruplar.get(marka) ?? []), a]);
   }
   return [...gruplar];
+}
+
+export const ARAMA_SINIRI = 40;
+
+// Arama yokken yalnızca elle doğrulanan tablo (ve seçili araç); aramada açık veri de gelir.
+export function aracAra(arama: string, secili: Arac): { liste: Arac[]; fazla: boolean } {
+  if (arama.trim().length < 2) {
+    const ekle = ACIK_VERI.filter((a) => a.id === secili.id);
+    return { liste: markayaGore([...ARACLAR, ...ekle], arama).flatMap(([, l]) => l), fazla: false };
+  }
+  const bulunan = markayaGore([...ARACLAR, ...ACIK_VERI], arama).flatMap(([, l]) => l);
+  return { liste: bulunan.slice(0, ARAMA_SINIRI), fazla: bulunan.length > ARAMA_SINIRI };
 }

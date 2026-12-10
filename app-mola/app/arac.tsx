@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ikon } from '../src/components/Ikon';
 import { AnaButon, Yazi } from '../src/components/Ogeler';
 import { usePlan } from '../src/state/plan';
-import { ARACLAR, ORNEK_ARAC, elleArac, markayaGore, type Arac, type ElleGirdi } from '../src/lib/arac';
+import { ORNEK_ARAC, aracAra, elleArac, markayaGore, type Arac, type ElleGirdi } from '../src/lib/arac';
 import { renk, yazi, dokunma, telefonGenisligi } from '../src/theme';
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
@@ -28,7 +28,9 @@ function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => v
       </Pressable>
       {secili && a.kaynak ? (
         <Pressable onPress={() => Linking.openURL(a.kaynak!)} accessibilityRole="link" accessibilityLabel={`${a.ad} kaynağı`} style={{ paddingLeft: 44, paddingRight: 12, paddingBottom: 12 }}>
-          <Yazi kalinlik="orta" style={{ fontSize: 13, color: renk.sarj }}>Üretici kaynağı · {a.dogrulama!.split('-').reverse().join('.')} tarihinde okundu</Yazi>
+          <Yazi kalinlik="orta" style={{ fontSize: 13, color: renk.sarj }}>
+            {a.dogrulama ? `Üretici kaynağı · ${a.dogrulama.split('-').reverse().join('.')} tarihinde okundu` : 'Kaynak: Open EV Data'}
+          </Yazi>
         </Pressable>
       ) : null}
     </View>
@@ -66,8 +68,9 @@ export default function AracSec() {
   const [girdi, setGirdi] = useState<ElleGirdi>(arac.id === 'elle' ? metne(arac) : BOS);
   const [hata, setHata] = useState<string | null>(null);
 
-  const gruplar = markayaGore(ARACLAR, arama);
-  const seciliMarka = secili.ad.split(' ')[0];
+  const { liste, fazla } = aracAra(arama, secili);
+  const gruplar = markayaGore(liste, ''); // süzme aracAra'da yapıldı
+  const seciliMarka = secili.marka ?? secili.ad.split(' ')[0];
   const don = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const yaz = (alan: keyof ElleGirdi) => (v: string) => {
     setGirdi((g) => ({ ...g, [alan]: v }));
@@ -127,6 +130,7 @@ export default function AracSec() {
             </View>
           );
         })}
+        {fazla ? <Yazi style={{ color: renk.soluk }}>Daha çok sonuç var. Model adını da yaz.</Yazi> : null}
         {gruplar.length === 0 ? <Yazi style={{ color: renk.soluk }}>Bu adla araç bulamadık. Aşağıdan elle girebilirsin.</Yazi> : null}
         {!arama.trim() ? (
           <View style={{ ...kutu, padding: 4 }}>
@@ -151,7 +155,7 @@ export default function AracSec() {
 
       <View style={{ ...sutun, paddingTop: 8, paddingBottom: 20, gap: 8 }}>
         {hata ? <Yazi style={{ color: '#A12B1F', fontSize: 15 }}>{hata}</Yazi> : null}
-        <Yazi style={{ fontSize: 13, color: renk.soluk }}>Değerler üretici verilerinden; kapasite ve tüketim tutucu tahmindir.</Yazi>
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>Değerler üretici ve açık veri kaynaklarından; tüketim tutucu tahmindir.</Yazi>
         <AnaButon etiket="Bu aracı kullan" onPress={kullan} />
       </View>
     </SafeAreaView>

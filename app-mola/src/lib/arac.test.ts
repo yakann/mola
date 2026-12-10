@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARACLAR, ORNEK_ARAC, elleArac, etkinDcKw, kayittanArac, kullanilabilirKwh, markayaGore, menzildenTuketim, otoyolTuketimi } from './arac.ts';
+import { ACIK_VERI, ARACLAR, ARAMA_SINIRI, ORNEK_ARAC, aracAra, elleArac, etkinDcKw, kayittanArac, kullanilabilirKwh, markayaGore, menzildenTuketim, otoyolTuketimi } from './arac.ts';
 
 const girdi = { ad: '', batarya: '77,4', tuketim: '21', guc: '135' };
 
@@ -73,4 +73,27 @@ test('araçlar markaya göre gruplanır ve aranır', () => {
   assert.deepEqual(markayaGore(ARACLAR, ' togg  4more ').flatMap(([, l]) => l.map((a) => a.id)), ['togg-t10x-4more', 'togg-t10f-4more']);
   assert.deepEqual(markayaGore(ARACLAR, 'KİA').map(([m]) => m), ['Kia']);
   assert.deepEqual(markayaGore(ARACLAR, 'yokböylearaç'), []);
+});
+
+test('açık veri yalnızca aramada gelir, sonuç sayısı sınırlı', () => {
+  assert.equal(aracAra('', ORNEK_ARAC).liste.length, ARACLAR.length);
+  assert.ok(aracAra('audi', ORNEK_ARAC).liste.every((a) => a.marka === 'Audi'));
+  const genis = aracAra('20', ORNEK_ARAC);
+  assert.equal(genis.liste.length, ARAMA_SINIRI);
+  assert.ok(genis.fazla);
+});
+
+test('açık veriden seçilen araç kayıttan geri gelir ve listede kalır', () => {
+  const a = ACIK_VERI[0];
+  assert.deepEqual(kayittanArac(JSON.stringify(a)), a);
+  assert.ok(aracAra('', a).liste.some((x) => x.id === a.id));
+});
+
+test('açık veri satırları tekil ve sunucunun kabul ettiği aralıkta', () => {
+  assert.equal(new Set(ACIK_VERI.map((a) => a.id)).size, ACIK_VERI.length);
+  for (const a of ACIK_VERI) {
+    assert.ok(a.bataryaKwh >= 10 && a.bataryaKwh <= 250, a.id);
+    assert.ok(a.tuketimKwh100 >= 8 && a.tuketimKwh100 <= 45, a.id);
+    assert.ok(a.maksDcKw >= 20 && a.maksDcKw <= 500, a.id);
+  }
 });
