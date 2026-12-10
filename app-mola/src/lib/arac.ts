@@ -1,4 +1,5 @@
 import acikVeri from '../data/araclar.json' with { type: 'json' };
+import evdbVeri from '../data/evdb-araclar.json' with { type: 'json' };
 
 // Araç tablosu ve doğrulama. Sunucuya yalnızca üç sayı gider (api.ts).
 //
@@ -16,7 +17,27 @@ export type Arac = {
   kaynak: string | null; // null: elle giriş ya da örnek araç
   dogrulama: string | null;
   not?: string;
+  // Aşağıdakiler veride yoksa boş kalır; uydurulmaz.
+  tuketimWh?: Kosullar; // gerçek tüketim, Wh/km
+  menzilKm?: Kosullar; // gerçek menzil, yalnızca gösterim
+  dcSoket?: 'CCS' | 'CHAdeMO';
+  dcOrtKw?: number; // %10–80 ortalaması
+  dcDk?: number; // %10–80 süresi
+  dcTablo?: { istasyonKw: number; ortKw: number; dk: number }[];
+  acSoket?: string;
+  acKw?: number;
+  soketYeri?: string;
+  isiPompasi?: boolean;
+  onIsitma?: boolean;
+  modelYili?: number;
+  satista?: boolean;
+  evdbUrl?: string; // bu aracın EV Database sayfası: verisi gösterilen yerde bağlantı şart
+  alanKaynaklari?: Record<string, AlanKaynagi>;
 };
+
+export type Kosullar = Partial<Record<'otoyolIlik' | 'otoyolSoguk' | 'karmaIlik' | 'karmaSoguk' | 'sehirIlik' | 'sehirSoguk', number>>;
+export type KaynakAdi = 'elle' | 'ev-database' | 'open-ev-data';
+export type AlanKaynagi = { kaynak: KaynakAdi; kaynak_url: string | null; son_dogrulama: string | null };
 
 const yuvarla = (n: number) => Math.round(n * 10) / 10;
 
@@ -64,7 +85,7 @@ function togg(id: string, ad: string, brutKwh: number, wltp: number, ek = '') {
   return arac({ id, ad, brutKwh, wltp, dcKw: etkinDcKw(brutKwh, 26.5, 180), kaynak: `${TOGG}/${dosya}`, not: ek ? `${ek} ${TOGG_NOT}` : TOGG_NOT });
 }
 
-export const ARACLAR: Arac[] = [
+const ELLE: Arac[] = [
   togg('togg-t10x-standart', 'Togg T10X Standart Menzil', 52.4, 19.5),
   togg('togg-t10x-uzun', 'Togg T10X Uzun Menzil', 89.6, 19.7),
   togg('togg-t10x-4more', 'Togg T10X 4More', 89.6, 22.3),
@@ -81,13 +102,69 @@ export const ARACLAR: Arac[] = [
   arac({ id: 'renault-megane', ad: 'Renault Megane E-Tech 60 kWh', brutKwh: 60, menzilKm: 468, dcKw: 130, kaynak: `${RENAULT}/megane-e-tech-elektrikli.html` }),
 ];
 
-// Open EV Data (CDLA-Permissive-2.0); server/arac_cek.py üretir. Yalnızca aramada görünür.
-export const ACIK_VERI: Arac[] = acikVeri.map((a) => ({
+// "KİA", "Kia" ve "kia" aynı sayılır.
+const sade = (m: string) => m.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i');
+
+const ACIK_URL = 'https://github.com/open-ev-data/open-ev-data-dataset';
+export const EVDB_URL = 'https://ev-database.org';
+
+// server/arac_cek.py (Open EV Data, CDLA-Permissive-2.0) ve server/evdb_donustur.py üretir.
+const ACIK = (acikVeri as Omit<Arac, 'kaynak' | 'dogrulama'>[]).map((a): Arac => ({
   ...a,
-  kaynak: 'https://github.com/open-ev-data/open-ev-data-dataset',
+  kaynak: ACIK_URL,
   dogrulama: null,
   not: 'Açık veriden; tüketim WLTP menzilinden hesaplandı.',
 }));
+const EVDB = (evdbVeri as unknown as (Omit<Arac, 'kaynak'> & { url: string })[]).map(({ url, ...a }): Arac => ({ ...a, kaynak: url }));
+
+const ONCELIK: KaynakAdi[] = ['elle', 'ev-database', 'open-ev-data'];
+const KIMLIK = new Set(['id', 'ad', 'kaynak', 'dogrulama', 'not', 'evdbUrl', 'alanKaynaklari']);
+
+// Her alan, onu bilen en öncelikli kaynaktan gelir. Ad ve kimlik en öncelikli kaydınki.
+export function birlestir(adaylar: { kaynak: KaynakAdi; arac: Arac }[]): Arac {
+  const sirali = [...adaylar].sort((a, b) => ONCELIK.indexOf(a.kaynak) - ONCELIK.indexOf(b.kaynak));
+  const sonuc: Record<string, unknown> = {};
+  const alanKaynaklari: Record<string, AlanKaynagi> = {};
+  for (const { kaynak, arac } of sirali) {
+    for (const [alan, deger] of Object.entries(arac)) {
+      if (KIMLIK.has(alan) || deger === undefined || alan in sonuc) continue;
+      sonuc[alan] = deger;
+      alanKaynaklari[alan] = { kaynak, kaynak_url: arac.kaynak, son_dogrulama: arac.dogrulama };
+    }
+  }
+  const ust = sirali[0].arac;
+  const evdb = sirali.find((a) => a.kaynak === 'ev-database')?.arac.kaynak ?? undefined;
+  return { ...(sonuc as Arac), id: ust.id, ad: ust.ad, kaynak: ust.kaynak, dogrulama: ust.dogrulama, not: ust.not, evdbUrl: evdb, alanKaynaklari };
+}
+
+// Aynı sürüm: ad (parantez içi yıl hariç) aynı, batarya 1 kWh içinde, yıl biliniyorsa en çok 1 fark.
+const surumAdi = (ad: string) => sade(ad.replace(/\(.*?\)/g, '')).replace(/[^a-z0-9]/g, '');
+const ayniSurum = (a: Arac, b: Arac) =>
+  surumAdi(a.ad) === surumAdi(b.ad) &&
+  Math.abs(a.bataryaKwh - b.bataryaKwh) <= 1 &&
+  (!a.modelYili || !b.modelYili || Math.abs(a.modelYili - b.modelYili) <= 1);
+
+type Kayit = { kaynak: KaynakAdi; arac: Arac }[];
+
+function katalogKur(): Arac[] {
+  const gruplar: Kayit[] = EVDB.map((arac) => [{ kaynak: 'ev-database', arac }]);
+  const ekle = (kaynak: KaynakAdi, arac: Arac) => {
+    const grup = gruplar.find((g) => g.every((k) => k.kaynak !== kaynak) && ayniSurum(g[0].arac, arac));
+    if (grup) grup.push({ kaynak, arac });
+    else gruplar.push([{ kaynak, arac }]);
+  };
+  for (const a of ACIK) ekle('open-ev-data', a);
+  for (const a of ELLE) ekle('elle', a);
+  return gruplar.map(birlestir);
+}
+
+export const KATALOG: Arac[] = katalogKur();
+const elleKimlikleri = ELLE.map((a) => a.id);
+// Elle doğrulanan sürümler, tablodaki sırayla.
+export const ARACLAR: Arac[] = elleKimlikleri.map((id) => KATALOG.find((a) => a.id === id)!);
+
+const ayniAd = (a: Arac, k: { id?: unknown; ad?: unknown; bataryaKwh?: unknown } | null) =>
+  k?.id !== 'elle' && typeof k?.ad === 'string' && typeof k.bataryaKwh === 'number' && surumAdi(a.ad) === surumAdi(k.ad) && Math.abs(a.bataryaKwh - k.bataryaKwh) <= 1;
 
 // Sunucudaki sınırlarla aynı (server/main.py, Arac).
 const SINIR = {
@@ -121,7 +198,8 @@ export function elleArac(g: ElleGirdi): { arac: Arac } | { hata: string } {
 export function kayittanArac(metin: string | null): Arac {
   try {
     const k = JSON.parse(metin ?? 'null');
-    const tablodaki = [...ARACLAR, ...ACIK_VERI].find((a) => a.id === k?.id);
+    // Başka kaynakla birleşen sürümün eski kimliği de bulunur.
+    const tablodaki = KATALOG.find((a) => a.id === k?.id) ?? KATALOG.find((a) => ayniAd(a, k));
     if (tablodaki) return tablodaki;
     if (k?.id === 'elle' && typeof k.ad === 'string' && (Object.keys(SINIR) as SayiAlani[]).every((a) => aralikta(a, k[a]))) {
       return { id: 'elle', ad: k.ad, bataryaKwh: k.bataryaKwh, tuketimKwh100: k.tuketimKwh100, maksDcKw: k.maksDcKw, kaynak: null, dogrulama: null };
@@ -132,8 +210,6 @@ export function kayittanArac(metin: string | null): Arac {
   return ORNEK_ARAC;
 }
 
-// "KİA", "Kia" ve "kia" aynı sayılır.
-const sade = (m: string) => m.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i');
 
 export function markayaGore(liste: Arac[], arama: string): [string, Arac[]][] {
   const kelimeler = sade(arama).split(' ').filter(Boolean);
@@ -148,12 +224,12 @@ export function markayaGore(liste: Arac[], arama: string): [string, Arac[]][] {
 
 export const ARAMA_SINIRI = 40;
 
-// Arama yokken yalnızca elle doğrulanan tablo (ve seçili araç); aramada açık veri de gelir.
+// Arama yokken yalnızca elle doğrulanan tablo (ve seçili araç); aramada bütün katalog gelir.
 export function aracAra(arama: string, secili: Arac): { liste: Arac[]; fazla: boolean } {
   if (arama.trim().length < 2) {
-    const ekle = ACIK_VERI.filter((a) => a.id === secili.id);
+    const ekle = ARACLAR.some((a) => a.id === secili.id) ? [] : KATALOG.filter((a) => a.id === secili.id);
     return { liste: markayaGore([...ARACLAR, ...ekle], arama).flatMap(([, l]) => l), fazla: false };
   }
-  const bulunan = markayaGore([...ARACLAR, ...ACIK_VERI], arama).flatMap(([, l]) => l);
+  const bulunan = markayaGore(KATALOG, arama).flatMap(([, l]) => l);
   return { liste: bulunan.slice(0, ARAMA_SINIRI), fazla: bulunan.length > ARAMA_SINIRI };
 }

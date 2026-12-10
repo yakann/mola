@@ -1,6 +1,6 @@
 // Telefon, yolda: bir bakışta okunur; her şey tek dokunuş.
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, View, type PressableProps } from 'react-native';
+import { Pressable, ScrollView, TextInput, View, type PressableProps } from 'react-native';
 import { Link, Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -13,8 +13,10 @@ import { yolUyarilari } from '../src/api';
 import { siradakiUyari } from '../src/lib/yolUyarisi';
 import { yedekMetni } from '../src/lib/yedek';
 import { saatEkle } from '../src/lib/sure';
+import { onIsitmaZamaniGeldi } from '../src/lib/cikis';
+import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { YolUyarisi } from '../src/data/tipler';
-import { renk, telefonGenisligi } from '../src/theme';
+import { renk, telefonGenisligi, yazi } from '../src/theme';
 
 const beyaz = { color: renk.beyaz };
 
@@ -66,7 +68,14 @@ function UyariKutusu({ u, ornek }: { u: YolUyarisi; ornek: boolean }) {
 }
 
 export default function Yolda() {
-  const { plan, araMola, setAraMola } = usePlan();
+  const { plan, araMola, setAraMola, arac } = usePlan();
+  const [elleYuzde, setElleYuzde] = useState<string | null>(null); // yolda elle güncellenen batarya
+  const [yuzdeAcik, setYuzdeAcik] = useState(false);
+  const [simdi, setSimdi] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setSimdi(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, []);
   const [bildirim, setBildirim] = useState<string | null>(null);
   const [geziDurumu, setGeziDurumu] = useState<'sor' | 'ugra' | 'gec'>('sor');
 
@@ -84,7 +93,10 @@ export default function Yolda() {
   const yakinda = (ne: string) => () => setBildirim(`${ne} henüz hazır değil.`);
 
   // Konum ve araç verisi henüz yok: ekran, planın çıkış anını gösterir.
-  const batarya = plan?.cikisYuzde ?? 0;
+  const girilen = Number(elleYuzde);
+  const guncellendi = girilen >= 1 && girilen <= 100;
+  const batarya = guncellendi ? Math.round(girilen) : (plan?.cikisYuzde ?? 0);
+  const onIsitma = plan?.duraklar.some((d) => d.onIsitmaZamani && onIsitmaZamaniGeldi(d.onIsitmaZamani, simdi));
   const uyari = siradakiUyari(rota ? canli : ornekYolUyarilari());
   const sonraki = plan?.duraklar.find((d) => d.tur === 'sarj');
   const gezi = plan?.duraklar.find((d) => d.tur === 'gezi');
@@ -153,9 +165,13 @@ export default function Yolda() {
 
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-            <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 44, lineHeight: 48 }}>%{batarya}</Yazi>
+            <Pressable onPress={() => setYuzdeAcik(!yuzdeAcik)} accessibilityRole="button" accessibilityLabel={`Batarya yüzde ${batarya}, güncelle`}>
+              <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 44, lineHeight: 48, textDecorationLine: 'underline', textDecorationColor: renk.koyuCizgi }}>%{batarya}</Yazi>
+            </Pressable>
             <Yazi style={{ flex: 1, textAlign: 'right', fontSize: 16, color: renk.koyuSoluk }}>
-              {araMola
+              {guncellendi
+                ? 'elle güncellendi · yeni tahmin için planı yeniden çıkar'
+                : araMola
                 ? 'yeni mola için tahmin henüz yok'
                 : sonraki?.sarj
                   ? `molada tahmini %${sonraki.sarj.baslangicYuzde}`
@@ -165,7 +181,27 @@ export default function Yolda() {
             </Yazi>
           </View>
           <BataryaSeridi yuzde={batarya} />
+          {yuzdeAcik ? (
+            <TextInput
+              value={elleYuzde ?? ''}
+              onChangeText={(v) => setElleYuzde(v.replace(/\D/g, '').slice(0, 3))}
+              onSubmitEditing={() => setYuzdeAcik(false)}
+              inputMode="numeric"
+              autoFocus
+              accessibilityLabel="Şu anki batarya yüzdesi"
+              placeholder="Şu anki batarya (%)"
+              placeholderTextColor={renk.koyuSoluk}
+              style={{ minHeight: 48, borderWidth: 2, borderColor: renk.koyuCizgi, borderRadius: 10, paddingHorizontal: 12, color: renk.beyaz, fontFamily: yazi.orta, fontSize: 17 }}
+            />
+          ) : null}
         </View>
+
+        {onIsitma ? (
+          <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderColor: renk.vurgu, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
+            <Ikon ad="termometre" boyut={22} renk={renk.vurgu} />
+            <Yazi kalinlik="ekstra" style={{ ...beyaz, flex: 1 }}>Batarya ön ısıtmayı şimdi aç</Yazi>
+          </View>
+        ) : null}
 
         {uyari ? <UyariKutusu u={uyari} ornek={!rota} /> : null}
 
@@ -219,6 +255,7 @@ export default function Yolda() {
             <Yazi kalinlik="kalin" style={{ fontSize: 17 }}>Sesli sor</Yazi>
           </Pressable>
           <Bildirim koyu metin={bildirim} />
+          {arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} koyu /> : null}
         </View>
       </ScrollView>
     </SafeAreaView>

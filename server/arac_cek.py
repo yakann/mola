@@ -19,7 +19,23 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 RAW_PATH = os.path.join(DATA_DIR, "ev_raw.json")
 OUT_PATH = os.path.join(DATA_DIR, "araclar.json")
 APP_PATH = os.path.join(DATA_DIR, "..", "..", "app-mola", "src", "data", "araclar.json")
-APP_ALANLARI = ("id", "marka", "ad", "bataryaKwh", "tuketimKwh100", "maksDcKw")
+APP_ALANLARI = ("id", "marka", "ad", "bataryaKwh", "tuketimKwh100", "maksDcKw", "modelYili", "satista",
+                "dcSoket", "acKw", "soketYeri", "isiPompasi", "onIsitma")
+SOKETLER = {"ccs1": "CCS", "ccs2": "CCS", "chademo": "CHAdeMO"}
+KENAR, BOLGE = {"left": "sol", "right": "sağ", "front": "ön"}, {"rear": "arka", "front": "ön"}
+
+
+def _soket(k):
+    """(DC soket tipi, araçtaki yeri); veride yoksa None."""
+    for p in k.get("charge_ports", []):
+        tip = SOKETLER.get(p.get("connector"))
+        if tip:
+            yer = p.get("location") or {}
+            kenar, bolge = KENAR.get(yer.get("side")), BOLGE.get(yer.get("position"))
+            if kenar and bolge:
+                return tip, "ön" if kenar == bolge else f"{kenar} {bolge}"
+            return tip, None
+    return None, None
 
 
 def donustur(k):
@@ -39,6 +55,8 @@ def donustur(k):
              k.get("variant", {}).get("name"), k.get("trim", {}).get("name")]
     adlar = [a for a in adlar if a and a != "Base"]  # "Base" kullanıcıya bir şey söylemiyor
     kaynaklar = k.get("sources") or [{}]
+    soket, yer = _soket(k)
+    durum = k.get("availability", {}).get("status")
     return {
         "id": k["unique_code"],
         "marka": k["make"]["name"],
@@ -48,6 +66,12 @@ def donustur(k):
         "maksDcKw": round(dc),
         "kaynak": kaynaklar[0].get("url"),
         "not": "Tüketim WLTP menzilinden hesaplandı.",
+        "modelYili": k["year"],
+        "satista": None if durum is None else durum == "production",
+        "dcSoket": soket, "soketYeri": yer,
+        "acKw": k.get("charging", {}).get("ac", {}).get("max_power_kw"),
+        "isiPompasi": k.get("battery", {}).get("heat_pump"),
+        "onIsitma": k.get("battery", {}).get("preconditioning", {}).get("supported"),
         "detay": k,
     }
 
@@ -67,7 +91,7 @@ def main():
         json.dump({"kaynak": URL, "lisans": "CDLA-Permissive-2.0",
                    "uretim": ham["generated_at"], "araclar": araclar}, f, ensure_ascii=False)
     with open(APP_PATH, "w", encoding="utf-8") as f:
-        satirlar = (json.dumps({x: a[x] for x in APP_ALANLARI}, ensure_ascii=False) for a in araclar)
+        satirlar = (json.dumps({x: a[x] for x in APP_ALANLARI if a[x] is not None}, ensure_ascii=False) for a in araclar)
         f.write("[\n" + ",\n".join(satirlar) + "\n]\n")
     print(f"{len(ham['vehicles'])} kayıt okundu, {len(araclar)} araç {OUT_PATH} dosyasına yazıldı.")
 

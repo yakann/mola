@@ -43,6 +43,7 @@ class ApiTestleri(unittest.TestCase):
         main.app.dependency_overrides[main.rota_servisi] = lambda: sahte_rota
         main.app.dependency_overrides[main.simdi] = lambda: datetime(2026, 12, 9, 8, 0)
         main.app.dependency_overrides[main.fiyatlar] = lambda: {}
+        main.app.dependency_overrides[main.hava_servisi] = lambda: lambda *a: 20.0  # ılık
         self.addCleanup(main.app.dependency_overrides.clear)
         self.api = TestClient(main.app)
 
@@ -54,8 +55,8 @@ class ApiTestleri(unittest.TestCase):
         self.assertEqual(yanit.status_code, 200, yanit.text)
         p = yanit.json()
         self.assertEqual(p["cikisYuzde"], 85)
-        self.assertEqual(set(p), {"nereden", "nereye", "toplamKm", "toplamDk", "sarjTutariTl", "cikisYuzde",
-                                  "cikisSaati", "varisSaati", "varisYuzde", "duraklar", "ornekVeri", "rota"})
+        self.assertEqual(set(p), {"nereden", "nereye", "toplamKm", "toplamDk", "sarjTutariTl", "cikis", "cikisYuzde",
+                                  "cikisSaati", "varisSaati", "varisYuzde", "duraklar", "hava", "ornekVeri", "rota"})
         self.assertIs(p["ornekVeri"], True)
         self.assertEqual(p["nereden"], "İstanbul, Kadıköy")
         self.assertIsNone(p["sarjTutariTl"])
@@ -66,23 +67,25 @@ class ApiTestleri(unittest.TestCase):
         saat = lambda dk: f"{(8 * 60 + dk) // 60 % 24:02d}:{(8 * 60 + dk) % 60:02d}"
         molada = 0
         for d in p["duraklar"]:
-            yolda = round(360 * d["yolKm"] / p["toplamKm"])
+            yolda = round(396 * d["yolKm"] / p["toplamKm"])  # 360 dk + trafik payı
             self.assertEqual(d["varisSaati"], saat(yolda + molada), d["id"])
             molada += d["sarj"]["dakika"] if d["tur"] == "sarj" else d["gezi"]["sapmaDk"] + d["gezi"]["geziDk"]
         self.assertGreater(molada, 48)  # şarj ve gezi süreleri sayıldı
         self.assertEqual(p["cikisSaati"], "08:00")
-        self.assertEqual(p["toplamDk"], 360 + molada)
-        self.assertEqual(p["varisSaati"], saat(360 + molada))
+        self.assertEqual(p["toplamDk"], 396 + molada)
+        self.assertEqual(p["varisSaati"], saat(396 + molada))
 
     def test_saat_gece_yarisini_gecer(self):
         main.app.dependency_overrides[main.simdi] = lambda: datetime(2026, 12, 9, 23, 30)
         self.rota = UZUN_ROTA[:11]
         p = self.plan(gorulecekYerler=False).json()
-        self.assertEqual((p["cikisSaati"], p["varisSaati"], p["toplamDk"]), ("23:30", "05:30", 360))
+        self.assertEqual((p["cikisSaati"], p["varisSaati"], p["toplamDk"]), ("23:30", "06:06", 396))
 
     def _yedekli(self, *ek):
         main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR + list(ek)
-        return {d["id"]: d.get("yedek") for d in self.plan(gorulecekYerler=False).json()["duraklar"]}
+        # Ortalama gücü yüksek araç: 180 kW'lık istasyon 120'liğe tercih edilir.
+        arac = {"bataryaKwh": 77, "tuketimKwh100": 20, "maksDcKw": 150, "ortDcKw": 150}
+        return {d["id"]: d.get("yedek") for d in self.plan(gorulecekYerler=False, arac=arac).json()["duraklar"]}
 
     def test_yedek_en_yakin_uygun_istasyon(self):
         # "bir" ~221 km: ~8 km sonrası 120 kW, ~34 km öncesi 180 kW, ~4 km sonrası yavaş.
@@ -103,7 +106,7 @@ class ApiTestleri(unittest.TestCase):
         yanit = self.api.post("/rota-onizleme", json=govde)
         self.assertEqual(yanit.status_code, 200, yanit.text)
         p = yanit.json()
-        self.assertEqual(set(p), {"toplamKm", "surusDk", "sarjSayisi", "rota"})
+        self.assertEqual(set(p), {"toplamKm", "surusDk", "sarjSayisi", "varisSaati", "rota"})
         self.assertAlmostEqual(p["toplamKm"], 579, delta=3)
         self.assertEqual((p["surusDk"], p["sarjSayisi"]), (360, 2))
         kucuk = {**govde, "arac": {"bataryaKwh": 45, "tuketimKwh100": 22, "maksDcKw": 150}}

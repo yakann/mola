@@ -6,8 +6,11 @@ import type { RotaOnizlemesi } from '../data/tipler';
 import type { Arac } from '../lib/arac';
 import type { Tercihler } from '../state/plan';
 import { sureMetni } from '../lib/sure';
+import { cikisCoz, cikisEtiketi } from '../lib/cikis';
 import { renk } from '../theme';
 import { Yazi } from './Ogeler';
+
+const buyukBas = (m: string) => m.charAt(0).toLocaleUpperCase('tr-TR') + m.slice(1);
 
 function Deger({ deger, etiket }: { deger: string; etiket: string }) {
   return (
@@ -19,22 +22,25 @@ function Deger({ deger, etiket }: { deger: string; etiket: string }) {
 }
 
 type Props = {
-  yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde'>;
+  yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde' | 'cikisGunu' | 'cikisSaati' | 'cikisTarihi'>;
   arac: Arac;
   rotaBulundu: (cizgi: string | undefined) => void; // harita aynı rotayı çizer
 };
 
 export function OnizlemeKarti({ yolculuk, arac, rotaBulundu }: Props) {
   const { nereden, nereye, neredenYer, nereyeYer, cikisYuzde } = yolculuk;
+  const secim = cikisCoz({ gun: yolculuk.cikisGunu, saat: yolculuk.cikisSaati, tarih: yolculuk.cikisTarihi });
+  const cikis = 'iso' in secim ? secim.iso : undefined;
+  const gecerli = 'iso' in secim; // yarım yazılmış saat için rota sorulmaz
   const [o, setO] = useState<RotaOnizlemesi | null>(null);
   useEffect(() => {
     let guncel = true;
     setO(null);
     rotaBulundu(undefined);
-    if (!nereden.trim() || !nereye.trim()) return;
+    if (!nereden.trim() || !nereye.trim() || !gecerli) return;
     // Her tuşta rota sorulmasın: yazma bitince bir kez.
     const zaman = setTimeout(() => {
-      rotayiOnizle({ nereden, nereye, neredenYer, nereyeYer, cikisYuzde }, arac)
+      rotayiOnizle({ nereden, nereye, neredenYer, nereyeYer, cikisYuzde }, arac, cikis)
         .then((s) => {
           if (!guncel) return;
           setO(s);
@@ -46,7 +52,7 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu }: Props) {
       guncel = false;
       clearTimeout(zaman);
     };
-  }, [nereden, nereye, neredenYer, nereyeYer, cikisYuzde, arac, rotaBulundu]);
+  }, [nereden, nereye, neredenYer, nereyeYer, cikisYuzde, cikis, gecerli, arac, rotaBulundu]);
 
   if (!o) return null;
   return (
@@ -56,6 +62,12 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu }: Props) {
         <Deger deger={`${o.toplamKm} km`} etiket="yol" />
         <Deger deger={`~${sureMetni(o.surusDk)}`} etiket="molasız sürüş" />
       </View>
+      {o.varisSaati ? (
+        <Yazi style={{ fontSize: 14, lineHeight: 20 }}>
+          {cikis ? `${buyukBas(cikisEtiketi(cikis))} çıkışla` : 'Şimdi çıkarsan'} tahmini varış{' '}
+          <Yazi kalinlik="ekstra" style={{ fontSize: 14 }}>~{o.varisSaati}</Yazi>
+        </Yazi>
+      ) : null}
       <Yazi style={{ fontSize: 14, lineHeight: 20 }}>
         {o.sarjSayisi ? (
           <>

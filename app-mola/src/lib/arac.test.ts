@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACIK_VERI, ARACLAR, ARAMA_SINIRI, ORNEK_ARAC, aracAra, elleArac, etkinDcKw, kayittanArac, kullanilabilirKwh, markayaGore, menzildenTuketim, otoyolTuketimi } from './arac.ts';
+import { ARACLAR, ARAMA_SINIRI, KATALOG, birlestir, ORNEK_ARAC, aracAra, elleArac, etkinDcKw, kayittanArac, kullanilabilirKwh, markayaGore, menzildenTuketim, otoyolTuketimi } from './arac.ts';
 
 const girdi = { ad: '', batarya: '77,4', tuketim: '21', guc: '135' };
 
@@ -83,17 +83,37 @@ test('açık veri yalnızca aramada gelir, sonuç sayısı sınırlı', () => {
   assert.ok(genis.fazla);
 });
 
-test('açık veriden seçilen araç kayıttan geri gelir ve listede kalır', () => {
-  const a = ACIK_VERI[0];
+test('katalogdan seçilen araç kayıttan geri gelir ve listede kalır', () => {
+  const a = KATALOG.find((x) => x.id.startsWith('evdb-'))!;
   assert.deepEqual(kayittanArac(JSON.stringify(a)), a);
   assert.ok(aracAra('', a).liste.some((x) => x.id === a.id));
 });
 
-test('açık veri satırları tekil ve sunucunun kabul ettiği aralıkta', () => {
-  assert.equal(new Set(ACIK_VERI.map((a) => a.id)).size, ACIK_VERI.length);
-  for (const a of ACIK_VERI) {
+test('katalog tekil ve sunucunun kabul ettiği aralıkta', () => {
+  assert.equal(new Set(KATALOG.map((a) => a.id)).size, KATALOG.length);
+  for (const a of KATALOG) {
     assert.ok(a.bataryaKwh >= 10 && a.bataryaKwh <= 250, a.id);
     assert.ok(a.tuketimKwh100 >= 8 && a.tuketimKwh100 <= 45, a.id);
     assert.ok(a.maksDcKw >= 20 && a.maksDcKw <= 500, a.id);
   }
+});
+
+test('kaynak önceliği alan alan: elle tablo > EV Database > Open EV Data', () => {
+  const temel = { bataryaKwh: 60, tuketimKwh100: 20, maksDcKw: 100, dogrulama: null };
+  const a = birlestir([
+    { kaynak: 'open-ev-data', arac: { ...temel, id: 'o', ad: 'X (2024)', kaynak: 'o-url', maksDcKw: 90, acKw: 7, soketYeri: 'sol arka' } },
+    { kaynak: 'ev-database', arac: { ...temel, id: 'e', ad: 'X', kaynak: 'e-url', maksDcKw: 120, soketYeri: 'sağ arka', dogrulama: '2026-12-10' } },
+    { kaynak: 'elle', arac: { ...temel, id: 'el', ad: 'X elle', kaynak: 'el-url', bataryaKwh: 58 } },
+  ]);
+  assert.deepEqual([a.id, a.ad, a.bataryaKwh, a.maksDcKw, a.soketYeri, a.acKw], ['el', 'X elle', 58, 100, 'sağ arka', 7]);
+  assert.equal(a.evdbUrl, 'e-url');
+  assert.deepEqual(a.alanKaynaklari!.soketYeri, { kaynak: 'ev-database', kaynak_url: 'e-url', son_dogrulama: '2026-12-10' });
+  assert.equal(a.alanKaynaklari!.acKw.kaynak, 'open-ev-data');
+  assert.equal(a.alanKaynaklari!.bataryaKwh.kaynak, 'elle');
+});
+
+test('EV Database araçlarının her birinde kendi sayfasının bağlantısı var', () => {
+  const evdb = KATALOG.filter((a) => a.id.startsWith('evdb-'));
+  assert.ok(evdb.length > 40);
+  assert.ok(evdb.every((a) => a.evdbUrl?.startsWith('https://ev-database.org/car/')));
 });

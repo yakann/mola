@@ -12,6 +12,7 @@ import { ORNEK_SARJ_ISTASYONLARI } from '../src/data/ornek';
 import type { Konum, SarjAramasi, SarjIstasyonu, SarjRotasi, Yer } from '../src/data/tipler';
 import { usePlan } from '../src/state/plan';
 import { fiyatMetni } from '../src/lib/fiyat';
+import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import { yolTarifiAdresi } from '../src/lib/yolTarifi';
 import { renk, yazi } from '../src/theme';
 
@@ -185,6 +186,7 @@ export default function Sarj() {
       <Yazi style={{ ...soluk, fontSize: 13 }}>
         {sunucuVar ? 'Mesafe ve batarya tahminidir. İstasyonun boş olup olmadığını bilmiyoruz.' : 'Örnek liste: gerçek istasyonlar sunucu bağlanınca gelir.'}
       </Yazi>
+      {arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} koyu /> : null}
     </KoyuEkran>
   );
 }

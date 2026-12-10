@@ -2,6 +2,8 @@
 // Tesis adları ve fiyatlar bilinçli olarak yer tutucu bırakıldı.
 import type { Plan, RotaOnizlemesi, SarjIstasyonu, TuvaletYeri, YemekOnerisi, YolUyarisi } from './tipler';
 import type { Tercihler } from '../state/plan';
+import { saatEkle } from '../lib/sure';
+import { cikisCoz } from '../lib/cikis';
 
 export function ornekPlan(t: Tercihler): Plan {
   const duraklar: Plan['duraklar'] = [
@@ -28,14 +30,23 @@ export function ornekPlan(t: Tercihler): Plan {
     sarj: { dakika: 20, baslangicYuzde: 25, bitisYuzde: 62, kw: 120, fiyatTlKwh: null },
     yedek: { ad: '[TESİS ADI]', farkKm: -14, kw: 150 },
   });
+  // Örnek saatler 08:00 çıkışa göre yazıldı; seçilen saate kaydırılır.
+  const secim = cikisCoz({ gun: t.cikisGunu, saat: t.cikisSaati, tarih: t.cikisTarihi });
+  const cikis = ('iso' in secim && secim.iso) || new Date().toISOString();
+  const saat = new Date(new Date(cikis).getTime() + 3 * 3600_000).toISOString().slice(11, 16);
+  const kayma = Number(saat.slice(0, 2)) * 60 + Number(saat.slice(3)) - 8 * 60;
+  for (const d of duraklar) d.varisSaati = saatEkle(d.varisSaati, kayma);
+  duraklar[0].onIsitmaSaati = saatEkle(duraklar[0].varisSaati, -20);
   return {
     nereden: t.nereden,
     nereye: t.nereye,
+    cikis,
+    hava: { sicaklikC: null, soguk: true, menzilKm: null, molaOneAlindi: true },
     toplamKm: 664,
     toplamDk: t.gorulecekYerler ? 545 : 495,
-    cikisSaati: '08:00',
+    cikisSaati: saat,
     cikisYuzde: t.cikisYuzde,
-    varisSaati: t.gorulecekYerler ? '17:05' : '16:15',
+    varisSaati: saatEkle(t.gorulecekYerler ? '17:05' : '16:15', kayma),
     sarjTutariTl: null,
     varisYuzde: 24,
     duraklar,
@@ -48,7 +59,7 @@ export const ORNEK_SARJ_ISTASYONLARI: SarjIstasyonu[] = [
   { id: 's2', ad: '[İSTASYON ADI]', km: 11, kw: 120, varisYuzde: 13, yeter: true, fiyatTlKwh: null },
 ];
 
-export const ORNEK_ONIZLEME: RotaOnizlemesi = { toplamKm: 664, surusDk: 460, sarjSayisi: 2 };
+export const ORNEK_ONIZLEME: RotaOnizlemesi = { toplamKm: 664, surusDk: 460, sarjSayisi: 2, varisSaati: '17:05' };
 
 export function ornekYemekOnerileri(sarjDa: boolean): YemekOnerisi[] {
   if (sarjDa) {

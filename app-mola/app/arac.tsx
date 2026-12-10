@@ -6,12 +6,35 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ikon } from '../src/components/Ikon';
 import { AnaButon, Yazi } from '../src/components/Ogeler';
 import { usePlan } from '../src/state/plan';
-import { ORNEK_ARAC, aracAra, elleArac, markayaGore, type Arac, type ElleGirdi } from '../src/lib/arac';
+import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
+import { EVDB_URL, ORNEK_ARAC, aracAra, elleArac, markayaGore, type Arac, type ElleGirdi } from '../src/lib/arac';
 import { renk, yazi, dokunma, telefonGenisligi } from '../src/theme';
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
 const kutu = { backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 12 } as const;
 const sutun = { width: '100%', maxWidth: telefonGenisligi, alignSelf: 'center', paddingHorizontal: 18 } as const;
+
+// Seçili sürümün dört bilgisi. Veride olmayan yer tutucuyla kalır.
+function Bilgiler({ a }: { a: Arac }) {
+  const var_yok = (d: boolean | undefined, ad: string) => (d === undefined ? `[${ad.toLocaleUpperCase('tr-TR')}]` : d ? ad : `${ad} yok`);
+  const km = (n: number | undefined) => (n ? `${n} km` : '[KM]');
+  const satirlar = [
+    ['Otoyol menzili', `ılık ${km(a.menzilKm?.otoyolIlik)} · soğuk ${km(a.menzilKm?.otoyolSoguk)}`],
+    ['Hızlı şarj %10–80', `${a.dcDk ?? '[DK]'} dk · ort. ${a.dcOrtKw ?? '[KW]'} kW`],
+    ['Şarj soketi', `${a.dcSoket === 'CCS' ? 'CCS2' : (a.dcSoket ?? '[SOKET]')} · ${a.soketYeri ?? '[KONUM]'}`],
+    ['Kışın', `${var_yok(a.isiPompasi, 'ısı pompası')} · ${var_yok(a.onIsitma, 'ön ısıtma')}`],
+  ];
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10, paddingLeft: 44, paddingRight: 12, paddingBottom: 8 }}>
+      {satirlar.map(([etiket, deger]) => (
+        <View key={etiket} style={{ width: '50%', paddingRight: 8 }}>
+          <Yazi style={{ fontSize: 12, color: '#4A524F' }}>{etiket}</Yazi>
+          <Yazi kalinlik="kalin" style={{ fontSize: 13, marginTop: 2 }}>{deger}</Yazi>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => void }) {
   return (
@@ -21,12 +44,18 @@ function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => v
         <View style={{ flex: 1 }}>
           <Yazi kalinlik={secili ? 'ekstra' : 'kalin'}>{a.ad}</Yazi>
           <Yazi style={{ fontSize: 13, color: '#4A524F', marginTop: 2 }}>
-            {sayi(a.bataryaKwh)} kWh net · DC {sayi(a.maksDcKw)} kW · {sayi(a.tuketimKwh100)} kWh/100 km
+            {sayi(a.bataryaKwh)} kWh kullanılabilir batarya
           </Yazi>
           {secili && a.not ? <Yazi style={{ fontSize: 13, color: '#4A524F', marginTop: 2 }}>{a.not}</Yazi> : null}
         </View>
       </Pressable>
-      {secili && a.kaynak ? (
+      {secili ? <Bilgiler a={a} /> : null}
+      {secili && a.evdbUrl ? (
+        <View style={{ paddingLeft: 44, paddingRight: 12, paddingBottom: 8 }}>
+          <EvdbBaglantisi url={a.evdbUrl} ek=" · menzil gerçek kullanım tahmini" />
+        </View>
+      ) : null}
+      {secili && a.kaynak && a.kaynak !== a.evdbUrl ? (
         <Pressable onPress={() => Linking.openURL(a.kaynak!)} accessibilityRole="link" accessibilityLabel={`${a.ad} kaynağı`} style={{ paddingLeft: 44, paddingRight: 12, paddingBottom: 12 }}>
           <Yazi kalinlik="orta" style={{ fontSize: 13, color: renk.sarj }}>
             {a.dogrulama ? `Üretici kaynağı · ${a.dogrulama.split('-').reverse().join('.')} tarihinde okundu` : 'Kaynak: Open EV Data'}
@@ -155,7 +184,8 @@ export default function AracSec() {
 
       <View style={{ ...sutun, paddingTop: 8, paddingBottom: 20, gap: 8 }}>
         {hata ? <Yazi style={{ color: '#A12B1F', fontSize: 15 }}>{hata}</Yazi> : null}
-        <Yazi style={{ fontSize: 13, color: renk.soluk }}>Değerler üretici ve açık veri kaynaklarından; tüketim tutucu tahmindir.</Yazi>
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>Menzil ve tüketim tahmindir.</Yazi>
+        {liste.some((a) => a.evdbUrl) ? <EvdbBaglantisi url={EVDB_URL} /> : null}
         <AnaButon etiket="Bu aracı kullan" onPress={kullan} />
       </View>
     </SafeAreaView>

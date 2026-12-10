@@ -13,6 +13,9 @@ import type { Durak } from '../src/data/tipler';
 import { renk } from '../src/theme';
 import { yedekMetni } from '../src/lib/yedek';
 import { fiyatMetni } from '../src/lib/fiyat';
+import { cikisEtiketi } from '../src/lib/cikis';
+import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
+import type { Plan } from '../src/data/tipler';
 
 const beyaz = { color: renk.beyaz };
 
@@ -74,12 +77,42 @@ function DurakTabelasi({ d }: { d: Durak }) {
         </Tabela>
       ) : null}
       {d.yedek ? <Yazi style={{ fontSize: 13, color: '#4A524F', marginTop: 6 }}>{yedekMetni(d.yedek)}</Yazi> : null}
+      {d.onIsitmaSaati ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
+          <Ikon ad="termometre" boyut={13} renk="#4A524F" />
+          <Yazi style={{ flex: 1, fontSize: 13, color: '#4A524F' }}>Saat {d.onIsitmaSaati}: batarya ön ısıtmayı açmanı hatırlatırız</Yazi>
+        </View>
+      ) : null}
     </View>
   );
 }
 
+function HavaNotu({ plan }: { plan: Plan }) {
+  const h = plan.hava;
+  if (!h) return null;
+  return (
+    <>
+      {h.soguk ? (
+        <View style={{ flexDirection: 'row', gap: 10, backgroundColor: renk.beyaz, borderWidth: 2, borderColor: renk.vurgu, borderRadius: 12, padding: 12 }}>
+          <Ikon ad="kar" boyut={20} renk={renk.asfalt} />
+          <Yazi style={{ flex: 1, fontSize: 14, lineHeight: 20 }}>
+            <Yazi kalinlik="ekstra" style={{ fontSize: 14 }}>
+              {plan.cikisSaati < '12:00' ? 'Sabah' : 'Yolda'} {h.sicaklikC ?? '[°C]'}{h.sicaklikC != null ? ' °C' : ''} bekleniyor.
+            </Yazi>{' '}
+            Soğukta bu aracın otoyol menzili ılık havaya göre daha kısa (~{h.menzilKm ?? '[KM]'} km)
+            {h.molaOneAlindi ? ', bu yüzden 1. şarj molasını öne aldık.' : '.'}
+          </Yazi>
+        </View>
+      ) : h.sicaklikC == null ? (
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>Hava tahmini alınamadı. Temkinli olmak için soğuk hava tüketimiyle hesapladık.</Yazi>
+      ) : null}
+      {h.sicaklikC != null ? <Yazi style={{ fontSize: 12, color: renk.soluk, marginTop: -8 }}>Source: Includes weather data from Google.</Yazi> : null}
+    </>
+  );
+}
+
 export default function Ozet() {
-  const { plan, tercihler, araMola } = usePlan();
+  const { plan, tercihler, araMola, arac } = usePlan();
   if (!plan) return <Redirect href="/" />;
 
   const molaSayisi = plan.duraklar.filter((d) => d.tur === 'sarj').length;
@@ -104,10 +137,11 @@ export default function Ozet() {
 
       <View style={{ gap: 14 }}>
         <View style={{ flexDirection: 'row', gap: 8, backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 14 }}>
-          <Bilgi etiket="Çıkış" deger={plan.cikisSaati} />
+          <Bilgi etiket={plan.cikis ? `Çıkış · ${cikisEtiketi(plan.cikis).slice(0, -6)}` : 'Çıkış'} deger={plan.cikisSaati} />
           <Bilgi etiket="Tahmini varış" deger={plan.varisSaati} />
           <Bilgi etiket="Yol" deger={`${plan.toplamKm ?? '[KM]'} km`} />
         </View>
+        <HavaNotu plan={plan} />
         {!molaSayisi ? (
           <View style={{ backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 14, padding: 16, gap: 10 }}>
             <Tabela tur="sarj" yaricap={10}>
@@ -146,6 +180,7 @@ export default function Ozet() {
             Ayrı bir yemek yeri bu örnek planda henüz yok; yolda "Acıktım" ile bakabilirsin.
           </Yazi>
         ) : null}
+        {arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} ek=" · menzil ve tüketim tahmindir" /> : null}
         {plan.ornekVeri ? (
           <Yazi style={{ fontSize: 13, color: renk.soluk }}>Örnek plan: batarya, saat ve yemek bilgisi gerçek hesap değil. Yola çıkmadan istasyonları kontrol et.</Yazi>
         ) : null}

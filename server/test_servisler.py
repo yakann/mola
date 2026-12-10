@@ -28,6 +28,7 @@ class ServisTesti(unittest.TestCase):
         ortak.bellegi_bosalt()
         self.addCleanup(ortak.bellegi_bosalt)
         main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR
+        main.app.dependency_overrides[main.hava_servisi] = lambda: lambda *a: 20.0  # gerçek hava sorulmaz
         self.addCleanup(main.app.dependency_overrides.clear)
         self.api = TestClient(main.app)
 

@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Plan, Yer, YemekOnerisi } from '../data/tipler';
 import { ORNEK_ARAC, kayittanArac, type Arac } from '../lib/arac';
 import { kayittanPlan, type KayitliPlan } from '../lib/kayit';
+import type { CikisGunu } from '../lib/cikis';
 
 const ARAC_ANAHTARI = 'mola.arac';
 const PLAN_ANAHTARI = 'mola.plan'; // son plan yalnızca cihazda: sunucuya ulaşılamazsa gösterilir
@@ -19,7 +20,10 @@ export type Tercihler = {
   dinlenme: boolean;
   enUcuzSarj: boolean;
   gorulecekYerler: boolean;
-  cikisYuzde: number; // şu anki batarya
+  cikisYuzde: number; // çıkış anındaki batarya
+  cikisGunu: CikisGunu;
+  cikisSaati: string; // "08:00"; "şimdi" seçiliyse kullanılmaz
+  cikisTarihi: string; // yalnızca "başka gün": "14.12.2026"
 };
 
 const varsayilan: Tercihler = {
@@ -31,6 +35,9 @@ const varsayilan: Tercihler = {
   enUcuzSarj: true,
   gorulecekYerler: true,
   cikisYuzde: 85,
+  cikisGunu: 'yarin',
+  cikisSaati: '08:00',
+  cikisTarihi: '',
 };
 
 type Durum = {

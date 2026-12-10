@@ -146,7 +146,8 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 4. ~~Sunucu girdisi~~ 9 Aralık 2026'da eklendi (`mola-sunucu`). Eski not: `mola-sunucu` onaylandı ama yan oturum `.claude/` klasörünü düzenleyemiyor. `.claude/launch.json` içindeki `configurations` listesine: `{"name": "mola-sunucu", "runtimeExecutable": "python", "runtimeArgs": ["-m", "uvicorn", "main:app", "--app-dir", "server", "--host", "127.0.0.1", "--port", "8000"], "port": 8000}`
 
 5. ~~8081 portu~~ Bu Mac'te 8081'i Docker tutuyor; `mola-web` 9 Aralık 2026'da 8090'a alındı.
-6. **Çıkış saati:** Plan "şimdi çıkıyorum" sayıyor. Planla ekranına çıkış saati seçimi eklensin mi?
+6. ~~Çıkış saati~~ Eklendi (bkz. "Kalkış saati ve araç verisi").
+9. **Hava durumu:** Google Cloud Console'da Weather API'yi aç ve sunucu anahtarının izinli API listesine ekle. Şu an 403 dönüyor; plan temkinli olarak soğuk tüketimle hesaplanıyor.
 7. **Tuvalet temizlik bildirimleri:** Sunucuya ne zaman ve nasıl gönderilsin (hesap, kötüye kullanım, KVKK)?
 8. **Üst menü:** Tasarımda Planla / Yolculuklarım / Aracım var; görevde istenmediği için eklenmedi.
 
@@ -272,3 +273,36 @@ Yolda → "Şarj" düğmesi `app/sarj.tsx` ekranını açar.
 - Sunucu: `POST /yakindaki-sarj`, `POST /istasyona-rota`. Testler: `server/test_sarj_ara.py`.
 - Denendi: web, telefon genişliği, adres yazarak. Gerçek telefonda ve konum izni verilmiş halde denenmedi.
 - Bilinmeyen: istasyonun doluluk durumu ve fiyatı. "En ucuz şarj" anahtarı hâlâ etkisiz.
+
+## Kalkış saati ve araç verisi (10 Aralık 2026)
+
+### Yapılanlar
+- Planla: "Ne zaman çıkıyorsun?" (Şimdi / Bugün / Yarın / Başka gün), varsayılan Yarın 08:00. Rota kartında tahmini varış.
+- `/plan` ve `/rota-onizleme` `cikis` alır (ISO 8601; dilimsizse Türkiye saati). Geçmiş saat 400.
+- Araç verisi üç kaynaktan birleşir: elle tablo > EV Database > Open EV Data. Her alanın kaynağı `alanKaynaklari` içinde (`kaynak`, `kaynak_url`, `son_dogrulama`). Kod: `app-mola/src/lib/arac.ts`.
+- Soğuk/ılık tüketim, araca göre şarj süresi, DC soketine göre istasyon süzme, ön ısıtma hatırlatması, Araç ekranında dört bilgi, Yolda'da batarya elle güncellenir.
+- Fiyatı bilinen istasyonlarda ucuz olan öne alınır ("En ucuz şarj" açıkken).
+
+### Varsayımlar (yer tutucu, ölçülmedi)
+- **Kış payı:** aracın soğuk tüketimi bilinmiyorsa ılık tüketim × 1,25 (`hesap.KIS_PAYI`).
+- **Trafik payı:** sürüş süresi × 1,10 (`main.TRAFIK_PAYI`). Google'a `departureTime` gönderilmiyor: trafikli süre Pro ücret kalemine geçebilir; belgeler bu konuda net değil.
+- 10 °C ve altı soğuk, 15 °C ve üstü ılık, arası doğrusal. Sıcaklık bilinmiyorsa soğuk.
+
+### Hava verisi kararı
+- Google Weather API. "Weather Usage Essentials": ayda 10.000 istek ücretsiz, sonrası 1.000 istek 0,15 $ (10 Aralık 2026'da belgeden okundu). Open-Meteo ücretsiz katmanı ticari kullanıma kapalı.
+- Yolun üç noktasındaki en düşük sıcaklık kullanılır. Aylık sayaç 9.000'de durur. Yanıt yalnızca bellekte 1 saat durur.
+- Gösterildiği yerde "Source: Includes weather data from Google." yazar.
+- Gerçek anahtarla bir kez denendi: 403 (API henüz açık değil). Gerçek yanıtla çalıştığı **doğrulanmadı**.
+
+### Sınırlar
+- **EV Database:** yalnızca daha önce indirilen sayfalar dönüştürüldü (`server/evdb_donustur.py`, internete çıkmaz): 51 araç, çoğu eski model. Güncel modeller için EV Database'den veri dosyası ya da hız izni istenmeli. Yeni kazıma yapılmadı.
+- Open EV Data araçlarında soğuk tüketim, gerçek menzil ve %10–80 süresi yok; ekranda [KM], [DK] yazar.
+- Açılış saatine göre yer seçimi yok. Gece varılan yemek molasında yalnızca "[GECE AÇIK YEMEK YERİ]" yazar.
+- Yolda "Şarj" araması hâlâ ılık tüketimle hesaplar.
+- Ön ısıtma uyarısı yalnızca Yolda ekranı açıkken görünür; bildirim gönderilmez.
+
+### Sonra yapılır
+- Soket konumuyla park ipucu: "Soketin sağ arkada; istasyona geri park et."
+- Evde şarj planı: "08:00'de %100 için aracı 23:30'da tak."
+- Römork anahtarı: tüketime pay (önce kaynak bulunacak), çekme limiti yoksa uyarı.
+- Kullanıcının kendi tüketimini öğrenip veriyle harmanlama.

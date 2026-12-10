@@ -28,6 +28,8 @@ from pydantic import BaseModel, Field
 
 import fiyat
 import google_api
+import hava
+import hesap
 import tomtom_api
 import yol_ustu
 from corridor import STATIONS_PATH, cumulative_km, fetch_route, haversine, simplify, stations_along
@@ -36,7 +38,9 @@ from ortak import ServisYok, bellekten, cizgi_coz, cizgi_yap, env_yukle
 CIKIS_YUZDE = 85           # uygulama göndermezse çıkış şarjı
 SARJ_HEDEF_YUZDE = 70
 EN_AZ_VARIS_YUZDE = 20     # tutucu: %15'in altına hiç düşülmesin diye pay
-ORTALAMA_GUC_ORANI = 0.65  # şarj eğrisi: ortalama güç tepe gücün altında
+TRAFIK_PAYI = 1.10         # YER TUTUCU: rota süresi trafiksiz; saatlere bu pay eklenir
+ON_ISITMA_DK = 20          # moladan bu kadar önce batarya ön ısıtma hatırlatılır
+TR = timezone(timedelta(hours=3))  # Türkiye saati; yaz saati yok
 YEDEK_EN_AZ_YUZDE = 15     # yedeğe bu payın altında varılacaksa yedek gösterilmez
 
 KORIDOR_KM = 2.0
@@ -44,11 +48,22 @@ EN_AZ_DC_KW = 100.0
 TERCIH_PENCERESI_KM = 60.0  # menzilin son bu kadarındaki istasyonlar öncelikli
 
 
+class SarjSatiri(BaseModel):
+    istasyonKw: float = Field(gt=0, le=1000)
+    ortKw: float = Field(gt=0, le=500)
+
+
 class Arac(BaseModel):
     """Varsayılan değerler ÖRNEK araç: uygulama seçim göndermezse kullanılır."""
     bataryaKwh: float = Field(ge=10, le=250)    # kullanılabilir kapasite
-    tuketimKwh100: float = Field(ge=8, le=45)   # otoyol tüketimi tahmini
+    tuketimKwh100: float = Field(ge=8, le=45)   # otoyol tüketimi, ılık hava
     maksDcKw: float = Field(ge=20, le=500)
+    # Aşağıdakiler araç verisinde varsa gelir.
+    tuketimSogukKwh100: Optional[float] = Field(default=None, ge=8, le=60)
+    ortDcKw: Optional[float] = Field(default=None, gt=0, le=500)  # %10–80 ortalaması
+    dcTablo: Optional[list[SarjSatiri]] = Field(default=None, max_length=20)
+    soket: Optional[Literal["CCS", "CHAdeMO"]] = None
+    onIsitma: bool = False
 
 
 ORNEK_ARAC = Arac(bataryaKwh=77, tuketimKwh100=20, maksDcKw=150)
@@ -71,13 +86,14 @@ class Yolculuk(BaseModel):
     nereyeYer: Optional[Yer] = None
     arac: Optional[Arac] = None
     cikisYuzde: int = Field(default=CIKIS_YUZDE, ge=1, le=100)
+    cikis: Optional[datetime] = None  # ISO 8601; dilimsizse Türkiye saati. Yoksa "şimdi".
 
 
 class Tercihler(Yolculuk):
     yemek: bool
     yemekYeri: Literal["sarjla-ayni", "iyi-bir-yer"]
     dinlenme: bool
-    enUcuzSarj: bool  # fiyat verisi henüz yok: seçimi etkilemiyor
+    enUcuzSarj: bool  # yalnızca fiyatı bilinen istasyonlar arasında etkili
     gorulecekYerler: bool
 
 
@@ -123,7 +139,26 @@ def rota_servisi() -> Callable:
 
 
 def simdi() -> datetime:
-    return datetime.now(timezone(timedelta(hours=3)))  # Türkiye saati; yaz saati yok
+    return datetime.now(TR)
+
+
+def hava_servisi() -> Callable:
+    return hava.rota_sicakligi
+
+
+def _tr(an: datetime) -> datetime:
+    return an.replace(tzinfo=TR) if an.tzinfo is None else an.astimezone(TR)
+
+
+def _cikis_ani(t: Yolculuk, simdiki: datetime) -> datetime:
+    simdiki = _tr(simdiki)
+    if t.cikis is None:
+        return simdiki
+    cikis = _tr(t.cikis)
+    # Birkaç dakikalık pay: "şimdi"ye yakın seçim, istek gelene kadar geçmişte kalabilir.
+    if cikis < simdiki - timedelta(minutes=5):
+        raise HTTPException(400, "Çıkış saati geçmişte kalmış. İleri bir saat seç.")
+    return cikis
 
 
 def fiyatlar() -> dict:
@@ -198,11 +233,18 @@ class SarjYetmiyor(Exception):
     """Çıkış şarjıyla ilk istasyona varılamıyor ama dolu bataryayla varılırdı."""
 
 
-def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac,
-                    cikis_yuzde: int) -> tuple[list[dict], int]:
-    """Sırayla durak seçer; (duraklar, varış yüzdesi) döndürür."""
+def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac, cikis_yuzde: int,
+                    tuketim: float, fiyatlar: Optional[dict] = None) -> tuple[list[dict], int]:
+    """Sırayla durak seçer; (duraklar, varış yüzdesi) döndürür. fiyatlar: ucuz olan öne alınsın."""
     duraklar = []
-    km_per_yuzde = arac.bataryaKwh / arac.tuketimKwh100
+    km_per_yuzde = arac.bataryaKwh / tuketim
+
+    def oncelik(s):
+        f = fiyat.bul(fiyatlar, s.get("brand"))["fiyatTlKwh"] if fiyatlar else None
+        # Güç, aracın alabildiği kadar sayılır: fazlası bir üstünlük değil.
+        # Sapma tam km'ye yuvarlanır: birkaç yüz metre için erken durulmaz.
+        return (round(hesap.sarj_gucu(arac, s["max_dc_kw"])), -(f if f is not None else math.inf),
+                -round(s["detour_km"]), s["route_km"])
     konum, yuzde = 0.0, cikis_yuzde
     while True:
         menzil = (yuzde - EN_AZ_VARIS_YUZDE) * km_per_yuzde
@@ -219,8 +261,7 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac,
             raise HTTPException(422, f"Yolun {konum:.0f}. ve {sinir:.0f}. km'leri arasında uygun hızlı şarj "
                                      "istasyonu bulunamadı; bu rota için plan çıkaramıyoruz.")
         pencere = [s for s in erisilen if s["route_km"] >= sinir - TERCIH_PENCERESI_KM]
-        s = max(pencere or erisilen,
-                key=lambda s: (min(s["max_dc_kw"], arac.maksDcKw), -s["detour_km"], s["route_km"]))
+        s = max(pencere or erisilen, key=oncelik)
         varis = math.floor(yuzde - (s["route_km"] - konum) / km_per_yuzde)
         kw = round(min(s["max_dc_kw"], arac.maksDcKw))
         kwh = (SARJ_HEDEF_YUZDE - varis) / 100 * arac.bataryaKwh
@@ -230,7 +271,7 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac,
             "ad": s.get("name") or "[TESİS ADI]",
             "yolKm": round(s["route_km"]),
             "konum": {"lat": s["lat"], "lon": s["lon"]},
-            "sarj": {"dakika": math.ceil(kwh / (kw * ORTALAMA_GUC_ORANI) * 60), "baslangicYuzde": varis,
+            "sarj": {"dakika": hesap.sarj_dk(arac, s["max_dc_kw"], kwh), "baslangicYuzde": varis,
                      "bitisYuzde": SARJ_HEDEF_YUZDE, "kw": kw, "fiyatTlKwh": None},
         })
         yedek = _yedek(adaylar, s, konum, yuzde, km_per_yuzde, arac)
@@ -245,7 +286,8 @@ def _saatleri_ekle(duraklar: list[dict], toplam_km: float, surus_dk: float, ciki
     for d in duraklar:
         # Sürüş süresi yol boyunca eşit dağılmış sayılır.
         yolda = surus_dk * d["yolKm"] / max(round(toplam_km), 1)
-        d["varisSaati"] = _saat(cikis, round(yolda) + molada)
+        d["varisDk"] = round(yolda) + molada
+        d["varisSaati"] = _saat(cikis, d["varisDk"])
         molada += d["sarj"]["dakika"] if "sarj" in d else d["gezi"]["sapmaDk"] + d["gezi"]["geziDk"]
     return round(surus_dk) + molada
 
@@ -254,18 +296,44 @@ def _saat(cikis: datetime, dk: int) -> str:
     return (cikis + timedelta(minutes=dk)).strftime("%H:%M")
 
 
-def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float, surus_dk: float, cikis: datetime) -> dict:
-    duraklar, varis = _sarj_duraklari(adaylar, toplam_km, t.arac or ORNEK_ARAC, t.cikisYuzde)
-    if duraklar and t.yemek and t.yemekYeri == "sarjla-ayni":
-        # İstasyonda yemek olup olmadığını bilmiyoruz: yer tutucu.
-        duraklar[0]["yemek"] = "[YEMEK YERİ], şarjla aynı sürede"
+def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float, surus_dk: float, cikis: datetime,
+               sicaklik: Optional[float], fiyatlar: dict) -> dict:
+    arac = t.arac or ORNEK_ARAC
+    ucuz = fiyatlar if t.enUcuzSarj else None
+    kullanilan = hesap.tuketim(arac, sicaklik)
+    duraklar, varis = _sarj_duraklari(adaylar, toplam_km, arac, t.cikisYuzde, kullanilan, ucuz)
+    soguk = sicaklik is not None and sicaklik < hesap.SOGUK_C
+    one_alindi = False
+    if soguk and duraklar:
+        # Ilık havada ilk mola nerede olurdu? "Öne aldık" yalnızca gerçekten öyleyse denir.
+        try:
+            ilik, _ = _sarj_duraklari(adaylar, toplam_km, arac, t.cikisYuzde, arac.tuketimKwh100, ucuz)
+            one_alindi = not ilik or duraklar[0]["yolKm"] < ilik[0]["yolKm"]
+        except (SarjYetmiyor, HTTPException):
+            pass
     if t.gorulecekYerler:
         duraklar.append({"id": "g1", "tur": "gezi", "ad": "[GÖRÜLECEK YER]", "yolKm": round(toplam_km / 2),
                          "gezi": {"sapmaDk": 8, "geziDk": 40}})
         duraklar.sort(key=lambda d: d["yolKm"])
     toplam_dk = _saatleri_ekle(duraklar, toplam_km, surus_dk, cikis)
+    sarjlar = [d for d in duraklar if "sarj" in d]
+    if sarjlar and t.yemek and t.yemekYeri == "sarjla-ayni":
+        # İstasyonda yemek olup olmadığını bilmiyoruz: yer tutucu. Gece varılıyorsa açık olması gerekir.
+        gece = not 6 <= int(sarjlar[0]["varisSaati"][:2]) < 22
+        sarjlar[0]["yemek"] = f"[{'GECE AÇIK ' if gece else ''}YEMEK YERİ], şarjla aynı sürede"
+    if arac.onIsitma and soguk:
+        for d in sarjlar:
+            an = cikis + timedelta(minutes=d["varisDk"] - ON_ISITMA_DK)
+            if an > cikis:
+                d["onIsitmaSaati"], d["onIsitmaZamani"] = an.strftime("%H:%M"), an.isoformat(timespec="seconds")
+    for d in duraklar:
+        del d["varisDk"]
     return {"nereden": t.nereden, "nereye": t.nereye, "toplamKm": round(toplam_km), "toplamDk": toplam_dk,
-            "cikisYuzde": t.cikisYuzde, "cikisSaati": _saat(cikis, 0), "varisSaati": _saat(cikis, toplam_dk), "sarjTutariTl": None, "varisYuzde": varis, "duraklar": duraklar, "ornekVeri": True}
+            "cikis": cikis.isoformat(timespec="seconds"), "cikisYuzde": t.cikisYuzde, "cikisSaati": _saat(cikis, 0),
+            "varisSaati": _saat(cikis, toplam_dk), "sarjTutariTl": None, "varisYuzde": varis, "duraklar": duraklar,
+            "hava": {"sicaklikC": None if sicaklik is None else round(sicaklik), "soguk": soguk,
+                     "menzilKm": round(arac.bataryaKwh / kullanilan * 100), "molaOneAlindi": one_alindi},
+            "ornekVeri": True}
 
 
 def _yakin_istasyonlar(konum: tuple[float, float], liste: list[dict], adet: int = 3) -> list[dict]:
@@ -276,9 +344,9 @@ def _yakin_istasyonlar(konum: tuple[float, float], liste: list[dict], adet: int 
             for km, s in uzaklik[:adet]]
 
 
-def _kaba_sarj_sayisi(toplam_km: float, arac: Arac, cikis_yuzde: int) -> int:
+def _kaba_sarj_sayisi(toplam_km: float, arac: Arac, cikis_yuzde: int, tuketim: float) -> int:
     """İstasyonlara bakmadan: menzil hesabıyla kaç şarj molası gerekir."""
-    km_per_yuzde = arac.bataryaKwh / arac.tuketimKwh100
+    km_per_yuzde = arac.bataryaKwh / tuketim
     kalan = toplam_km - max(cikis_yuzde - EN_AZ_VARIS_YUZDE, 0) * km_per_yuzde
     return max(0, math.ceil(kalan / ((SARJ_HEDEF_YUZDE - EN_AZ_VARIS_YUZDE) * km_per_yuzde)))
 
@@ -337,15 +405,20 @@ app.add_middleware(
 
 @app.post("/plan")
 def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
-         cikis: datetime = Depends(simdi), tablo: dict = Depends(fiyatlar)):
+         simdiki: datetime = Depends(simdi), tablo: dict = Depends(fiyatlar),
+         sicaklik_al: Callable = Depends(hava_servisi)):
+    cikis = _cikis_ani(t, simdiki)
+    arac = t.arac or ORNEK_ARAC
     uclar = _uclar(t, liste)
     rota, surus_sn = _rota_al(servis, *uclar)
     # Aracı zaten daha yavaş olan sürücü için 100 kW şartı aranmaz.
-    min_kw = min(EN_AZ_DC_KW, (t.arac or ORNEK_ARAC).maksDcKw)
-    adaylar, toplam_km = stations_along(rota, liste, max_km=KORIDOR_KM, dc_only=True, min_kw=min_kw)
+    min_kw = min(EN_AZ_DC_KW, arac.maksDcKw)
+    adaylar, toplam_km = stations_along(rota, hesap.uygun_soketli(liste, arac.soket), max_km=KORIDOR_KM,
+                                        dc_only=True, min_kw=min_kw)
+    surus_dk = surus_sn / 60 * TRAFIK_PAYI
     try:
-        p = ornek_plan(t, adaylar, toplam_km, surus_sn / 60, cikis)
-        _fiyat_ekle(p, adaylar, tablo, t.arac or ORNEK_ARAC)
+        p = ornek_plan(t, adaylar, toplam_km, surus_dk, cikis, sicaklik_al(rota, cikis, surus_dk), tablo)
+        _fiyat_ekle(p, adaylar, tablo, arac)
         p["rota"] = _rota_cizgisi(rota, surus_sn)
         for d in p["duraklar"]:
             d.setdefault("konum", _rotada(rota, d["yolKm"]))
@@ -355,17 +428,24 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
             "kod": "sarj-yetmiyor",
             "mesaj": f"%{t.cikisYuzde} ile çıkarsan rotadaki ilk hızlı şarj istasyonuna güvenli payla "
                      "ulaşamazsın. Çıkmadan önce şarj et ya da rotayı değiştir.",
-            "yakinIstasyonlar": _yakin_istasyonlar(uclar[0], liste),
+            "yakinIstasyonlar": _yakin_istasyonlar(uclar[0], hesap.uygun_soketli(liste, arac.soket)),
         })
 
 
 @app.post("/rota-onizleme")
-def rota_onizleme(t: Yolculuk, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi)):
+def rota_onizleme(t: Yolculuk, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
+                  simdiki: datetime = Depends(simdi), sicaklik_al: Callable = Depends(hava_servisi)):
+    cikis = _cikis_ani(t, simdiki)
+    arac = t.arac or ORNEK_ARAC
     rota, surus_sn = _rota_al(servis, *_uclar(t, liste))
     toplam_km = cumulative_km(simplify(rota))[-1]
-    return {"toplamKm": round(toplam_km), "surusDk": round(surus_sn / 60),
-            "sarjSayisi": _kaba_sarj_sayisi(toplam_km, t.arac or ORNEK_ARAC, t.cikisYuzde),
-            "rota": _rota_cizgisi(rota, surus_sn)}
+    surus_dk = surus_sn / 60 * TRAFIK_PAYI
+    tuketim = hesap.tuketim(arac, sicaklik_al(rota, cikis, surus_dk))
+    sayi = _kaba_sarj_sayisi(toplam_km, arac, t.cikisYuzde, tuketim)
+    # İstasyon seçilmeden: her molada %20'den hedefe, hızlı bir istasyonda.
+    mola_dk = hesap.sarj_dk(arac, arac.maksDcKw, (SARJ_HEDEF_YUZDE - EN_AZ_VARIS_YUZDE) / 100 * arac.bataryaKwh)
+    return {"toplamKm": round(toplam_km), "surusDk": round(surus_sn / 60), "sarjSayisi": sayi,
+            "varisSaati": _saat(cikis, round(surus_dk) + sayi * mola_dk), "rota": _rota_cizgisi(rota, surus_sn)}
 
 
 class AdresIstegi(BaseModel):
@@ -469,7 +549,7 @@ def yakindaki_sarj(i: SarjAramaIstegi, liste: list = Depends(istasyonlar), tablo
         raise HTTPException(422, "Konumunu bulamadık. İl ya da \"il, ilçe\" olarak yaz.")
     arac = i.arac or ORNEK_ARAC
     kelimeler = _sade(i.ara).split()
-    hizli = [s for s in liste if s.get("max_dc_kw", 0) > 0]
+    hizli = [s for s in hesap.uygun_soketli(liste, arac.soket) if s.get("max_dc_kw", 0) > 0]
     if kelimeler:
         hizli = [s for s in hizli
                  if all(k in _sade(" ".join(str(s.get(a) or "") for a in ("name", "brand", "city", "district")))

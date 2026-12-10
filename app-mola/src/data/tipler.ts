@@ -25,6 +25,8 @@ export type Durak = {
   yemek?: string; // "Yöresel yemek, şarjla aynı sürede" gibi
   gezi?: { sapmaDk: number; geziDk: number };
   yedek?: Yedek; // yalnızca şarj durağında ve bataryanın yettiği bir istasyon varsa
+  onIsitmaSaati?: string; // soğukta, ön ısıtması olan araçta
+  onIsitmaZamani?: string; // aynı an, ISO
 };
 
 export type Yedek = {
@@ -39,6 +41,9 @@ export type Plan = {
   toplamKm: number | null;
   toplamDk: number | null; // molalar dahil
   cikisSaati: string; // "08:00"
+  cikis?: string; // çıkış anı, ISO; eski kayıtlı planda yok
+  // sicaklikC null: bilinmiyor (örnek veri ya da hava servisi yok).
+  hava?: { sicaklikC: number | null; soguk: boolean; menzilKm: number | null; molaOneAlindi: boolean };
   cikisYuzde: number; // yola çıkarken batarya
   varisSaati: string; // tahmini
   sarjTutariTl: number | null;
@@ -54,6 +59,7 @@ export type RotaOnizlemesi = {
   toplamKm: number;
   surusDk: number; // molasız
   sarjSayisi: number; // kaba tahmin
+  varisSaati?: string; // tahmini
   rota?: RotaCizgisi;
 };
 

@@ -2,6 +2,7 @@ import type { AdresOnerisi, Konum, Plan, RotaCizgisi, SarjAramasi, SarjRotasi, Y
 import type { Tercihler } from './state/plan';
 import { ORNEK_ONIZLEME, ornekPlan } from './data/ornek';
 import type { Arac } from './lib/arac';
+import { cikisCoz } from './lib/cikis';
 
 // .env dosyasına EXPO_PUBLIC_API_URL=http://localhost:8000 yazınca sunucuya bağlanır.
 // Yoksa örnek veriyle çalışır.
@@ -27,7 +28,23 @@ const gonder = (yol: string, govde: object) =>
     body: JSON.stringify(govde),
   });
 
-const aracBilgisi = (a: Arac) => ({ bataryaKwh: a.bataryaKwh, tuketimKwh100: a.tuketimKwh100, maksDcKw: a.maksDcKw });
+const aracBilgisi = (a: Arac) => ({
+  bataryaKwh: a.bataryaKwh,
+  tuketimKwh100: a.tuketimKwh100,
+  maksDcKw: a.maksDcKw,
+  tuketimSogukKwh100: a.tuketimWh?.otoyolSoguk ? a.tuketimWh.otoyolSoguk / 10 : undefined,
+  ortDcKw: a.dcOrtKw,
+  dcTablo: a.dcTablo,
+  soket: a.dcSoket,
+  onIsitma: a.onIsitma ?? false,
+});
+
+// Seçilen kalkış zamanı; okunamıyorsa kullanıcıya nedeni söylenir.
+function cikisAni(t: Pick<Tercihler, 'cikisGunu' | 'cikisSaati' | 'cikisTarihi'>): string | undefined {
+  const c = cikisCoz({ gun: t.cikisGunu, saat: t.cikisSaati, tarih: t.cikisTarihi });
+  if ('hata' in c) throw new PlanHatasi(c.hata, 'diger');
+  return c.iso;
+}
 
 // Alınamazsa null: yan bilgiler ekranı durdurmaz.
 async function sor<T>(yol: string, govde: object): Promise<T | null> {
@@ -76,12 +93,14 @@ export const yerAyrintisi = (placeId: string) => sor<YerBilgisi>('/yer', { place
 export async function rotayiOnizle(
   yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde'>,
   a: Arac,
+  cikis: string | undefined,
 ): Promise<RotaOnizlemesi | null> {
   if (!API_URL) return ORNEK_ONIZLEME;
-  return sor<RotaOnizlemesi>('/rota-onizleme', { ...yolculuk, arac: aracBilgisi(a) });
+  return sor<RotaOnizlemesi>('/rota-onizleme', { ...yolculuk, cikis, arac: aracBilgisi(a) });
 }
 
 export async function planiCikar(t: Tercihler, a: Arac): Promise<Plan> {
+  const cikis = cikisAni(t);
   if (!API_URL) {
     // Örnek modda da düşük şarj ekranı görülebilsin.
     if (t.cikisYuzde <= 20) {
@@ -91,7 +110,7 @@ export async function planiCikar(t: Tercihler, a: Arac): Promise<Plan> {
     }
     return ornekPlan(t);
   }
-  const yanit = await gonder('/plan', { ...t, arac: aracBilgisi(a) }).catch(() => {
+  const yanit = await gonder('/plan', { ...t, cikis, arac: aracBilgisi(a) }).catch(() => {
     throw new PlanHatasi('Bağlantı kurulamadı.', 'sunucu');
   });
   if (!yanit.ok) {
