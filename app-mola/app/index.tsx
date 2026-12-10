@@ -7,9 +7,9 @@ import { Harita } from '../src/components/Harita';
 import { AdresAlani } from '../src/components/AdresAlani';
 import { OnizlemeKarti } from '../src/components/OnizlemeKarti';
 import { AnahtarSatiri, AnaButon, IkiliSecici, Yazi } from '../src/components/Ogeler';
-import { usePlan, type YemekYeri } from '../src/state/plan';
+import { GUC_ETIKETI, usePlan, type SarjGucu, type YemekYeri } from '../src/state/plan';
 import { PlanHatasi, planiCikar } from '../src/api';
-import { Hesaplaniyor, SarjYetmiyor, SunucuHatasi } from '../src/components/Durumlar';
+import { GucYetmiyor, Hesaplaniyor, SarjYetmiyor, SunucuHatasi } from '../src/components/Durumlar';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { CikisGunu } from '../src/lib/cikis';
 import { renk, yazi } from '../src/theme';
@@ -35,6 +35,15 @@ function ZamanAlani({ etiket, ornek, deger, degistir }: { etiket: string; ornek:
   );
 }
 
+// Ekranda zayıftan güçlüye.
+const SIRA: SarjGucu[] = ['ac', 'dc', '120', '180'];
+const GUC_ACIKLAMASI: Record<SarjGucu, string> = {
+  ac: 'Yavaş şarj: her mola saatler sürebilir.',
+  dc: 'Bütün hızlı istasyonlar. Hızlı olanları öne alırız.',
+  '120': 'Yalnızca 120 kW ve üstü istasyonlar.',
+  '180': 'Yalnızca 180 kW ve üstü istasyonlar. Sayıları daha az.',
+};
+
 export default function Planla() {
   const { tercihler: t, guncelle, arac, setPlan, kayitli, kayitliPlaniAc } = usePlan();
   const router = useRouter();
@@ -53,7 +62,8 @@ export default function Planla() {
     }
   };
 
-  async function planla() {
+  // ek: öneri kabul edilince, ekran güncellenmeden yeni seçimle sorulur.
+  async function planla(ek: Partial<typeof t> = {}) {
     if (!t.nereden.trim() || !t.nereye.trim()) {
       setHata(new PlanHatasi('Nereden ve nereye alanlarını doldur.', 'diger'));
       return;
@@ -61,7 +71,7 @@ export default function Planla() {
     setHata(null);
     setBekliyor(true);
     try {
-      setPlan(await planiCikar(t, arac));
+      setPlan(await planiCikar({ ...t, ...ek }, arac));
       router.push('/ozet');
     } catch (e) {
       setHata(e instanceof PlanHatasi ? e : new PlanHatasi('Plan çıkarılamadı. Tekrar dene.', 'sunucu'));
@@ -149,6 +159,20 @@ export default function Planla() {
 
       {arac.evdbUrl ? <View style={{ marginTop: -16 }}><EvdbBaglantisi url={arac.evdbUrl} /></View> : null}
 
+      <View style={{ gap: 8 }}>
+        <Yazi kalinlik="kalin" style={{ fontSize: 15, color: '#4A524F' }}>Hangi güçte şarj edelim?</Yazi>
+        <IkiliSecici<SarjGucu>
+          etiket="Şarj gücü"
+          deger={t.guc}
+          sec={(g) => {
+            guncelle({ guc: g });
+            setHata(null);
+          }}
+          secenekler={SIRA.map((g) => ({ deger: g, etiket: GUC_ETIKETI[g] }))}
+        />
+        <Yazi style={{ fontSize: 14, color: renk.soluk }}>{GUC_ACIKLAMASI[t.guc]}</Yazi>
+      </View>
+
       <View style={{ gap: 10 }}>
         <Yazi kalinlik="ekstra" style={{ fontSize: 18 }}>Yolda neler olsun?</Yazi>
         <View style={{ backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 12 }}>
@@ -186,10 +210,19 @@ export default function Planla() {
           <Hesaplaniyor />
         ) : hata?.tur === 'sarj-yetmiyor' ? (
           <SarjYetmiyor mesaj={hata.message} yakin={hata.yakin} sarjiGuncelle={() => setSarjMetni(String(t.cikisYuzde))} />
+        ) : hata?.tur === 'guc-yetmiyor' && hata.oneri ? (
+          <GucYetmiyor
+            mesaj={hata.message}
+            etiket={GUC_ETIKETI[hata.oneri]}
+            oneriyiKullan={() => {
+              guncelle({ guc: hata.oneri });
+              planla({ guc: hata.oneri });
+            }}
+          />
         ) : hata?.tur === 'sunucu' ? (
           <SunucuHatasi
             mesaj={hata.message}
-            tekrarDene={planla}
+            tekrarDene={() => planla()}
             kayitliAc={
               kayitli
                 ? () => {
@@ -202,7 +235,7 @@ export default function Planla() {
         ) : hata ? (
           <Yazi style={{ color: '#A12B1F', fontSize: 15 }}>{hata.message}</Yazi>
         ) : null}
-        <AnaButon etiket={bekliyor ? 'Planlanıyor…' : 'Planla'} onPress={bekliyor ? undefined : planla} />
+        <AnaButon etiket={bekliyor ? 'Planlanıyor…' : 'Planla'} onPress={bekliyor ? undefined : () => planla()} />
       </View>
     </>
   );

@@ -68,7 +68,7 @@ class HesapTestleri(unittest.TestCase):
         self.assertEqual(hesap.uygun_soketli(liste, None), liste)
 
 
-class PlanTestleri(unittest.TestCase):
+class PlanKurulumu(unittest.TestCase):
     def setUp(self):
         self.sicaklik = 20.0
         self.liste = ISTASYONLAR
@@ -84,6 +84,8 @@ class PlanTestleri(unittest.TestCase):
     def plan(self, **ek):
         return self.api.post("/plan", json=TERCIHLER | {"gorulecekYerler": False} | ek)
 
+
+class PlanTestleri(PlanKurulumu):
     def test_cikis_yoksa_simdi(self):
         p = self.plan().json()
         self.assertEqual((p["cikisSaati"], p["cikis"]), ("08:00", "2026-12-09T08:00:00+03:00"))
@@ -165,6 +167,56 @@ class PlanTestleri(unittest.TestCase):
                                                   "cikis": "2026-12-10T08:00:00+03:00"}).json()
         self.assertRegex(o["varisSaati"], r"^\d\d:\d\d$")
         self.assertGreater(o["varisSaati"], "14:00")
+
+
+class GucTestleri(PlanKurulumu):
+    def duraklar(self, **ek):
+        return [d["id"] for d in self.plan(**ek).json()["duraklar"]]
+
+    def test_secilen_gucun_altindaki_istasyon_kullanilmaz(self):
+        self.liste = [ISTASYONLAR[0], _istasyon("g120a", 31.6, kw=120), _istasyon("g200a", 31.5, kw=200),
+                      _istasyon("g200b", 33.6, kw=200), ISTASYONLAR[-1]]
+        self.assertEqual(self.duraklar(guc="180"), ["g200a", "g200b"])
+
+    def test_yetmiyorsa_alt_secenek_nedeniyle_onerilir(self):
+        # İkinci 180'lik istasyon yok; yolun devamı yalnızca 120'liklerle tamamlanıyor.
+        self.liste = [ISTASYONLAR[0], _istasyon("a", 31.6, kw=200), _istasyon("b", 33.6, kw=120), ISTASYONLAR[-1]]
+        y = self.plan(guc="180")
+        self.assertEqual(y.status_code, 422, y.text)
+        d = y.json()["detail"]
+        self.assertEqual((d["kod"], d["oneri"]), ("guc-yetmiyor", "120"))
+        self.assertIn("180 kW+", d["mesaj"])
+        self.assertIn("km", d["mesaj"])
+        self.assertIn("120 kW+ ile yol tamamlanıyor", d["mesaj"])
+        self.assertEqual(self.duraklar(guc=d["oneri"]), ["a", "b"])
+
+    def test_ise_yaramayan_secenek_atlanir(self):
+        self.liste = [ISTASYONLAR[0], _istasyon("a", 31.6, kw=60), _istasyon("b", 33.6, kw=60), ISTASYONLAR[-1]]
+        self.assertEqual(self.plan(guc="180").json()["detail"]["oneri"], "dc")
+
+    def test_dc_hizli_yoksa_yavas_dcyi_de_kullanir(self):
+        self.liste = [ISTASYONLAR[0], _istasyon("a", 31.6, kw=60), _istasyon("b", 33.6, kw=60), ISTASYONLAR[-1]]
+        self.assertEqual(self.duraklar(), ["a", "b"])
+
+    def test_ac_aracin_ac_gucuyle_hesaplanir(self):
+        ac = lambda no, boylam: _istasyon(no, boylam) | {
+            "max_dc_kw": 0, "sockets": [{"type": "AC_TYPE2", "current": "AC", "kw": 22}]}
+        self.liste = [ISTASYONLAR[0], ac("a", 31.6), ac("b", 33.6), ISTASYONLAR[-1]]
+        a = {"bataryaKwh": 77, "tuketimKwh100": 20, "maksDcKw": 150, "acKw": 11, "onIsitma": True}
+        s = self.plan(guc="ac", arac=a).json()["duraklar"][0]["sarj"]
+        kwh = (s["bitisYuzde"] - s["baslangicYuzde"]) / 100 * 77
+        self.assertAlmostEqual(s["dakika"], kwh / 11 * 60, delta=1)
+        self.assertEqual(s["kw"], 11)
+        # DC seçiliyken bu yolda istasyon yok: AC önerilir ve uzun süreceği yazılır.
+        d = self.plan(arac=a).json()["detail"]
+        self.assertEqual(d["oneri"], "ac")
+        self.assertIn("sa", d["mesaj"])
+
+    def test_hicbiri_yetmiyorsa_eski_hata(self):
+        self.liste = [ISTASYONLAR[0], ISTASYONLAR[-1]]
+        y = self.plan(guc="180")
+        self.assertEqual(y.status_code, 422)
+        self.assertIsInstance(y.json()["detail"], str)
 
 
 class HavaTestleri(unittest.TestCase):

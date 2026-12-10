@@ -10,6 +10,9 @@ const PLAN_ANAHTARI = 'mola.plan'; // son plan yalnızca cihazda: sunucuya ulaş
 
 export type YemekYeri = 'sarjla-ayni' | 'iyi-bir-yer';
 
+export type SarjGucu = 'ac' | 'dc' | '120' | '180';
+export const GUC_ETIKETI: Record<SarjGucu, string> = { ac: 'AC', dc: 'DC', '120': '120 kW+', '180': '180 kW+' };
+
 export type Tercihler = {
   nereden: string;
   nereye: string;
@@ -21,6 +24,7 @@ export type Tercihler = {
   enUcuzSarj: boolean;
   gorulecekYerler: boolean;
   cikisYuzde: number; // çıkış anındaki batarya
+  guc: SarjGucu; // hangi istasyonlarda şarj edilsin
   cikisGunu: CikisGunu;
   cikisSaati: string; // "08:00"; "şimdi" seçiliyse kullanılmaz
   cikisTarihi: string; // yalnızca "başka gün": "14.12.2026"
@@ -35,6 +39,7 @@ const varsayilan: Tercihler = {
   enUcuzSarj: true,
   gorulecekYerler: true,
   cikisYuzde: 85,
+  guc: 'dc',
   cikisGunu: 'yarin',
   cikisSaati: '08:00',
   cikisTarihi: '',
@@ -111,6 +116,7 @@ export function usePlan() {
 // Özet ekranındaki "Yemek şarjla aynı yerde, en ucuz şarj" satırı.
 export function tercihOzeti(t: Tercihler): string {
   const parcalar: string[] = [];
+  if (t.guc && t.guc !== 'dc') parcalar.push(`${GUC_ETIKETI[t.guc]} şarj`);
   if (t.yemek) parcalar.push(t.yemekYeri === 'sarjla-ayni' ? 'yemek şarjla aynı yerde' : 'yemek için iyi bir yer');
   if (t.dinlenme) parcalar.push('dinlenme tesisi');
   if (t.enUcuzSarj) parcalar.push('en ucuz şarj');

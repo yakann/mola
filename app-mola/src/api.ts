@@ -14,8 +14,9 @@ export const sunucuVar = !!API_URL;
 export class PlanHatasi extends Error {
   constructor(
     mesaj: string,
-    public tur: 'sunucu' | 'sarj-yetmiyor' | 'diger',
+    public tur: 'sunucu' | 'sarj-yetmiyor' | 'guc-yetmiyor' | 'diger',
     public yakin: YakinIstasyon[] = [],
+    public oneri?: Tercihler['guc'], // "guc-yetmiyor": yolun tamamlandığı güç seçeneği
   ) {
     super(mesaj);
   }
@@ -37,6 +38,7 @@ const aracBilgisi = (a: Arac) => ({
   dcTablo: a.dcTablo,
   soket: a.dcSoket,
   onIsitma: a.onIsitma ?? false,
+  acKw: a.acKw && a.acKw <= 50 ? a.acKw : undefined,
 });
 
 // Seçilen kalkış zamanı; okunamıyorsa kullanıcıya nedeni söylenir.
@@ -91,7 +93,7 @@ export const istasyonaRota = (baslangic: Konum, bitis: Konum, bataryaYuzde: numb
 export const yerAyrintisi = (placeId: string) => sor<YerBilgisi>('/yer', { placeId });
 
 export async function rotayiOnizle(
-  yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde'>,
+  yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde' | 'guc'>,
   a: Arac,
   cikis: string | undefined,
 ): Promise<RotaOnizlemesi | null> {
@@ -117,6 +119,7 @@ export async function planiCikar(t: Tercihler, a: Arac): Promise<Plan> {
     // Sunucu nedeni Türkçe yazar ("detail"); yoksa durum kodunu göster.
     const d = (await yanit.json().catch(() => null))?.detail;
     if (d?.kod === 'sarj-yetmiyor') throw new PlanHatasi(d.mesaj, 'sarj-yetmiyor', d.yakinIstasyonlar);
+    if (d?.kod === 'guc-yetmiyor') throw new PlanHatasi(d.mesaj, 'guc-yetmiyor', [], d.oneri);
     throw new PlanHatasi(typeof d === 'string' ? d : `Plan çıkarılamadı (${yanit.status}).`, yanit.status >= 500 ? 'sunucu' : 'diger');
   }
   return (await yanit.json()) as Plan;

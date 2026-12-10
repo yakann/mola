@@ -87,6 +87,22 @@ export function SarjYetmiyor({ mesaj, yakin, sarjiGuncelle }: { mesaj: string; y
   );
 }
 
+// Seçilen şarj gücüyle yol çıkmıyor: nedeni ve işe yarayan seçeneği söyle.
+export function GucYetmiyor({ mesaj, etiket, oneriyiKullan }: { mesaj: string; etiket: string; oneriyiKullan: () => void }) {
+  return (
+    <View role="alert" style={{ ...kart, borderWidth: 2, borderColor: renk.vurgu }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Ikon ad="uyari" renk={renk.asfalt} />
+        <Yazi kalinlik="ekstra" style={{ flex: 1, fontSize: 18 }}>Bu şarj gücüyle yol tamamlanmıyor</Yazi>
+      </View>
+      <Yazi style={aciklama}>{mesaj}</Yazi>
+      <View style={{ flexDirection: 'row' }}>
+        <Dugme koyu etiket={`${etiket} ile planla`} onPress={oneriyiKullan} />
+      </View>
+    </View>
+  );
+}
+
 export function SunucuHatasi({ mesaj, tekrarDene, kayitliAc }: { mesaj: string; tekrarDene: () => void; kayitliAc?: () => void }) {
   return (
     <View role="alert" style={kart}>

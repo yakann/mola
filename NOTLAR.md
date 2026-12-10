@@ -306,3 +306,10 @@ Yolda → "Şarj" düğmesi `app/sarj.tsx` ekranını açar.
 - Evde şarj planı: "08:00'de %100 için aracı 23:30'da tak."
 - Römork anahtarı: tüketime pay (önce kaynak bulunacak), çekme limiti yoksa uyarı.
 - Kullanıcının kendi tüketimini öğrenip veriyle harmanlama.
+
+## Şarj gücü seçimi
+- Planla: "Hangi güçte şarj edelim?" → AC / DC (varsayılan) / 120 kW+ / 180 kW+. `/plan` ve `/rota-onizleme` `guc` alır.
+- DC: önce 100 kW ve üstü; yol çıkmazsa bütün DC istasyonları.
+- AC: aracın AC gücüyle hesaplanır (bilinmiyorsa 11 kW, `main.AC_VARSAYILAN_KW`). Fiyat tablosu DC olduğu için AC'de fiyat gösterilmez.
+- Seçimle yol tamamlanmıyorsa sunucu alt seçenekleri dener (180 → 120 → DC → AC) ve ilk işe yarayanı nedeniyle döndürür (`kod: "guc-yetmiyor"`). AC seçiliyken DC önerilir. Sorun düşük çıkış şarjıysa AC önerilmez.
+- Sunucusuz önizlemede seçim sonucu değiştirmez.

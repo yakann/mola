@@ -45,6 +45,10 @@ YEDEK_EN_AZ_YUZDE = 15     # yedeğe bu payın altında varılacaksa yedek göst
 
 KORIDOR_KM = 2.0
 EN_AZ_DC_KW = 100.0
+AC_VARSAYILAN_KW = 11.0     # aracın AC gücü bilinmiyorsa
+GUC_ETIKETI = {"ac": "AC", "dc": "DC", "120": "120 kW+", "180": "180 kW+"}
+# Seçilen güçle yol tamamlanmıyorsa sırayla denenecekler.
+ALT_SECENEK = {"180": ("120", "dc", "ac"), "120": ("dc", "ac"), "dc": ("ac",), "ac": ("dc",)}
 TERCIH_PENCERESI_KM = 60.0  # menzilin son bu kadarındaki istasyonlar öncelikli
 
 
@@ -64,6 +68,7 @@ class Arac(BaseModel):
     dcTablo: Optional[list[SarjSatiri]] = Field(default=None, max_length=20)
     soket: Optional[Literal["CCS", "CHAdeMO"]] = None
     onIsitma: bool = False
+    acKw: Optional[float] = Field(default=None, gt=0, le=50)
 
 
 ORNEK_ARAC = Arac(bataryaKwh=77, tuketimKwh100=20, maksDcKw=150)
@@ -87,6 +92,7 @@ class Yolculuk(BaseModel):
     arac: Optional[Arac] = None
     cikisYuzde: int = Field(default=CIKIS_YUZDE, ge=1, le=100)
     cikis: Optional[datetime] = None  # ISO 8601; dilimsizse Türkiye saati. Yoksa "şimdi".
+    guc: Literal["ac", "dc", "120", "180"] = "dc"  # kabul edilen istasyon gücü
 
 
 class Tercihler(Yolculuk):
@@ -233,6 +239,15 @@ class SarjYetmiyor(Exception):
     """Çıkış şarjıyla ilk istasyona varılamıyor ama dolu bataryayla varılırdı."""
 
 
+class Bosluk(HTTPException):
+    """Yolun bu iki km'si arasında yetişilebilecek istasyon yok."""
+
+    def __init__(self, bas: float, son: float):
+        self.bas, self.son = round(bas), round(son)
+        super().__init__(422, f"Yolun {self.bas}. ve {self.son}. km'leri arasında uygun hızlı şarj "
+                              "istasyonu bulunamadı; bu rota için plan çıkaramıyoruz.")
+
+
 def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac, cikis_yuzde: int,
                     tuketim: float, fiyatlar: Optional[dict] = None) -> tuple[list[dict], int]:
     """Sırayla durak seçer; (duraklar, varış yüzdesi) döndürür. fiyatlar: ucuz olan öne alınsın."""
@@ -258,8 +273,7 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac, cikis_yuz
             dolu_menzil = (100 - EN_AZ_VARIS_YUZDE) * km_per_yuzde
             if not duraklar and any(s["route_km"] <= dolu_menzil and s["route_km"] > sinir for s in adaylar):
                 raise SarjYetmiyor
-            raise HTTPException(422, f"Yolun {konum:.0f}. ve {sinir:.0f}. km'leri arasında uygun hızlı şarj "
-                                     "istasyonu bulunamadı; bu rota için plan çıkaramıyoruz.")
+            raise Bosluk(konum, sinir)
         pencere = [s for s in erisilen if s["route_km"] >= sinir - TERCIH_PENCERESI_KM]
         s = max(pencere or erisilen, key=oncelik)
         varis = math.floor(yuzde - (s["route_km"] - konum) / km_per_yuzde)
@@ -344,6 +358,26 @@ def _yakin_istasyonlar(konum: tuple[float, float], liste: list[dict], adet: int 
             for km, s in uzaklik[:adet]]
 
 
+def _guce_gore(liste: list, arac: Arac, guc: str) -> tuple[Arac, list, tuple]:
+    """Seçime uyan araç ayarı, istasyonlar ve sırayla denenecek en düşük güçler."""
+    if guc == "ac":
+        # AC'de aracın kendi şarj cihazı sınırlar; hesap bunu "güç" olarak görür.
+        kw = arac.acKw or AC_VARSAYILAN_KW
+        ac = arac.model_copy(update={"maksDcKw": kw, "ortDcKw": kw, "dcTablo": None, "onIsitma": False})
+        istasyon_kw = lambda s: max((p.get("kw") or 0 for p in s.get("sockets") or [] if p.get("current") == "AC"),
+                                    default=0)
+        return ac, [s | {"max_dc_kw": k} for s in liste if (k := istasyon_kw(s))], (0,)
+    uygun = hesap.uygun_soketli(liste, arac.soket)
+    if guc == "dc":
+        # Önce hızlılar (aracı zaten yavaşsa onun gücü), yol çıkmazsa bütün DC'ler.
+        return arac, uygun, (min(EN_AZ_DC_KW, arac.maksDcKw), 0)
+    return arac, uygun, (float(guc),)
+
+
+def _sure(dk: int) -> str:
+    return " ".join(p for p in (f"{dk // 60} sa" if dk >= 60 else "", f"{dk % 60} dk" if dk % 60 else "") if p)
+
+
 def _kaba_sarj_sayisi(toplam_km: float, arac: Arac, cikis_yuzde: int, tuketim: float) -> int:
     """İstasyonlara bakmadan: menzil hesabıyla kaç şarj molası gerekir."""
     km_per_yuzde = arac.bataryaKwh / tuketim
@@ -411,24 +445,61 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
     arac = t.arac or ORNEK_ARAC
     uclar = _uclar(t, liste)
     rota, surus_sn = _rota_al(servis, *uclar)
-    # Aracı zaten daha yavaş olan sürücü için 100 kW şartı aranmaz.
-    min_kw = min(EN_AZ_DC_KW, arac.maksDcKw)
-    adaylar, toplam_km = stations_along(rota, hesap.uygun_soketli(liste, arac.soket), max_km=KORIDOR_KM,
-                                        dc_only=True, min_kw=min_kw)
     surus_dk = surus_sn / 60 * TRAFIK_PAYI
+    sicaklik = sicaklik_al(rota, cikis, surus_dk)
+
+    def dene(guc: str) -> dict:
+        ayar, secilenler, esikler = _guce_gore(liste, arac, guc)
+        fiyat_tablosu = {} if guc == "ac" else tablo  # tablodaki fiyatlar DC
+        for esik in esikler:
+            adaylar, toplam_km = stations_along(rota, secilenler, max_km=KORIDOR_KM, dc_only=True, min_kw=esik)
+            try:
+                p = ornek_plan(t.model_copy(update={"arac": ayar}), adaylar, toplam_km, surus_dk, cikis,
+                               sicaklik, fiyat_tablosu)
+            except (SarjYetmiyor, Bosluk) as e:
+                hata = e
+                continue
+            _fiyat_ekle(p, adaylar, fiyat_tablosu, ayar)
+            return p
+        raise hata
+
     try:
-        p = ornek_plan(t, adaylar, toplam_km, surus_dk, cikis, sicaklik_al(rota, cikis, surus_dk), tablo)
-        _fiyat_ekle(p, adaylar, tablo, arac)
-        p["rota"] = _rota_cizgisi(rota, surus_sn)
-        for d in p["duraklar"]:
-            d.setdefault("konum", _rotada(rota, d["yolKm"]))
-        return p
-    except SarjYetmiyor:
+        p = dene(t.guc)
+    except (SarjYetmiyor, Bosluk) as e:
+        _alt_secenek_oner(t, e, dene)
+        if isinstance(e, Bosluk):
+            raise
         raise HTTPException(422, {
             "kod": "sarj-yetmiyor",
             "mesaj": f"%{t.cikisYuzde} ile çıkarsan rotadaki ilk hızlı şarj istasyonuna güvenli payla "
                      "ulaşamazsın. Çıkmadan önce şarj et ya da rotayı değiştir.",
             "yakinIstasyonlar": _yakin_istasyonlar(uclar[0], hesap.uygun_soketli(liste, arac.soket)),
+        })
+    p["rota"] = _rota_cizgisi(rota, surus_sn)
+    for d in p["duraklar"]:
+        d.setdefault("konum", _rotada(rota, d["yolKm"]))
+    return p
+
+
+def _alt_secenek_oner(t: Tercihler, neden: Exception, dene: Callable) -> None:
+    """Başka bir güç seçeneğiyle yol tamamlanıyorsa onu nedeniyle birlikte 422 olarak döndürür."""
+    for alt in ALT_SECENEK[t.guc]:
+        # Sorun düşük çıkış şarjıysa saatlerce AC beklemek çözüm diye sunulmaz.
+        if alt == "ac" and isinstance(neden, SarjYetmiyor):
+            continue
+        try:
+            sarjlar = [d["sarj"] for d in dene(alt)["duraklar"] if "sarj" in d]
+        except (SarjYetmiyor, Bosluk):
+            continue
+        secili = GUC_ETIKETI[t.guc]
+        sebep = (f"Yolun {neden.bas}. ve {neden.son}. km'leri arasında yetişebileceğin {secili} istasyon yok."
+                 if isinstance(neden, Bosluk) else
+                 f"%{t.cikisYuzde} şarjla ilk {secili} istasyona güvenli payla varamıyorsun.")
+        raise HTTPException(422, {
+            "kod": "guc-yetmiyor",
+            "mesaj": f"{sebep} {GUC_ETIKETI[alt]} ile yol tamamlanıyor: {len(sarjlar)} şarj molası, "
+                     f"toplam yaklaşık {_sure(sum(s['dakika'] for s in sarjlar))} şarj.",
+            "oneri": alt,
         })
 
 
@@ -436,7 +507,7 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
 def rota_onizleme(t: Yolculuk, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
                   simdiki: datetime = Depends(simdi), sicaklik_al: Callable = Depends(hava_servisi)):
     cikis = _cikis_ani(t, simdiki)
-    arac = t.arac or ORNEK_ARAC
+    arac = _guce_gore([], t.arac or ORNEK_ARAC, t.guc)[0]  # AC seçiliyse süre AC gücüyle
     rota, surus_sn = _rota_al(servis, *_uclar(t, liste))
     toplam_km = cumulative_km(simplify(rota))[-1]
     surus_dk = surus_sn / 60 * TRAFIK_PAYI
