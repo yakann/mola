@@ -537,6 +537,7 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
                 hata = e
                 continue
             _fiyat_ekle(p, adaylar, fiyat_tablosu, ayar)
+            p["fiyatBilgisi"] = fiyat.durum(tablo, adaylar, guc == "ac")
             return p
         raise hata
 
@@ -583,9 +584,11 @@ def _alt_secenek_oner(t: Tercihler, neden: Exception, dene: Callable) -> None:
 
 @app.post("/rota-onizleme")
 def rota_onizleme(t: Yolculuk, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
-                  simdiki: datetime = Depends(simdi), sicaklik_al: Callable = Depends(hava_servisi)):
+                  simdiki: datetime = Depends(simdi), sicaklik_al: Callable = Depends(hava_servisi),
+                  tablo: dict = Depends(fiyatlar)):
     cikis = _cikis_ani(t, simdiki)
-    arac = _guce_gore([], t.arac or ORNEK_ARAC, t.guc)[0]  # AC seçiliyse süre AC gücüyle
+    # AC seçiliyse süre AC gücüyle
+    arac, secilenler, esikler = _guce_gore(liste, t.arac or ORNEK_ARAC, t.guc)
     rota, surus_sn = _rota_al(servis, *_uclar(t, liste))
     toplam_km = cumulative_km(simplify(rota))[-1]
     surus_dk = surus_sn / 60 * TRAFIK_PAYI
@@ -593,7 +596,9 @@ def rota_onizleme(t: Yolculuk, liste: list = Depends(istasyonlar), servis: Calla
     sayi = _kaba_sarj_sayisi(toplam_km, arac, t.cikisYuzde, tuketim, t.sarjHedefYuzde)
     # İstasyon seçilmeden: her molada %20'den seçilen hedefe, hızlı bir istasyonda.
     mola_dk = hesap.mola_dk(arac, arac.maksDcKw, EN_AZ_VARIS_YUZDE, t.sarjHedefYuzde, t.guc != "ac")
+    adaylar, _ = stations_along(rota, secilenler, max_km=KORIDOR_KM, dc_only=True, min_kw=esikler[0])
     return {"toplamKm": round(toplam_km), "surusDk": round(surus_sn / 60), "sarjSayisi": sayi,
+            "fiyatBilgisi": fiyat.durum(tablo, adaylar, t.guc == "ac"),
             "varisSaati": _saat(cikis, round(surus_dk) + sayi * mola_dk), "rota": _rota_cizgisi(rota, surus_sn)}
 
 

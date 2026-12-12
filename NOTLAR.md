@@ -459,3 +459,10 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - iOS'ta harita şematik: Google sağlayıcı için iOS anahtarı ve yerel derleme gerekir.
 - Planla: "Molada kaça kadar şarj edeceksin?" (%70/80/90/100, varsayılan %80; sunucu da göndermeyen istekte %80 sayar). `/plan` ve `/rota-onizleme` `sarjHedefYuzde` alır.
 - **Yer tutucu:** %80 üstünde güç, ortalamanın 0,3'ü sayılır (`hesap.YAVAS_GUC_ORANI`); ölçülmedi. Özet'te %80 üstü hedefte şarj süresi "~" ile yazılır.
+
+## Fiyat bilgisi sınırlıyken (12 Aralık 2026)
+- `/plan` ve `/rota-onizleme` `fiyatBilgisi` döndürür: rota koridorundaki aday istasyon sayısı, fiyatı bilinen sayısı, tablonun boş olup olmadığı.
+- Bilinen oranı %30'un altındaysa Planla'da anahtarın alt yazısı ve Özet'te tek satır bunu söyler. Metin "[M] tanesinin" diye yazıldı: her sayıda ek doğru kalsın.
+- Tabloda hiç geçerli DC fiyatı yoksa "En ucuz şarj" anahtarı gizlenir; seçim saklı kalır. **Bugün tablo boş, yani sunucuya bağlı uygulamada anahtar görünmüyor.** Sunucusuz örnek veride görünür.
+- Denetim: `cd server` içinde `.venv/bin/python fiyat.py`. Testler de dosyayı denetler; 60 günden eski fiyat uyarı verir, hata vermez.
+- Fiyatın yanında artık "son doğrulama [tarih]" yazar.

@@ -12,6 +12,8 @@ import { PlanHatasi, planiCikar } from '../src/api';
 import { GucYetmiyor, Hesaplaniyor, SarjYetmiyor, SunucuHatasi } from '../src/components/Durumlar';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { CikisGunu } from '../src/lib/cikis';
+import { fiyatNotu } from '../src/lib/fiyat';
+import type { FiyatBilgisi } from '../src/data/tipler';
 import { renk, yazi } from '../src/theme';
 
 function Ayrac() {
@@ -62,6 +64,7 @@ export default function Planla() {
   const [bekliyor, setBekliyor] = useState(false);
   const [sarjMetni, setSarjMetni] = useState<string | null>(null); // null: giriş kapalı
   const [onizlemeRotasi, setOnizlemeRotasi] = useState<string>();
+  const [fiyatBilgisi, setFiyatBilgisi] = useState<FiyatBilgisi>(); // bilinmiyorsa anahtar görünür
 
   const sarjYaz = (v: string) => {
     const rakam = v.replace(/\D/g, '').slice(0, 3);
@@ -228,8 +231,12 @@ export default function Planla() {
           <Ayrac />
           <AnahtarSatiri tur="yemek" ikon="tesis" baslik="Dinlenme tesisi" aciklama="Tuvaleti, mescidi, oturacak yeri olan yerler" acik={t.dinlenme} degistir={() => guncelle({ dinlenme: !t.dinlenme })} />
           <Ayrac />
-          <AnahtarSatiri tur="sarj" ikon="simsek" baslik="En ucuz şarj" aciklama="Yol biraz uzasa da ucuz istasyonları seçeriz" acik={t.enUcuzSarj} degistir={() => guncelle({ enUcuzSarj: !t.enUcuzSarj })} />
-          <Ayrac />
+          {fiyatBilgisi?.tabloBos ? null : ( // hiç fiyat yoksa anahtar gizli; seçim saklı kalır
+            <>
+              <AnahtarSatiri tur="sarj" ikon="simsek" baslik="En ucuz şarj" aciklama={fiyatNotu(fiyatBilgisi) ?? 'Yol biraz uzasa da ucuz istasyonları seçeriz'} acik={t.enUcuzSarj} degistir={() => guncelle({ enUcuzSarj: !t.enUcuzSarj })} />
+              <Ayrac />
+            </>
+          )}
           <AnahtarSatiri tur="gezi" ikon="gezi" baslik="Görülecek yerler" aciklama="Yol üstündeki tarihi ve doğal yerleri öneririz" acik={t.gorulecekYerler} degistir={() => guncelle({ gorulecekYerler: !t.gorulecekYerler })} />
         </View>
       </View>
@@ -272,7 +279,7 @@ export default function Planla() {
   const harita = (
     <View style={{ flex: 1 }}>
       <Harita duraklar={null} nereden={t.nereden} nereye={t.nereye} rota={onizlemeRotasi} />
-      <OnizlemeKarti yolculuk={t} arac={arac} rotaBulundu={setOnizlemeRotasi} />
+      <OnizlemeKarti yolculuk={t} arac={arac} rotaBulundu={setOnizlemeRotasi} fiyatBulundu={setFiyatBilgisi} />
     </View>
   );
 

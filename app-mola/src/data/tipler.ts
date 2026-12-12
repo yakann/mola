@@ -38,7 +38,11 @@ export type Yedek = {
   sapmaTahmini?: boolean; // gerçek yol sorulamadı: karşı şeritte olabilir
 };
 
+// Rota boyunca kaç istasyonun fiyatı biliniyor. Örnek veride yok.
+export type FiyatBilgisi = { tabloBos: boolean; toplam: number; bilinen: number };
+
 export type Plan = {
+  fiyatBilgisi?: FiyatBilgisi;
   nereden: string;
   nereye: string;
   toplamKm: number | null;
@@ -63,6 +67,7 @@ export type RotaOnizlemesi = {
   toplamKm: number;
   surusDk: number; // molasız
   sarjSayisi: number; // kaba tahmin
+  fiyatBilgisi?: FiyatBilgisi;
   varisSaati?: string; // tahmini
   rota?: RotaCizgisi;
 };

@@ -12,7 +12,7 @@ import { usePlan, tercihOzeti } from '../src/state/plan';
 import type { Durak } from '../src/data/tipler';
 import { renk } from '../src/theme';
 import { yedekMetni } from '../src/lib/yedek';
-import { fiyatMetni } from '../src/lib/fiyat';
+import { fiyatMetni, fiyatNotu } from '../src/lib/fiyat';
 import { sapmaMetni } from '../src/lib/sapma';
 import { sarjSuresi } from '../src/lib/sure';
 import { cikisEtiketi } from '../src/lib/cikis';
@@ -137,7 +137,7 @@ export default function Ozet() {
           <Yazi kalinlik="ekstra" style={{ fontSize: 28, lineHeight: 32 }}>
             {kisa(plan.nereden)} → {kisa(plan.nereye)}
           </Yazi>
-          <Yazi style={{ fontSize: 15, color: renk.soluk, marginTop: 6 }}>{tercihOzeti(tercihler)}</Yazi>
+          <Yazi style={{ fontSize: 15, color: renk.soluk, marginTop: 6 }}>{tercihOzeti({ ...tercihler, enUcuzSarj: tercihler.enUcuzSarj && !plan.fiyatBilgisi?.tabloBos })}</Yazi>
         </View>
         <Link href="/" asChild>
           <Pressable accessibilityRole="link" style={{ paddingVertical: 10 }}>
@@ -153,6 +153,9 @@ export default function Ozet() {
           <Bilgi etiket="Yol" deger={`${plan.toplamKm ?? '[KM]'} km`} />
         </View>
         <HavaNotu plan={plan} />
+        {tercihler.enUcuzSarj && molaSayisi && fiyatNotu(plan.fiyatBilgisi) ? (
+          <Yazi style={{ fontSize: 14, color: renk.soluk }}>{fiyatNotu(plan.fiyatBilgisi)}</Yazi>
+        ) : null}
         {!molaSayisi ? (
           <View style={{ ...kart, padding: 16, gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
