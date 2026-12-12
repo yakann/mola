@@ -140,9 +140,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 - Önizleme 9 Aralık 2026'da aynı adrese yeniden yayınlandı (sunucusuz örnek veri). claude.ai çerçevesi içinde açılışı ayrıca kontrol edilmedi.
 
 ## Karar bekleyenler
-0. **PUSH BEKLİYOR (12 Aralık 2026).** `app-mola/src/data/evdb-araclar.json` GitHub'da henüz **yok**; yalnızca push edilmemiş yerel commit'lerde duruyor (`5ca2e91`, `7d23cbc`). Olduğu gibi push edilirse EV Database verisi açık depoya ilk kez çıkar. Geçmişi kendim yeniden yazmadım ve push etmedim. Seçenekler:
-   - Push edilmemiş yerel commit'lerden dosyayı çıkar, sonra normal push (force push gerekmez, çünkü uzakta yok). Önerilen.
-   - Olduğu gibi push et: veri git geçmişinde herkese açık kalır.
+0. ~~Push bekliyor~~ 12 Aralık 2026: commit'ler olduğu gibi push edildi (Mahmut'un kararı). `evdb-araclar.json` güncel sürümde yok ama git geçmişinde herkese açık (`5ca2e91`, `7d23cbc`). Temizlemek artık geçmişi yeniden yazmayı ve force push gerektirir.
 1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.
 2. ~~Google Maps anahtarı~~ `http://localhost:8090/*` anahtara eklendi; harita açılıyor. Yayın adresi belli olunca onu da eklemek gerekecek.
 3. **Fiyatlar:** `server/data/fiyatlar.json` hazır; fiyatları ben gireceğim.
