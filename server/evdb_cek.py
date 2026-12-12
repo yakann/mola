@@ -1,10 +1,10 @@
 """ev-database.org araç sayfalarını toplar.
 
-Site otomatik toplamayı yalnızca izinle kabul ediyor. Proje sahibi bu izni aldığını
-bildirdi (10 Aralık 2026). İzin yoksa bu betiği çalıştırmayın.
+EV Database'in genel kullanım izni otomatik toplamayı kapsamıyor (12 Aralık 2026).
+Betik yalnızca yazılı onay alındıktan sonra, EVDB_IZIN=yazili ile çalışır.
 
-    python3 evdb_cek.py             # tüm araçlar, en yeniden eskiye (yaklaşık 9 saat), data/evdb.json yazar
-    python3 evdb_cek.py --limit 5   # deneme
+    EVDB_IZIN=yazili python3 evdb_cek.py             # tüm araçlar, en yeniden eskiye (yaklaşık 9 saat), data/evdb.json yazar
+    EVDB_IZIN=yazili python3 evdb_cek.py --limit 5   # deneme
 
 İndirilen sayfalar data/evdb/ içinde saklanır; yarıda kalırsa kaldığı yerden sürer.
 """
@@ -136,6 +136,9 @@ def _sayfa(url, arac_id):
 
 
 def main():
+    if os.environ.get("EVDB_IZIN") != "yazili":
+        sys.exit("EV Database'den toplama durduruldu: sitenin genel şartları otomatik toplamaya izin vermiyor.\n"
+                 "Yazılı onay aldıysan EVDB_IZIN=yazili ile çalıştır. Hiçbir istek atılmadı.")
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int)
     args = ap.parse_args()

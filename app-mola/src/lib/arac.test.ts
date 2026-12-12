@@ -84,7 +84,7 @@ test('açık veri yalnızca aramada gelir, sonuç sayısı sınırlı', () => {
 });
 
 test('katalogdan seçilen araç kayıttan geri gelir ve listede kalır', () => {
-  const a = KATALOG.find((x) => x.id.startsWith('evdb-'))!;
+  const a = KATALOG.find((x) => !ARACLAR.includes(x))!;
   assert.deepEqual(kayittanArac(JSON.stringify(a)), a);
   assert.ok(aracAra('', a).liste.some((x) => x.id === a.id));
 });
@@ -112,10 +112,8 @@ test('kaynak önceliği alan alan: elle tablo > EV Database > Open EV Data', () 
   assert.equal(a.alanKaynaklari!.bataryaKwh.kaynak, 'elle');
 });
 
-test('EV Database araçlarının her birinde kendi sayfasının bağlantısı var', () => {
-  const evdb = KATALOG.filter((a) => a.id.startsWith('evdb-'));
-  assert.ok(evdb.length > 40);
-  assert.ok(evdb.every((a) => a.evdbUrl?.startsWith('https://ev-database.org/car/')));
+test('yazılı onay gelene kadar katalogda EV Database verisi yok', () => {
+  assert.equal(KATALOG.filter((a) => a.id.startsWith('evdb-') || a.evdbUrl).length, 0);
 });
 
 test('tahmini alan, başka kaynağın bilinen değerine yol verir', () => {
@@ -125,9 +123,4 @@ test('tahmini alan, başka kaynağın bilinen değerine yol verir', () => {
   const a = birlestir([{ kaynak: 'ev-database', arac: ozet }, { kaynak: 'open-ev-data', arac: acik }]);
   assert.deepEqual([a.maksDcKw, a.tuketimKwh100], [175, 20]);
   assert.equal(birlestir([{ kaynak: 'ev-database', arac: ozet }]).maksDcKw, 100);
-});
-
-test('güncel araçlar aramada bulunur', () => {
-  const { liste } = aracAra('ioniq 5 84', ARACLAR[0]);
-  assert.ok(liste.some((a) => a.evdbUrl && a.satista));
 });

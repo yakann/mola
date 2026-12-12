@@ -1,4 +1,6 @@
+import os
 import unittest
+from unittest import mock
 
 import evdb_cek
 
@@ -44,6 +46,16 @@ class AyristirTest(unittest.TestCase):
         a = evdb_cek.ayristir('<main><h2>A</h2><table><tr><td>k</td><td>1</td></tr>'
                               '<tr><td>k</td><td>2</td></tr></table></main>')
         self.assertEqual(a["bolumler"]["A"], {"k": "1", "k (2)": "2"})
+
+class IzinTest(unittest.TestCase):
+    def test_yazili_izin_yoksa_istek_atilmadan_cikar(self):
+        for ortam in ({}, {"EVDB_IZIN": "evet"}):
+            with mock.patch.dict(os.environ, ortam, clear=True), mock.patch("urllib.request.urlopen") as ac, \
+                    mock.patch("os.makedirs") as klasor, self.assertRaises(SystemExit) as c:
+                evdb_cek.main()
+            self.assertIn("EVDB_IZIN=yazili", str(c.exception.code))
+            ac.assert_not_called()
+            klasor.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -3,10 +3,10 @@
 Araç sayfaları (data/evdb/) tam veri verir. Sayfası inmemiş araçlar ana listenin
 kartlarından (data/evdb_liste.html.gz) özet veriyle gelir.
 
-    python3 evdb_donustur.py   # internete çıkmaz; app-mola/src/data/evdb-araclar.json yazar
+    python3 evdb_donustur.py   # internete çıkmaz; data/evdb-araclar.json yazar
 
-Veri izinle kullanılıyor: gösterildiği her yerde aracın EV Database sayfasına bağlantı verilir,
-görsel kullanılmaz.
+Çıktı yalnızca server/data/ altında durur (git'e girmez): yazılı onay gelmeden yayınlanmaz.
+Onay gelirse veri gösterilen her yerde aracın EV Database sayfasına bağlantı verilir, görsel kullanılmaz.
 """
 import glob
 import gzip
@@ -18,7 +18,7 @@ import time
 
 import evdb_cek
 
-APP_PATH = os.path.join(evdb_cek.DATA_DIR, "..", "..", "app-mola", "src", "data", "evdb-araclar.json")
+CIKTI_YOLU = os.path.join(evdb_cek.DATA_DIR, "evdb-araclar.json")
 DURUMLAR = {"otoyolIlik": "Highway - Mild Weather", "otoyolSoguk": "Highway - Cold Weather",
             "karmaIlik": "Combined - Mild Weather", "karmaSoguk": "Combined - Cold Weather",
             "sehirIlik": "City - Mild Weather", "sehirSoguk": "City - Cold Weather"}
@@ -150,9 +150,9 @@ def main():
             araclar += [a for a in liste_donustur(f.read(), _tarih(LISTE_YOLU)) if a["id"] not in inenler]
     # Aramada satıştakiler ve yeniler önce çıksın.
     araclar.sort(key=lambda a: (not a.get("satista"), -int(a["id"][5:])))
-    with open(APP_PATH, "w", encoding="utf-8") as f:
+    with open(CIKTI_YOLU, "w", encoding="utf-8") as f:
         f.write("[\n" + ",\n".join(json.dumps(a, ensure_ascii=False) for a in araclar) + "\n]\n")
-    print(f"{len(araclar)} araç ({tam} tam, {len(araclar) - tam} özet) {os.path.normpath(APP_PATH)} dosyasına yazıldı.")
+    print(f"{len(araclar)} araç ({tam} tam, {len(araclar) - tam} özet) {os.path.normpath(CIKTI_YOLU)} dosyasına yazıldı.")
 
 
 if __name__ == "__main__":

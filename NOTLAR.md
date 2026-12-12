@@ -140,6 +140,9 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 - Önizleme 9 Aralık 2026'da aynı adrese yeniden yayınlandı (sunucusuz örnek veri). claude.ai çerçevesi içinde açılışı ayrıca kontrol edilmedi.
 
 ## Karar bekleyenler
+0. **PUSH BEKLİYOR (12 Aralık 2026).** `app-mola/src/data/evdb-araclar.json` GitHub'da henüz **yok**; yalnızca push edilmemiş yerel commit'lerde duruyor (`5ca2e91`, `7d23cbc`). Olduğu gibi push edilirse EV Database verisi açık depoya ilk kez çıkar. Geçmişi kendim yeniden yazmadım ve push etmedim. Seçenekler:
+   - Push edilmemiş yerel commit'lerden dosyayı çıkar, sonra normal push (force push gerekmez, çünkü uzakta yok). Önerilen.
+   - Olduğu gibi push et: veri git geçmişinde herkese açık kalır.
 1. **Kalıcı barındırma:** Vercel mi Expo (EAS) mi? Seçip terminalde kendin giriş yaparsan (`npx vercel login` ya da `npx eas-cli login`) normal web adresine yayınlanabilir.
 2. ~~Google Maps anahtarı~~ `http://localhost:8090/*` anahtara eklendi; harita açılıyor. Yayın adresi belli olunca onu da eklemek gerekecek.
 3. **Fiyatlar:** `server/data/fiyatlar.json` hazır; fiyatları ben gireceğim.
@@ -313,3 +316,13 @@ Yolda → "Şarj" düğmesi `app/sarj.tsx` ekranını açar.
 - AC: aracın AC gücüyle hesaplanır (bilinmiyorsa 11 kW, `main.AC_VARSAYILAN_KW`). Fiyat tablosu DC olduğu için AC'de fiyat gösterilmez.
 - Seçimle yol tamamlanmıyorsa sunucu alt seçenekleri dener (180 → 120 → DC → AC) ve ilk işe yarayanı nedeniyle döndürür (`kod: "guc-yetmiyor"`). AC seçiliyken DC önerilir. Sorun düşük çıkış şarjıysa AC önerilmez.
 - Sunucusuz önizlemede seçim sonucu değiştirmez.
+
+## Veri izni, karşı şerit ve sınırlar (12 Aralık 2026)
+
+### 1. EV Database verisi yayından çıktı
+- **Karar (12 Aralık 2026):** EV Database'in genel kullanım izni otomatik toplamayı kapsamıyor (elle kopyalama var, otomatik toplama yok). Yazılı onay ya da veri dosyası gelene kadar verisi kullanılmıyor.
+- `evdb-araclar.json` `git rm` ile kaldırıldı. Yerel kopya `server/data/evdb-araclar.json` (git'e girmez). `evdb_donustur.py` artık oraya yazar.
+- `evdb_cek.py`, `EVDB_IZIN=yazili` yoksa hiç istek atmadan çıkar.
+- Araç listesi: elle tablo + Open EV Data. Birleştirme kodu (`alanKaynaklari`, kaynak önceliği) duruyor; onay gelince `arac.ts` içindeki `EVDB` listesi yeniden doldurulur.
+- Dosya git geçmişinde duruyor; temizlemek geçmişi yeniden yazmayı gerektirir, Mahmut'a sorulacak (bkz. "Karar bekleyenler" 0).
+- "Kalkış saati ve araç verisi" bölümündeki EV Database sayıları (1.540 araç) artık geçerli değil.

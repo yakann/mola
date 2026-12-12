@@ -1,5 +1,4 @@
 import acikVeri from '../data/araclar.json' with { type: 'json' };
-import evdbVeri from '../data/evdb-araclar.json' with { type: 'json' };
 
 // Araç tablosu ve doğrulama. Sunucuya yalnızca üç sayı gider (api.ts).
 //
@@ -109,14 +108,16 @@ const sade = (m: string) => m.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i');
 const ACIK_URL = 'https://github.com/open-ev-data/open-ev-data-dataset';
 export const EVDB_URL = 'https://ev-database.org';
 
-// server/arac_cek.py (Open EV Data, CDLA-Permissive-2.0) ve server/evdb_donustur.py üretir.
+// server/arac_cek.py üretir (Open EV Data, CDLA-Permissive-2.0).
 const ACIK = (acikVeri as Omit<Arac, 'kaynak' | 'dogrulama'>[]).map((a): Arac => ({
   ...a,
   kaynak: ACIK_URL,
   dogrulama: null,
   not: 'Açık veriden; tüketim WLTP menzilinden hesaplandı.',
 }));
-const EVDB = (evdbVeri as unknown as (Omit<Arac, 'kaynak'> & { url: string })[]).map(({ url, ...a }): Arac => ({ ...a, kaynak: url }));
+// EV Database verisi yazılı onay gelene kadar depoda ve uygulamada yok. Onay gelince
+// server/evdb_donustur.py çıktısı buraya eklenir (her kaydın `url` alanı `kaynak` olur).
+const EVDB: Arac[] = [];
 
 const ONCELIK: KaynakAdi[] = ['elle', 'ev-database', 'open-ev-data'];
 const KIMLIK = new Set(['id', 'ad', 'kaynak', 'dogrulama', 'not', 'evdbUrl', 'alanKaynaklari', 'tahmini']);
