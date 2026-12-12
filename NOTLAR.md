@@ -478,7 +478,8 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - Anahtar ya da sunucu kotası yoksa durak eklenmez; Planla ve Özet "görülecek yer önerisi şu an yok" yazar.
 - Sunucusuz örnek veride `[GÖRÜLECEK YER]` durağı duruyor: bütün plan örnek.
 - Gerçek Google ile bir kez denendi (İstanbul → Antalya): Kütahya Jeoloji Müzesi, +14 dk; planın tamamı 7 Google isteği.
-- **Bilinen sınır:** açılış saatine bakılmıyor. O denemede müzeye varış 00:11 çıktı.
+- Müze ve tarihi yer (tourist_attraction dahil), tahmini varış 09:00–18:00 dışındaysa plana eklenmez (**varsayım**, `main.ZIYARET_SAATLERI`). Park ve manzara her saatte eklenir. Elenen yerin yerine başka aday aranmaz; Özet "uygun görülecek yer bulunamadı" yazar.
+- **Bilinen sınır:** gerçek açılış saatine ve kapalı günlere bakılmıyor.
 
 ## Gece varılan molalar (12 Aralık 2026)
 - Plandaki yemek molasına 22:00–06:00 arasında varılıyorsa satır otoyol tesisi ya da akaryakıt istasyonuna yönlendirir ve "Açık olduğu doğrulanmadı" yazar. Plan için ek Google isteği yok.

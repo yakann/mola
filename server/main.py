@@ -52,6 +52,7 @@ TR = timezone(timedelta(hours=3))  # Türkiye saati; yaz saati yok
 YEDEK_EN_AZ_YUZDE = 15     # yedeğe bu payın altında varılacaksa yedek gösterilmez
 
 KORIDOR_KM = 2.0
+ZIYARET_SAATLERI = ("09:00", "18:00")  # VARSAYIM: müze ve tarihi yere bu saatler dışında varılmaz
 SAPMA_SINIR_DK = 12         # gerçek sapması bundan uzun istasyon atlanır
 EN_AZ_DC_KW = 100.0
 AC_VARSAYILAN_KW = 11.0     # aracın AC gücü bilinmiyorsa
@@ -348,6 +349,12 @@ def _saatleri_ekle(duraklar: list[dict], toplam_km: float, surus_dk: float, ciki
     return round(surus_dk) + molada
 
 
+def _ziyaret_disi(p: dict, gezi: dict) -> bool:
+    """Müze ya da tarihi yere (park ve manzara değil) ziyaret saatleri dışında mı varılıyor?"""
+    saat = next(d["varisSaati"] for d in p["duraklar"] if d["id"] == gezi["id"])
+    return gezi["geziDk"] > 20 and not ZIYARET_SAATLERI[0] <= saat <= ZIYARET_SAATLERI[1]
+
+
 def _saat(cikis: datetime, dk: int) -> str:
     return (cikis + timedelta(minutes=dk)).strftime("%H:%M")
 
@@ -553,14 +560,16 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
         fiyat_tablosu = {} if guc == "ac" else tablo  # tablodaki fiyatlar DC
         for esik in esikler:
             adaylar, toplam_km = stations_along(rota, secilenler, max_km=KORIDOR_KM, dc_only=True, min_kw=esik)
-            # Görülecek yere sapmak yolu imkânsız kılıyorsa o yer plandan çıkar.
+            # Görülecek yere sapmak yolu imkânsız kılıyorsa ya da saati uygun değilse o yer plandan çıkar.
             for g in ([gezi, None] if gezi else [None]):
                 try:
                     p = _sapmali_plan(t.model_copy(update={"arac": ayar}), adaylar, olc, rota, toplam_km, surus_dk,
                                       cikis, sicaklik, fiyat_tablosu, g)
-                    break
                 except (SarjYetmiyor, Bosluk) as e:
                     hata = e
+                    continue
+                if not (g and _ziyaret_disi(p, g)):
+                    break
             else:
                 continue
             if gezi_durumu:

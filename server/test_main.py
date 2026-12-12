@@ -129,6 +129,15 @@ class ApiTestleri(unittest.TestCase):
         main.app.dependency_overrides[main.simdi] = lambda: datetime(2026, 12, 9, 21, 0)
         self.assertIn("Açık olduğu doğrulanmadı", yemek())
 
+    def test_muze_ve_tarihi_yer_yalniz_ziyaret_saatlerinde(self):
+        main.app.dependency_overrides[main.simdi] = lambda: datetime(2026, 12, 9, 20, 0)
+        gezi = lambda p: [d["varisSaati"] for d in p["duraklar"] if d["tur"] == "gezi"]
+        p = self.plan().json()
+        self.assertEqual((p["gezi"], gezi(p)), ("bulunamadi", []))
+        self.assertEqual(p["toplamDk"], self.plan(gorulecekYerler=False).json()["toplamDk"])
+        main.app.dependency_overrides[main.gezi_servisi] = lambda: lambda *a: YER | {"geziDk": 20}  # park
+        self.assertEqual(len(gezi(self.plan().json())), 1)
+
     def test_saatler_surus_ve_mola_surelerinden(self):
         p = self.plan().json()
         saat = lambda dk: f"{(8 * 60 + dk) // 60 % 24:02d}:{(8 * 60 + dk) % 60:02d}"
