@@ -1,5 +1,5 @@
 // Ekran 2: Plan özeti ve "Yola çık".
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View, Pressable } from 'react-native';
 import { Link, Redirect } from 'expo-router';
 import { WebKabuk } from '../src/components/WebKabuk';
@@ -16,6 +16,7 @@ import { fiyatMetni, fiyatNotu } from '../src/lib/fiyat';
 import { sapmaMetni } from '../src/lib/sapma';
 import { sarjSuresi } from '../src/lib/sure';
 import { cikisEtiketi } from '../src/lib/cikis';
+import { YerAyrintisi } from '../src/components/YerAyrintisi';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { Plan } from '../src/data/tipler';
 
@@ -69,14 +70,24 @@ function KucukSatir({ ikon, metin }: { ikon: IkonAdi; metin: string }) {
 
 const molaKarti = { ...kart, paddingHorizontal: 16, paddingVertical: 14, gap: 8 } as const;
 
-function DurakKarti({ d }: { d: Durak }) {
-  if (d.tur === 'gezi' && d.gezi) {
-    return (
-      <View style={molaKarti}>
-        <MolaBasligi tur="gezi" ikon="gezi" ad={d.ad} alt={`+${d.gezi.sapmaDk} dk sapma · ${d.gezi.geziDk} dk gezi`} km={d.yolKm} />
-      </View>
-    );
-  }
+// ornek: örnek planda açılacak bir yer yok. Puan ve saat yalnızca dokununca sorulur.
+function GeziKarti({ d, ornek }: { d: Durak; ornek: boolean }) {
+  const [acik, setAcik] = useState(false);
+  const baslik = <MolaBasligi tur="gezi" ikon="gezi" ad={d.ad} alt={`+${d.gezi!.sapmaDk} dk sapma · ${d.gezi!.geziDk} dk gezi`} km={d.yolKm} />;
+  if (ornek) return <View style={molaKarti}>{baslik}</View>;
+  return (
+    <View style={molaKarti}>
+      <Pressable onPress={() => setAcik(!acik)} accessibilityRole="button" aria-expanded={acik} style={{ gap: 8 }}>
+        {baslik}
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>{acik ? 'Google Maps' : 'Google Maps · puan ve saat için dokun'}</Yazi>
+      </Pressable>
+      {acik ? <YerAyrintisi placeId={d.id} /> : null}
+    </View>
+  );
+}
+
+function DurakKarti({ d, ornek }: { d: Durak; ornek: boolean }) {
+  if (d.tur === 'gezi' && d.gezi) return <GeziKarti d={d} ornek={ornek} />;
   const s = d.sarj!;
   const sapma = sapmaMetni(d.sapmaDk, d.sapmaTahmini);
   return (
@@ -153,6 +164,11 @@ export default function Ozet() {
           <Bilgi etiket="Yol" deger={`${plan.toplamKm ?? '[KM]'} km`} />
         </View>
         <HavaNotu plan={plan} />
+        {plan.gezi === 'bulunamadi' || plan.gezi === 'yok' ? (
+          <Yazi style={{ fontSize: 14, color: renk.soluk }}>
+            {plan.gezi === 'yok' ? 'Görülecek yer önerisi şu an yok.' : 'Yol üstünde uygun görülecek yer bulunamadı.'}
+          </Yazi>
+        ) : null}
         {tercihler.enUcuzSarj && molaSayisi && fiyatNotu(plan.fiyatBilgisi) ? (
           <Yazi style={{ fontSize: 14, color: renk.soluk }}>{fiyatNotu(plan.fiyatBilgisi)}</Yazi>
         ) : null}
@@ -182,7 +198,7 @@ export default function Ozet() {
           </Satir>
           {plan.duraklar.map((d) => (
             <Satir key={d.id} saat={d.varisSaati}>
-              <DurakKarti d={d} />
+              <DurakKarti d={d} ornek={d.id === 'g1'} />
             </Satir>
           ))}
           <Satir saat={plan.varisSaati} saatRengi={renk.vurgu} ortala>

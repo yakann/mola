@@ -318,6 +318,7 @@ export default function Yolda() {
                 <View style={{ flex: 1 }}>
                   <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 18 }}>{gezi.ad}</Yazi>
                   <Yazi style={{ ...beyaz, fontSize: 14, marginTop: 2 }}>{geziMetni}</Yazi>
+                  {gezi.konum ? <Yazi style={{ ...beyaz, fontSize: 12, marginTop: 2 }}>Google Maps</Yazi> : null}
                 </View>
                 <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 22 }}>{Math.max(0, Math.round(gezi.yolKm - (konumKm ?? 0)))} km</Yazi>
               </View>

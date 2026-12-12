@@ -9,6 +9,7 @@ import math
 
 import fiyat
 import google_api
+import sapma
 from corridor import cumulative_km, haversine, point_to_route
 from ortak import cizgi_yap
 
@@ -105,3 +106,40 @@ def tuvalet(noktalar, surus_dk, konum_km, istasyonlar: list) -> list[dict]:
         # Her türden en az sapmalı olanlar.
         sonuc += [a[2] for a in sorted(adaylar, key=lambda a: a[:2])[:TUR_BASINA]]
     return sorted(sonuc, key=lambda y: y["dakika"])
+
+
+GEZI_ARALIGI = (0.35, 0.65)  # rotanın ortasındaki parça
+GEZI_EN_UZAK_KM = 8.0        # kuş uçuşu ön eleme
+GEZI_SAPMA_SINIR_DK = 20
+# VARSAYIM: yer türüne göre gezi süresi (dk). Sırayla bakılır: ilk uyan geçerli.
+GEZI_SURELERI = [
+    (60, {"museum", "art_gallery"}),
+    (40, {"historical_landmark", "historical_place", "monument", "cultural_landmark"}),
+    (20, {"park", "national_park", "state_park", "garden", "botanical_garden", "beach", "scenic_spot",
+          "lake", "nature_preserve", "mountain_peak", "river", "woods", "island", "natural_feature"}),
+    (40, {"tourist_attraction"}),  # başka türü bilinmeyen turistik yer: tarihi yer say
+]
+
+
+def gezi(noktalar: list, servis_listesi: list) -> dict | None:
+    """Rotanın ortasına en yakın, gerçek sapması sınırı geçmeyen görülecek yer; yoksa None.
+
+    Google'a bir arama, sapma için bir rota isteği. Anahtar ya da kota yoksa ServisYok."""
+    toplamlar = cumulative_km(noktalar)
+    toplam = toplamlar[-1]
+    parca = [n for n, km in zip(noktalar, toplamlar) if GEZI_ARALIGI[0] * toplam <= km <= GEZI_ARALIGI[1] * toplam]
+    if len(parca) < 2:
+        return None
+    adaylar = []
+    for y in google_api.gezilecek_ara(cizgi_yap(parca)):
+        sure = next((dk for dk, turler in GEZI_SURELERI if turler & set(y["turler"])), None)
+        uzaklik, km = point_to_route((y["lat"], y["lon"]), noktalar, toplamlar)
+        if sure and uzaklik <= GEZI_EN_UZAK_KM and GEZI_ARALIGI[0] * toplam <= km <= GEZI_ARALIGI[1] * toplam:
+            adaylar.append(y | {"id": y["placeId"], "route_km": km, "geziDk": sure})
+    adaylar.sort(key=lambda a: abs(a["route_km"] - toplam / 2))
+    olculen = sapma.tek_istekte(servis_listesi, noktalar, adaylar) if adaylar else {}
+    for a in adaylar:
+        if a["id"] in olculen and olculen[a["id"]][0] <= GEZI_SAPMA_SINIR_DK:
+            dk, ek_km = olculen[a["id"]]
+            return a | {"sapmaDk": dk, "ek_km": ek_km}
+    return None

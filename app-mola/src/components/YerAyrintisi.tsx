@@ -27,9 +27,11 @@ export function YerAyrintisi({ placeId, konum, rota }: { placeId: string; konum?
         {bilgi.acik == null ? '' : bilgi.acik ? ' · şu an açık' : ' · şu an kapalı'}
       </Yazi>
       <Yazi style={stil}>{bilgi.saatler ?? 'Açılış saati bilinmiyor'}</Yazi>
-      <Yazi style={stil}>
-        {bilgi.sapmaDk == null ? 'Sapma tahmini: gerçek yol sorulamadı' : bilgi.sapmaDk ? `Gerçek yolla +${bilgi.sapmaDk} dk sapma` : 'Gerçek yolla sapma yok'}
-      </Yazi>
+      {konum && rota ? (
+        <Yazi style={stil}>
+          {bilgi.sapmaDk == null ? 'Sapma tahmini: gerçek yol sorulamadı' : bilgi.sapmaDk ? `Gerçek yolla +${bilgi.sapmaDk} dk sapma` : 'Gerçek yolla sapma yok'}
+        </Yazi>
+      ) : null}
       <Yazi style={{ ...stil, fontSize: 12 }}>Google Maps</Yazi>
     </View>
   );

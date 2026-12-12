@@ -43,6 +43,8 @@ export type FiyatBilgisi = { tabloBos: boolean; toplam: number; bilinen: number 
 
 export type Plan = {
   fiyatBilgisi?: FiyatBilgisi;
+  // "yok": anahtar ya da kota yok. Seçenek kapalıysa ve örnek veride alan gelmez.
+  gezi?: 'var' | 'bulunamadi' | 'yok';
   nereden: string;
   nereye: string;
   toplamKm: number | null;
@@ -68,6 +70,7 @@ export type RotaOnizlemesi = {
   surusDk: number; // molasız
   sarjSayisi: number; // kaba tahmin
   fiyatBilgisi?: FiyatBilgisi;
+  geziOnerisi?: boolean; // false: görülecek yer araması şu an yapılamıyor
   varisSaati?: string; // tahmini
   rota?: RotaCizgisi;
 };

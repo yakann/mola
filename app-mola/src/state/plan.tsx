@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Konum, Plan, Yer, YemekOnerisi } from '../data/tipler';
 import { YOL_BOS, bataryaTahmini, yolGuncelle, type ElleYuzde, type YolDurumu } from '../lib/konum';
 import { ORNEK_ARAC, kayittanArac, type Arac } from '../lib/arac';
-import { kayittanPlan, type KayitliPlan } from '../lib/kayit';
+import { kayittanPlan, saklanacakPlan, type KayitliPlan } from '../lib/kayit';
 import type { CikisGunu } from '../lib/cikis';
 
 const ARAC_ANAHTARI = 'mola.arac';
@@ -99,8 +99,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     setAraMola(null); // yeni plan, eski ara molayı geçersiz kılar
     yoluSifirla();
     if (p) {
-      // Rota çizgisi Google'dan gelmiş olabilir: cihaza kaydedilmez.
-      const k = { plan: { ...p, rota: undefined }, tercihler };
+      const k = { plan: saklanacakPlan(p), tercihler };
       setKayitli(k);
       AsyncStorage.setItem(PLAN_ANAHTARI, JSON.stringify(k)).catch(() => {});
     }

@@ -52,6 +52,28 @@ def _rota_noktasi(noktalar: list, toplamlar: list, km: float) -> dict:
     return {"lat": noktalar[i][0], "lon": noktalar[i][1], "yon": _yon(noktalar[j], noktalar[j + 1])}
 
 
+def tek_istekte(servis_listesi: list, noktalar: list, yerler: list) -> dict:
+    """{id: (sapma dk, fazladan km)}, tek rota isteğiyle: her yer için A → yer → B → A → B zinciri.
+    Son bacak doğrudan yol; B → A dönüş bacağı kullanılmaz. En çok 5 yer (25 nokta)."""
+    toplamlar = cumulative_km(noktalar)
+    zincir = []
+    for y in yerler[:5]:
+        a = _rota_noktasi(noktalar, toplamlar, max(y["route_km"] - PAY_KM, 0))
+        b = _rota_noktasi(noktalar, toplamlar, y["route_km"] + PAY_KM)
+        zincir += [a, {"lat": y["lat"], "lon": y["lon"], "dur": True}, b, a, b]
+    for servis in servis_listesi:
+        try:
+            u = servis(zincir)
+            if len(u) != len(zincir) - 1:
+                raise ValueError("eksik bacak")
+        except (ServisYok, OSError, ValueError, KeyError, IndexError):
+            continue
+        return {y["id"]: (round(max(u[5 * i][0] + u[5 * i + 1][0] - u[5 * i + 3][0], 0) / 60),
+                          max(u[5 * i][1] + u[5 * i + 1][1] - u[5 * i + 3][1], 0) / 1000)
+                for i, y in enumerate(yerler[:5])}
+    return {}
+
+
 class Olcer:
     """Bir planın (ya da bir yer açmanın) sapma ölçümleri; istek sınırı burada tutulur."""
 

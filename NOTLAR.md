@@ -249,10 +249,12 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 | Rota önizlemesi (2 adres koordinatı + 1 rota) | 3 |
 | Plan, gerçek sapma (örnek araç, 4 şarj durağı; rota bellekten) | 4 |
 | Plan, gerçek sapma (küçük batarya, 10 şarj durağı): sınır | 8 |
+| Görülecek yerler açıkken plana eklenen: 1 yer araması (SearchText) + 1 sapma rotası | 2 |
 | Acıktım ("Evet" ve "Sadece yemek" arasında geçiş dahil) | 1 |
 | Bir yeri açmak (puan, saat 1 + gerçek sapma 2) | 3 |
 | Tuvalet (4 yer türü) | 4 |
 
+- **Görülecek yerler açıkken (varsayılan) aşağıdaki sayılara plan başına 2 eklenir.** SearchText günlük 100: plan başına 1, Acıktım 1, Tuvalet 4.
 - **Bir plan + bir Acıktım + bir Tuvalet: 18 istek** (adres önerisinden seçerek; 10 duraklı yolda 22). Hazır yazılı adresle: 10 istek (10 duraklı yolda 14).
 - Bunun **ComputeRoutes** olanı: plan başına 5–9 (1 rota + 4–8 sapma), yer açma başına 2. Console'daki günlük 300 sınırı yaklaşık 33–60 plana yeter.
 - Günlük 500 sunucu sınırı yaklaşık 25–35 tam akışa yeter. Harita yüklemeleri tarayıcıdan gider ve bu sayaca girmez.
@@ -466,3 +468,14 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - Tabloda hiç geçerli DC fiyatı yoksa "En ucuz şarj" anahtarı gizlenir; seçim saklı kalır. **Bugün tablo boş, yani sunucuya bağlı uygulamada anahtar görünmüyor.** Sunucusuz örnek veride görünür.
 - Denetim: `cd server` içinde `.venv/bin/python fiyat.py`. Testler de dosyayı denetler; 60 günden eski fiyat uyarı verir, hata vermez.
 - Fiyatın yanında artık "son doğrulama [tarih]" yazar.
+
+## Görülecek yerler (12 Aralık 2026)
+- "Görülecek yerler" açıksa plan başına bir Places Text Search (New): rotanın ortasındaki parça (%35–65) boyunca "tarihi yer, müze, doğal güzellik". Alanlar `id, displayName, location, types` (Pro). Tür süzgeci yanıtın üstünde: `includedType` tek tür alıyor.
+- Rotaya kuş uçuşu 8 km'den uzak olanlar elenir. Ortaya en yakın 5 adayın sapması tek rota isteğinde ölçülür (`sapma.tek_istekte`). 20 dk'yı geçmeyen ilki seçilir.
+- Sapmanın fazladan yolu bataryadan düşülür. Bu yer yolu imkânsız kılıyorsa plan yersiz kurulur.
+- **Varsayım (gezi süresi):** müze ve galeri 60 dk; tarihi yer ve anıt 40; park ve manzara 20; yalnızca `tourist_attraction` olan 40.
+- Cihaza yalnızca `place_id` yazılır (`lib/kayit.ts` `saklanacakPlan`). Kayıtlı planda ad "Görülecek yer" olur.
+- Anahtar ya da sunucu kotası yoksa durak eklenmez; Planla ve Özet "görülecek yer önerisi şu an yok" yazar.
+- Sunucusuz örnek veride `[GÖRÜLECEK YER]` durağı duruyor: bütün plan örnek.
+- Gerçek Google ile bir kez denendi (İstanbul → Antalya): Kütahya Jeoloji Müzesi, +14 dk; planın tamamı 7 Google isteği.
+- **Bilinen sınır:** açılış saatine bakılmıyor. O denemede müzeye varış 00:11 çıktı.

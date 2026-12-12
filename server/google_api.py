@@ -8,7 +8,7 @@ import os
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 
-from ortak import ServisYok, bellekten, cizgi_coz, istek, kotadan_al
+from ortak import ServisYok, bellekten, cizgi_coz, istek, kota_dolu, kotadan_al
 
 ROTA_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 PLACES = "https://places.googleapis.com/v1/places"
@@ -25,11 +25,20 @@ def anahtar_var() -> bool:
     return bool(os.environ.get("GOOGLE_SERVER_KEY"))
 
 
+def _sinir() -> int:
+    return int(os.environ.get("GOOGLE_GUNLUK_SINIR", GUNLUK_SINIR))
+
+
+def kullanilabilir() -> bool:
+    """Anahtar var ve sunucunun günlük hakkı bitmemiş."""
+    return anahtar_var() and not kota_dolu("google", _sinir(), "%Y-%m-%d")
+
+
 def _google(url: str, alanlar: str | None, govde: dict | None = None) -> dict:
     anahtar = os.environ.get("GOOGLE_SERVER_KEY")
     if not anahtar:
         raise ServisYok
-    kotadan_al("google", int(os.environ.get("GOOGLE_GUNLUK_SINIR", GUNLUK_SINIR)), "%Y-%m-%d")
+    kotadan_al("google", _sinir(), "%Y-%m-%d")
     basliklar = {"X-Goog-Api-Key": anahtar}
     if alanlar:
         basliklar["X-Goog-FieldMask"] = alanlar
@@ -104,6 +113,19 @@ def rota_boyunca_ara(sorgu: str, cizgi: str, tur: str | None = None, yalniz_acik
                 for p in yanit.get("places", []) if p.get("id") and p.get("displayName") and p.get("location")]
 
     return bellekten(("ara", sorgu, tur, yalniz_acik, cizgi), BELLEK_SN, sor)
+
+
+def gezilecek_ara(cizgi: str) -> list[dict]:
+    """Rota parçası boyunca görülecek yer adayları. Tek istek; alanlar Pro sınıfında kalır."""
+    def sor():
+        govde = {"textQuery": "tarihi yer, müze, doğal güzellik", "languageCode": "tr", "regionCode": "TR",
+                 "searchAlongRouteParameters": {"polyline": {"encodedPolyline": cizgi}}}
+        yanit = _google(f"{PLACES}:searchText", "places.id,places.displayName,places.location,places.types", govde)
+        return [{"placeId": p["id"], "ad": p["displayName"]["text"], "turler": p.get("types") or [],
+                 "lat": p["location"]["latitude"], "lon": p["location"]["longitude"]}
+                for p in yanit.get("places", []) if p.get("id") and p.get("displayName") and p.get("location")]
+
+    return bellekten(("gezi", cizgi), BELLEK_SN, sor)
 
 
 def yer_ayrinti(place_id: str) -> dict:

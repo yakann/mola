@@ -18,6 +18,10 @@ def _istasyon(no, boylam, kw=180.0, il=None, ilce=None, enlem=40.0):
             "city": il, "district": ilce, "address": "[ADRES]", "sockets": [], "max_dc_kw": kw}
 
 
+# ~290 km: rotanın ortasında, sahte görülecek yer.
+YER = {"id": "ChIJ-gezi-ornek", "ad": "Gezi yeri", "lat": 40.0, "lon": 32.4, "route_km": 290.0, "geziDk": 40,
+       "sapmaDk": 8, "ek_km": 4.0}
+
 ISTASYONLAR = [
     _istasyon("bas", 29.0, kw=0, il="İSTANBUL", ilce="Kadıköy"),
     _istasyon("yavas", 31.0, kw=50),          # ~170 km: güç yetersiz
@@ -47,6 +51,7 @@ class ApiTestleri(unittest.TestCase):
         main.app.dependency_overrides[main.fiyatlar] = lambda: {}
         main.app.dependency_overrides[main.hava_servisi] = lambda: lambda *a: 20.0  # ılık
         main.app.dependency_overrides[main.sapma_servisi] = lambda: []
+        main.app.dependency_overrides[main.gezi_servisi] = lambda: lambda *a: dict(YER)
         self.addCleanup(main.app.dependency_overrides.clear)
         self.api = TestClient(main.app)
 
@@ -60,7 +65,7 @@ class ApiTestleri(unittest.TestCase):
         self.assertEqual(p["cikisYuzde"], 85)
         self.assertEqual(set(p), {"nereden", "nereye", "toplamKm", "toplamDk", "sarjTutariTl", "cikis", "cikisYuzde",
                                   "cikisSaati", "varisSaati", "varisYuzde", "duraklar", "hava", "ornekVeri", "rota",
-                                  "surusDk", "fiyatBilgisi"})
+                                  "surusDk", "fiyatBilgisi", "gezi"})
         self.assertIs(p["ornekVeri"], True)
         self.assertEqual(p["nereden"], "İstanbul, Kadıköy")
         self.assertIsNone(p["sarjTutariTl"])
@@ -96,6 +101,27 @@ class ApiTestleri(unittest.TestCase):
         self.assertEqual(dk(a, 100, 20, 80), 18)                  # 30 kWh, 100 kW
         self.assertEqual(dk(a, 100, 80, 90), 10)                  # 5 kWh, 30 kW
         self.assertEqual(dk(a, 100, 20, 100, yavaslar=False), 24)  # AC: düz hesap
+
+    def test_gezi_duragi_bulunamazsa_ya_da_servis_yoksa_eklenmez(self):
+        p = self.plan().json()
+        gezi = [d for d in p["duraklar"] if d["tur"] == "gezi"]
+        self.assertEqual((p["gezi"], [d["id"] for d in gezi]), ("var", ["ChIJ-gezi-ornek"]))
+
+        def yok(*a):
+            raise main.ServisYok
+
+        for servis, durum in ((lambda *a: None, "bulunamadi"), (yok, "yok")):
+            main.app.dependency_overrides[main.gezi_servisi] = lambda: servis
+            p = self.plan().json()
+            self.assertEqual((p["gezi"], [d for d in p["duraklar"] if d["tur"] == "gezi"]), (durum, []))
+        self.assertNotIn("gezi", self.plan(gorulecekYerler=False).json())
+
+    def test_gezi_sapmasi_bataryadan_duser(self):
+        duz = self.plan(gorulecekYerler=False).json()
+        main.app.dependency_overrides[main.gezi_servisi] = lambda: lambda *a: YER | {"ek_km": 19.25}  # %5
+        # Yer iki şarj molası arasında: sapma ikinci molaya varışı düşürür.
+        varislar = lambda p: [d["sarj"]["baslangicYuzde"] for d in p["duraklar"] if d["tur"] == "sarj"]
+        self.assertEqual(varislar(self.plan().json()), [varislar(duz)[0], varislar(duz)[1] - 5])
 
     def test_saatler_surus_ve_mola_surelerinden(self):
         p = self.plan().json()
@@ -141,7 +167,8 @@ class ApiTestleri(unittest.TestCase):
         yanit = self.api.post("/rota-onizleme", json=govde)
         self.assertEqual(yanit.status_code, 200, yanit.text)
         p = yanit.json()
-        self.assertEqual(set(p), {"toplamKm", "surusDk", "sarjSayisi", "varisSaati", "rota", "fiyatBilgisi"})
+        self.assertEqual(set(p), {"toplamKm", "surusDk", "sarjSayisi", "varisSaati", "rota", "fiyatBilgisi",
+                                  "geziOnerisi"})
         self.assertEqual(p["fiyatBilgisi"], {"tabloBos": True, "toplam": 2, "bilinen": 0})
         self.assertAlmostEqual(p["toplamKm"], 579, delta=3)
         self.assertEqual((p["surusDk"], p["sarjSayisi"]), (360, 2))
@@ -209,7 +236,7 @@ class ApiTestleri(unittest.TestCase):
 
     def test_gorulecek_yer_istege_bagli(self):
         gezi = [d for d in self.plan().json()["duraklar"] if d["tur"] == "gezi"]
-        self.assertEqual([d["ad"] for d in gezi], ["[GÖRÜLECEK YER]"])
+        self.assertEqual([d["ad"] for d in gezi], ["Gezi yeri"])
         duraklar = self.plan(gorulecekYerler=False).json()["duraklar"]
         self.assertEqual({d["tur"] for d in duraklar}, {"sarj"})
 

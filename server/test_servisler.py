@@ -13,6 +13,7 @@ import main
 import sinir
 import ortak
 import tomtom_api
+import yol_ustu
 from test_main import ISTASYONLAR, TERCIHLER, UZUN_ROTA
 
 
@@ -32,6 +33,7 @@ class ServisTesti(unittest.TestCase):
         main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR
         main.app.dependency_overrides[main.hava_servisi] = lambda: lambda *a: 20.0  # gerçek hava sorulmaz
         main.app.dependency_overrides[main.sapma_servisi] = lambda: []
+        main.app.dependency_overrides[main.gezi_servisi] = lambda: lambda *a: None  # GeziTestleri'nde ayrıca
         self.addCleanup(main.app.dependency_overrides.clear)
         self.api = TestClient(main.app)
 
@@ -268,6 +270,53 @@ class PlanFiyatTestleri(ServisTesti):
         p = self.api.post("/plan", json=TERCIHLER).json()
         self.assertIsNone(p["sarjTutariTl"])
         self.assertTrue(all(d["sarj"]["fiyatTlKwh"] is None for d in p["duraklar"] if "sarj" in d))
+
+
+def _gezi_yeri(kimlik, tur, boylam, enlem=40.0):
+    return {"id": kimlik, "displayName": {"text": f"Yer {kimlik}"}, "types": [tur, "point_of_interest"],
+            "location": {"latitude": enlem, "longitude": boylam}}
+
+
+class GeziTestleri(ServisTesti):
+    """Rota 29.0 → 35.8; ortası 32.4."""
+
+    def ara(self, yerler, *sapmalar):
+        """sapmalar: sıralı adayların dakikası. Sahte rota servisi A → yer bacağına ekler."""
+        self.sahte_istek(lambda url, govde: {"places": yerler})
+        self.rota_cagrilari = []
+
+        def rota(noktalar):
+            self.rota_cagrilari.append(noktalar)
+            bacaklar = [(600.0, 5000.0)] * (len(noktalar) - 1)
+            for i, dk in enumerate(sapmalar):
+                bacaklar[5 * i] = (600.0 + dk * 60, 5000.0 + dk * 1000)
+            bacaklar[2::5] = [(0.0, 0.0)] * len(bacaklar[2::5])
+            return [(sn if i % 5 != 3 else 1200.0, m if i % 5 != 3 else 10000.0) for i, (sn, m) in enumerate(bacaklar)]
+
+        return yol_ustu.gezi(UZUN_ROTA, [rota])
+
+    def test_ortaya_en_yakin_ve_sapmasi_uygun_tek_istekle(self):
+        yerler = [_gezi_yeri("uzak", "museum", 33.0), _gezi_yeri("orta", "museum", 32.4),
+                  _gezi_yeri("yakin", "park", 32.6), _gezi_yeri("otel", "hotel", 32.4),
+                  _gezi_yeri("bastaki", "museum", 29.5)]
+        g = self.ara(yerler, 25, 12, 1)  # sıra: orta, yakin, uzak; ortadakinin sapması uzun
+        self.assertEqual((g["id"], g["sapmaDk"], g["geziDk"]), ("yakin", 12, 20))
+        self.assertAlmostEqual(g["ek_km"], 12)
+        self.assertEqual((len(self.istekler), len(self.rota_cagrilari)), (1, 1))
+        url, govde, basliklar = self.istekler[0]
+        self.assertEqual(basliklar["X-Goog-FieldMask"], "places.id,places.displayName,places.location,places.types")
+        self.assertLess(len(govde["searchAlongRouteParameters"]["polyline"]["encodedPolyline"]), 200)
+
+    def test_uygun_yoksa_none_anahtar_yoksa_servis_yok(self):
+        self.assertIsNone(self.ara([_gezi_yeri("orta", "museum", 32.4)], 21))
+        ortak.bellegi_bosalt()
+        self.assertIsNone(self.ara([]))
+        self.assertEqual(self.rota_cagrilari, [])
+        ortak.bellegi_bosalt()
+        os.environ.pop("GOOGLE_SERVER_KEY")
+        self.assertFalse(google_api.kullanilabilir())
+        with self.assertRaises(ortak.ServisYok):
+            yol_ustu.gezi(UZUN_ROTA, [])
 
 
 if __name__ == "__main__":

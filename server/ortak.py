@@ -77,6 +77,16 @@ def kotadan_al(ad: str, sinir: int, donem: str) -> None:
             json.dump(sayac, f)
 
 
+def kota_dolu(ad: str, sinir: int, donem: str) -> bool:
+    """Sayaca dokunmadan: bu dönemin hakkı bitti mi?"""
+    try:
+        with open(SAYAC_YOLU, encoding="utf-8") as f:
+            kayit = json.load(f).get(ad) or {}
+    except (OSError, ValueError):
+        return False
+    return kayit.get("donem") == datetime.now().strftime(donem) and kayit.get("adet", 0) >= sinir
+
+
 _bellek: dict = {}
 
 

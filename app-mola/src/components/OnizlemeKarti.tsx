@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { rotayiOnizle, sunucuVar } from '../api';
-import type { FiyatBilgisi, RotaOnizlemesi } from '../data/tipler';
+import type { RotaOnizlemesi } from '../data/tipler';
 import type { Arac } from '../lib/arac';
 import type { Tercihler } from '../state/plan';
 import { sureMetni } from '../lib/sure';
@@ -27,10 +27,10 @@ type Props = {
   yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde' | 'guc' | 'sarjHedefYuzde' | 'cikisGunu' | 'cikisSaati' | 'cikisTarihi'>;
   arac: Arac;
   rotaBulundu: (cizgi: string | undefined) => void; // harita aynı rotayı çizer
-  fiyatBulundu: (b: FiyatBilgisi | undefined) => void; // "En ucuz şarj" anahtarı buna göre
+  onizlemeBulundu: (o: RotaOnizlemesi) => void; // anahtarların alt yazıları buna göre
 };
 
-export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, fiyatBulundu }: Props) {
+export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, onizlemeBulundu }: Props) {
   const { nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde } = yolculuk;
   const secim = cikisCoz({ gun: yolculuk.cikisGunu, saat: yolculuk.cikisSaati, tarih: yolculuk.cikisTarihi });
   const cikis = 'iso' in secim ? secim.iso : undefined;
@@ -48,7 +48,7 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, fiyatBulundu }: Pro
           if (!guncel) return;
           setO(s);
           rotaBulundu(s?.rota?.cizgi);
-          if (s?.fiyatBilgisi) fiyatBulundu(s.fiyatBilgisi); // yazarken eskisi kalır: anahtar titremesin
+          if (s) onizlemeBulundu(s); // yazarken eskisi kalır: anahtar titremesin
         })
         .catch(() => {});
     }, 800);
@@ -56,7 +56,7 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, fiyatBulundu }: Pro
       guncel = false;
       clearTimeout(zaman);
     };
-  }, [nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde, cikis, gecerli, arac, rotaBulundu, fiyatBulundu]);
+  }, [nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde, cikis, gecerli, arac, rotaBulundu, onizlemeBulundu]);
 
   if (!o) return null;
   return (
