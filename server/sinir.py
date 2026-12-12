@@ -15,9 +15,10 @@ from starlette.responses import JSONResponse
 
 GENEL_DK = 60            # IP başına dakikada, bütün uçlar
 PLAN_DK = 10             # IP başına dakikada, /plan ve /rota-onizleme (ikisi ortak)
+PLAN_GUN = 60            # IP başına 24 saatte, /plan ve /rota-onizleme (ortak)
 GOOGLE_GUN = 100         # IP başına 24 saatte, aşağıdaki uçlar ortak
 PLAN_UCLARI = {"/plan", "/rota-onizleme"}
-GOOGLE_UCLARI = {"/adres-ara", "/yakindaki-yemek", "/tuvaletler", "/yer"}
+GOOGLE_UCLARI = {"/adres-ara", "/yakindaki-yemek", "/tuvaletler", "/yer", "/yakindaki-sarj", "/istasyona-rota"}
 EN_COK_KAYIT = 10_000    # bu kadar kayıt birikince boşalanlar silinir
 
 _istekler: dict[tuple[str, str], deque] = {}
@@ -32,6 +33,7 @@ def _kurallar(yol: str) -> list[tuple[str, int, int, str]]:
     kurallar = [("genel", GENEL_DK, 60, "Çok sık istek gönderdin. Bir dakika sonra tekrar dene.")]
     if yol in PLAN_UCLARI:
         kurallar.append(("plan", PLAN_DK, 60, "Bir dakikada çok fazla plan istedin. Biraz bekleyip tekrar dene."))
+        kurallar.append(("plan-gun", PLAN_GUN, 86400, "Bugünlük plan hakkın doldu. Yarın tekrar dene."))
     if yol in GOOGLE_UCLARI:
         kurallar.append(("google", GOOGLE_GUN, 86400, "Bugünlük yer arama hakkın doldu. Yarın tekrar dene."))
     return kurallar
@@ -42,7 +44,7 @@ def asildi(ip: str, yol: str, an: float | None = None) -> tuple[str, int] | None
     an = time.monotonic() if an is None else an
     with _kilit:
         if len(_istekler) > EN_COK_KAYIT:
-            for k in [k for k, v in _istekler.items() if v[-1] <= an - (86400 if k[0] == "google" else 60)]:
+            for k in [k for k, v in _istekler.items() if v[-1] <= an - (86400 if k[0] in ("google", "plan-gun") else 60)]:
                 del _istekler[k]
         sayilacak = []
         for ad, sinir, sure, mesaj in _kurallar(yol):

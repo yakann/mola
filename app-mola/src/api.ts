@@ -73,15 +73,15 @@ export const adresAra = async (metin: string, oturum: string): Promise<AdresOner
   (await sor<{ oneriler: AdresOnerisi[] }>('/adres-ara', { metin, oturum }))?.oneriler ?? [];
 
 // Önizleme süs değil ama şart da değil: alınamazsa kart gösterilmez.
-export const yakindakiYemek = async (rota: RotaCizgisi | undefined, sarjDa: boolean) =>
+export const yakindakiYemek = async (rota: (RotaCizgisi & { konumKm?: number }) | undefined, sarjDa: boolean) =>
   rota ? sor<YolUstuYaniti<YemekOnerisi>>('/yakindaki-yemek', { ...rota, sarjDa }) : null;
 
-export const yakindakiTuvaletler = async (rota: RotaCizgisi | undefined) =>
+export const yakindakiTuvaletler = async (rota: (RotaCizgisi & { konumKm?: number }) | undefined) =>
   rota ? sor<YolUstuYaniti<TuvaletYeri>>('/tuvaletler', rota) : null;
 
 // Sunucu aynı rotayı TomTom'a 15 dakikada en çok bir kez sorar.
-export const yolUyarilari = async (rota: RotaCizgisi) =>
-  (await sor<{ uyarilar: YolUyarisi[] }>('/yol-uyarilari', { cizgi: rota.cizgi }))?.uyarilar ?? [];
+export const yolUyarilari = async (rota: RotaCizgisi, konumKm: number) =>
+  (await sor<{ uyarilar: YolUyarisi[] }>('/yol-uyarilari', { cizgi: rota.cizgi, konumKm }))?.uyarilar ?? [];
 
 type SarjSorgusu = { konum?: Konum; nereden?: string; neredenYer?: Yer; bataryaYuzde: number; ara: string };
 const cift = (k: Konum) => [k.lat, k.lon];
@@ -124,7 +124,7 @@ export async function planiCikar(t: Tercihler, a: Arac): Promise<Plan> {
     }
     return ornekPlan(t);
   }
-  const yanit = await gonder('/plan', { ...t, cikis, arac: aracBilgisi(a) }).catch(() => {
+  const yanit = await gonder('/plan', { ...t, neredenKonum: t.neredenKonum && cift(t.neredenKonum), cikis, arac: aracBilgisi(a) }).catch(() => {
     throw new PlanHatasi('Bağlantı kurulamadı.', 'sunucu');
   });
   if (!yanit.ok) {

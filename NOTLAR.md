@@ -150,7 +150,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 6. ~~Çıkış saati~~ Eklendi (bkz. "Kalkış saati ve araç verisi").
 7. **Tuvalet temizlik bildirimleri:** Sunucuya ne zaman ve nasıl gönderilsin (hesap, kötüye kullanım, KVKK)?
 8. **Üst menü:** "Planla" ve "Aracım" eklendi (12 Aralık 2026, gece yolu teması). "Yolculuklarım" ekranı olmadığı için menüye konmadı. Bu ekran yapılacak mı?
-9. **IP sınırı dışında kalan Google uçları (12 Aralık 2026):** Görevdeki liste `/adres-ara`, `/yakindaki-yemek`, `/tuvaletler`, `/yer`. Ama `/plan`, `/rota-onizleme`, `/yakindaki-sarj` ve `/istasyona-rota` da Google'a gidiyor. Tek IP `/istasyona-rota` ile (dakikada 60) günlük 500 kotayı yaklaşık 9 dakikada bitirebilir. Öneri: bu uçlara da IP başına günlük sınır.
+9. ~~IP sınırı dışında kalan Google uçları~~ 12 Aralık 2026'da kapatıldı: Google'a giden bütün uçlar IP sınırında (bkz. "Sınırlar").
 10. **Google Console kotaları yeterli mi?** En dar olan SearchText günde 100: bir Tuvalet listesi 4 istek, yani günde yaklaşık 25 liste (bütün kullanıcılar). Tek IP bunu tek başına bitirebilir. ComputeRoutes 300, gerçek sapmayla yaklaşık 33–60 plana yeter. Kotalara dokunmadım; artırılsın mı?
 11. ~~Map ID~~ 12 Aralık 2026: Google Cloud'da "Mola" projesinde `mola-web` oluşturuldu (JavaScript, Vector): `1eadaadfa08213db23aa59d8`. `app-mola/.env` içine yazıldı; sunucuyla denendi, harita koyu açıldı. Yayın ortamında da `EXPO_PUBLIC_GOOGLE_MAP_ID` verilmeli. Özel stil bağlanmadı, koyu görünüm Google'ın varsayılanı.
 
@@ -364,7 +364,8 @@ Yolda → "Şarj" düğmesi `app/sarj.tsx` ekranını açar.
 |---|---|---|
 | IP başına, bütün uçlar | 60 istek/dk | `server/sinir.py` `GENEL_DK` |
 | IP başına, `/plan` + `/rota-onizleme` (ortak) | 10 istek/dk | `sinir.py` `PLAN_DK` |
-| IP başına, `/adres-ara` + `/yakindaki-yemek` + `/tuvaletler` + `/yer` (ortak) | 100 istek/24 saat | `sinir.py` `GOOGLE_GUN` |
+| IP başına, `/plan` + `/rota-onizleme` (ortak) | 60 istek/24 saat | `sinir.py` `PLAN_GUN` |
+| IP başına, `/adres-ara` + `/yakindaki-yemek` + `/tuvaletler` + `/yer` + `/yakindaki-sarj` + `/istasyona-rota` (ortak) | 100 istek/24 saat | `sinir.py` `GOOGLE_GUN` |
 | Güvenilen vekil (`X-Forwarded-For`) | boş = kapalı | `MOLA_GUVENILIR_VEKIL` (vekil IP'leri) |
 | CORS | liste ya da localhost | `MOLA_CORS` |
 | Google, sunucu toplamı | 500/gün | `GOOGLE_GUNLUK_SINIR` |
@@ -420,3 +421,34 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - Google haritası koyu renkte açıldı (sunucuyla; önce `DEMO_MAP_ID`, sonra `mola-web` kimliğiyle).
 - Telefon haritasındaki `userInterfaceStyle="dark"` **cihazda denenmedi**.
 - Önizleme aynı adrese yeniden yayınlandı. claude.ai çerçevesi içindeki açılışı görmedim.
+
+## Yolda canlı konum (12 Aralık 2026)
+
+### Yapılanlar
+- Yolda açıkken ön planda konum takibi (`src/lib/useKonumTakibi.ts`). Başka ekrana geçince durur, arka planda takip yok. İzin yalnızca planda rota çizgisi varsa istenir.
+- Hesaplar `src/lib/konum.ts` içinde, testleri `konum.test.ts`. Konum yalnızca bellekte; cihaza ve sunucu günlüğüne yazılmaz.
+- Canlı kalan km ve dakika, geçilen durağın atlanması, tahmini batarya, %15 uyarısı, "Rotadan çıktın" + "Yeniden planla", canlı ön ısıtma hatırlatması.
+- Acıktım, Tuvalet ve yol uyarısı `konumKm` gönderir. Liste, ekran açıldığı andaki km'ye göredir.
+- Yeniden planlamada `/plan` `neredenKonum` alır; `/plan` yanıtına `surusDk` (trafik payı dahil) eklendi.
+- "Şarj" ekranındaki batarya artık tahmini güncel değerle açılır.
+- Web'de `expo-location` takibi yerine tarayıcının `watchPosition`'ı kullanılır: expo'nun web kodu (58.0) kendi takip numarasını tarayıcınınkiyle eşleştiriyor, farklı numarada konum gelmiyor.
+
+### Varsayımlar ve görevden farklar
+- **Planlı şarj molası geçildiyse hedef yüzdeye kadar şarj edildi sayılır.** Aksi halde tahmin ilk moladan sonra anlamsız olurdu. Ekranda yazıyor. Şarj etmeden geçtiysen yüzdeyi elle gir.
+- İstasyona varınca (şarjdan önce) girilen yüzde planın hedefini ezer: şarjdan sonra tekrar girmek gerekir.
+- Düşük batarya uyarısında yedek yalnızca önümüzdeyse, moladan daha uzak değilse ve oraya %10 ile yetişiliyorsa yazılır. Yoksa Şarj ekranı bağlantısı çıkar.
+- Sırada mola yoksa aynı uyarı varış için de gösterilir.
+- Canlı varış saati, "Bu sefer geç" denmediyse moladan önceki gezi süresini de içerir.
+- Tahmin, sapmanın fazladan yolunu ve sonradan değişen havayı saymaz.
+
+### Bilinen sınırlar
+- Çıkıştan önce rotadan 500 m'den uzaktaysan da 60 sn sonra "Rotadan çıktın" kartı görünür.
+- Kayıtlı planda rota çizgisi yok: canlı takip çalışmaz.
+- `/rota-onizleme` de 60/gün plan hakkından yer: adres değiştirdikçe hak azalır.
+
+### Kontrol
+- `server`: 117 test, `app-mola`: 43 test ve typecheck geçiyor.
+- Web, sunucuyla, **sahte `navigator.geolocation`** ile (İstanbul → Antalya, gerçek istasyonlar): ilerleme, durak geçme, elle yüzde ve sarı uyarı, rotadan çıkış, yeniden planlama (422 ve başarılı), Acıktım'a `konumKm` gitmesi.
+- Ön ısıtma hatırlatmasının canlı hali ekranda görülmedi. Tuvalet'in `konumKm` göndermesi ekranda denenmedi. İzin reddi ayrıca denenmedi.
+- **Gerçek telefonda ve gerçek GPS ile denenmedi.**
+- Önizleme aynı adrese yeniden yayınlandı (sunucusuz örnek veri: canlı takip yok, "Konum kapalı" satırı görünür). Yerelde Yolda'ya kadar açıldı, konsol hatası yok; claude.ai çerçevesi içinde açılışı görmedim.

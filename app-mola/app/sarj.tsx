@@ -113,10 +113,10 @@ function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: SarjIstasyonu; 
 }
 
 export default function Sarj() {
-  const { tercihler, arac } = usePlan();
+  const { arac, batarya: tahmin } = usePlan();
   const konum = useKonum();
   const [elle, setElle] = useState<{ metin: string; yer?: Yer }>({ metin: '' });
-  const [batarya, setBatarya] = useState(String(tercihler.cikisYuzde));
+  const [batarya, setBatarya] = useState(String(Math.max(1, tahmin)));
   const [ara, setAra] = useState('');
   const [sonuc, setSonuc] = useState<SarjAramasi | { hata: string } | null>(null);
   const [secili, setSecili] = useState<SarjIstasyonu | null>(null);

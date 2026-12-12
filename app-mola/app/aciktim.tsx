@@ -65,12 +65,14 @@ function OneriKarti({ rota, o, gercek, acik, ac, sec }: KartProps) {
 }
 
 export default function Aciktim() {
-  const { plan, setAraMola } = usePlan();
+  const { plan, setAraMola, yol } = usePlan();
+  const [sorguKm] = useState(yol.km); // liste bu km'den ileriye sorulur
+  const rota = plan?.rota && { ...plan.rota, konumKm: sorguKm ?? 0 };
   const [sarjDa, setSarjDa] = useState<'evet' | 'hayir'>('evet');
   const [acikYer, setAcikYer] = useState<string | null>(null);
   const don = useYoldaDon();
   const evet = sarjDa === 'evet';
-  const liste = useYolUstu(() => yakindakiYemek(plan?.rota, evet), () => ornekYemekOnerileri(evet), `${sarjDa}:${plan?.rota?.cizgi}`);
+  const liste = useYolUstu(() => yakindakiYemek(rota, evet), () => ornekYemekOnerileri(evet), `${sarjDa}:${plan?.rota?.cizgi}`);
   if (!plan) return <Redirect href="/" />;
 
   const oneriler = liste?.yerler ?? [];
@@ -111,7 +113,7 @@ export default function Aciktim() {
             acik={acikYer === o.id}
             ac={() => setAcikYer(acikYer === o.id ? null : o.id)}
             sec={() => {
-              setAraMola(o);
+              setAraMola({ ...o, yolKm: (sorguKm ?? 0) + o.ileriKm });
               don();
             }}
           />
@@ -120,7 +122,7 @@ export default function Aciktim() {
 
       {liste ? (
         <Yazi style={{ fontSize: 13, color: renk.soluk }}>
-          {liste.gercek ? 'Google Maps · uzaklıklar çıkış noktasından, sapma süreleri tahmini.' : 'Örnek öneriler: gerçek yerler şu an alınamıyor.'}
+          {liste.gercek ? `Google Maps · uzaklıklar ${sorguKm == null ? 'çıkış noktasından' : 'bulunduğun yerden'}, sapma süreleri tahmini.` : 'Örnek öneriler: gerçek yerler şu an alınamıyor.'}
         </Yazi>
       ) : null}
     </KoyuEkran>

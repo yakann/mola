@@ -1,6 +1,7 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Plan, Yer, YemekOnerisi } from '../data/tipler';
+import type { Konum, Plan, Yer, YemekOnerisi } from '../data/tipler';
+import { YOL_BOS, bataryaTahmini, yolGuncelle, type ElleYuzde, type YolDurumu } from '../lib/konum';
 import { ORNEK_ARAC, kayittanArac, type Arac } from '../lib/arac';
 import { kayittanPlan, type KayitliPlan } from '../lib/kayit';
 import type { CikisGunu } from '../lib/cikis';
@@ -17,6 +18,7 @@ export type Tercihler = {
   nereden: string;
   nereye: string;
   neredenYer?: Yer; // adres önerisinden seçildiyse
+  neredenKonum?: Konum; // yalnızca yolda yeniden planlarken; saklanmaz
   nereyeYer?: Yer;
   yemek: boolean;
   yemekYeri: YemekYeri;
@@ -45,6 +47,8 @@ const varsayilan: Tercihler = {
   cikisTarihi: '',
 };
 
+export type AraMola = YemekOnerisi & { yolKm: number }; // yolKm: çıkıştan itibaren
+
 type Durum = {
   tercihler: Tercihler;
   guncelle: (degisiklik: Partial<Tercihler>) => void;
@@ -54,8 +58,14 @@ type Durum = {
   setPlan: (p: Plan | null) => void;
   kayitli: KayitliPlan | null; // en son çıkarılan plan
   kayitliPlaniAc: () => void;
-  araMola: YemekOnerisi | null; // yolda "Acıktım" ile seçilen yer
-  setAraMola: (y: YemekOnerisi | null) => void;
+  araMola: AraMola | null; // yolda "Acıktım" ile seçilen yer
+  setAraMola: (y: AraMola | null) => void;
+  yol: YolDurumu; // canlı konum; yalnızca bellekte
+  konumGeldi: (nokta: Konum, cizgi: Konum[]) => void;
+  setElleYuzde: (yuzde: number | null) => void; // yolda elle girilen batarya
+  elleGirildi: boolean;
+  batarya: number; // tahmini, yüzde
+  menzilKm: number; // plandaki tüketimle %100 batarya
 };
 
 const PlanContext = createContext<Durum | null>(null);
@@ -63,7 +73,19 @@ const PlanContext = createContext<Durum | null>(null);
 export function PlanProvider({ children }: { children: ReactNode }) {
   const [tercihler, setTercihler] = useState<Tercihler>(varsayilan);
   const [plan, planiYaz] = useState<Plan | null>(null);
-  const [araMola, setAraMola] = useState<YemekOnerisi | null>(null);
+  const [araMola, setAraMola] = useState<AraMola | null>(null);
+  const [yol, setYol] = useState<YolDurumu>(YOL_BOS);
+  const [elle, setElle] = useState<ElleYuzde | null>(null);
+  const yoluSifirla = () => {
+    setYol(YOL_BOS);
+    setElle(null);
+  };
+  const konumGeldi = useCallback((nokta: Konum, cizgi: Konum[]) => setYol((y) => yolGuncelle(y, nokta, cizgi, Date.now())), []);
+  // Konumdan önce girilen yüzde, ilk konumun km'sine bağlanır.
+  useEffect(() => {
+    if (yol.km != null) setElle((e) => (e && e.km == null ? { ...e, km: yol.km } : e));
+  }, [yol.km]);
+  const setElleYuzde = (yuzde: number | null) => setElle(yuzde == null ? null : { yuzde, km: yol.km });
   const [kayitli, setKayitli] = useState<KayitliPlan | null>(null);
   useEffect(() => {
     AsyncStorage.getItem(PLAN_ANAHTARI)
@@ -73,6 +95,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   const setPlan = (p: Plan | null) => {
     planiYaz(p);
     setAraMola(null); // yeni plan, eski ara molayı geçersiz kılar
+    yoluSifirla();
     if (p) {
       // Rota çizgisi Google'dan gelmiş olabilir: cihaza kaydedilmez.
       const k = { plan: { ...p, rota: undefined }, tercihler };
@@ -85,6 +108,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     setTercihler((t) => ({ ...t, ...kayitli.tercihler }));
     planiYaz(kayitli.plan);
     setAraMola(null);
+    yoluSifirla();
   };
   const [arac, aracYaz] = useState<Arac>(ORNEK_ARAC);
   const secildi = useRef(false);
@@ -102,8 +126,14 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     AsyncStorage.setItem(ARAC_ANAHTARI, JSON.stringify(a)).catch(() => {});
   };
   const guncelle = (d: Partial<Tercihler>) => setTercihler((t) => ({ ...t, ...d }));
+  const menzilKm = plan?.hava?.menzilKm ?? (arac.bataryaKwh / arac.tuketimKwh100) * 100;
+  const batarya = plan ? bataryaTahmini(plan, elle, yol.km, menzilKm) : tercihler.cikisYuzde;
   return (
-    <PlanContext.Provider value={{ tercihler, guncelle, arac, setArac, plan, setPlan, kayitli, kayitliPlaniAc, araMola, setAraMola }}>{children}</PlanContext.Provider>
+    <PlanContext.Provider
+      value={{ tercihler, guncelle, arac, setArac, plan, setPlan, kayitli, kayitliPlaniAc, araMola, setAraMola, yol, konumGeldi, setElleYuzde, elleGirildi: !!elle, batarya, menzilKm }}
+    >
+      {children}
+    </PlanContext.Provider>
   );
 }
 

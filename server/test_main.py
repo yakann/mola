@@ -59,11 +59,18 @@ class ApiTestleri(unittest.TestCase):
         p = yanit.json()
         self.assertEqual(p["cikisYuzde"], 85)
         self.assertEqual(set(p), {"nereden", "nereye", "toplamKm", "toplamDk", "sarjTutariTl", "cikis", "cikisYuzde",
-                                  "cikisSaati", "varisSaati", "varisYuzde", "duraklar", "hava", "ornekVeri", "rota"})
+                                  "cikisSaati", "varisSaati", "varisYuzde", "duraklar", "hava", "ornekVeri", "rota",
+                                  "surusDk"})
         self.assertIs(p["ornekVeri"], True)
         self.assertEqual(p["nereden"], "İstanbul, Kadıköy")
         self.assertIsNone(p["sarjTutariTl"])
         self.assertAlmostEqual(p["toplamKm"], 579, delta=3)
+
+    def test_yeniden_plan_o_anki_noktadan(self):
+        yanit = self.plan(nereden="Bulunduğun konum", neredenKonum=[40.0, 30.0])
+        self.assertEqual(yanit.status_code, 200, yanit.text)
+        self.assertEqual(self.rota_istekleri[0][0], (40.0, 30.0))
+        self.assertEqual(self.plan(neredenKonum=[52.0, 13.0]).status_code, 422)
 
     def test_saatler_surus_ve_mola_surelerinden(self):
         p = self.plan().json()

@@ -43,6 +43,7 @@ export type Plan = {
   nereye: string;
   toplamKm: number | null;
   toplamDk: number | null; // molalar dahil
+  surusDk?: number; // molasız, trafik payı dahil; örnek veride yok
   cikisSaati: string; // "08:00"
   cikis?: string; // çıkış anı, ISO; eski kayıtlı planda yok
   // sicaklikC null: bilinmiyor (örnek veri ya da hava servisi yok).

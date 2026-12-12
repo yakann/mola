@@ -63,11 +63,12 @@ function YerKarti({ rota, y, bildirim, gercek, acik, ac }: KartProps) {
 }
 
 export default function Tuvalet() {
-  const { plan } = usePlan();
+  const { plan, yol } = usePlan();
+  const [sorguKm] = useState(yol.km); // dakikalar bu km'den itibaren
   const [bildirimler, setBildirimler] = useState<Record<string, TemizlikBildirimi>>({});
   const [gonderilen, setGonderilen] = useState<Temizlik | null>(null);
   const [acikYer, setAcikYer] = useState<string | null>(null);
-  const liste = useYolUstu(() => yakindakiTuvaletler(plan?.rota), ornekTuvaletler, `${plan?.rota?.cizgi}`);
+  const liste = useYolUstu(() => yakindakiTuvaletler(plan?.rota && { ...plan.rota, konumKm: sorguKm ?? 0 }), ornekTuvaletler, `${plan?.rota?.cizgi}`);
   useEffect(() => {
     AsyncStorage.getItem(BILDIRIM_ANAHTARI)
       .then((m) => setBildirimler((b) => ({ ...kayittanBildirimler(m), ...b })))
@@ -75,7 +76,7 @@ export default function Tuvalet() {
   }, []);
   if (!plan) return <Redirect href="/" />;
   const yerler = ondekiTuvaletler(liste?.yerler ?? []);
-  // Konum yok: "son durduğun yer" şimdilik listedeki ilk yer.
+  // Nerede durulduğu bilinmiyor: "son durduğun yer" şimdilik listedeki ilk yer.
   const son = yerler[0];
 
   // Yalnızca cihazda saklanır; sunucuya gönderilmez.
@@ -137,7 +138,7 @@ export default function Tuvalet() {
       ) : null}
 
       <Yazi style={{ fontSize: 13, color: renk.soluk }}>
-        Süreler tahminidir.{liste?.gercek ? ' Süreler çıkış noktasından. Google Maps' : liste ? ' Örnek liste ve örnek bildirimler: gerçek yerler şu an alınamıyor.' : ''}
+        Süreler tahminidir.{liste?.gercek ? ` Süreler ${sorguKm == null ? 'çıkış noktasından' : 'bulunduğun yerden'}. Google Maps` : liste ? ' Örnek liste ve örnek bildirimler: gerçek yerler şu an alınamıyor.' : ''}
       </Yazi>
     </KoyuEkran>
   );

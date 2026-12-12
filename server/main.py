@@ -87,6 +87,15 @@ PlaceId = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{10,300}$")]  # Google ad
 Oturum = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{8,36}$")]
 
 
+# Türkiye ve yakın çevresi; dışındaki koordinat 422.
+ENLEM_ARALIGI = (34.0, 44.0)
+BOYLAM_ARALIGI = (24.0, 47.0)
+EN_COK_CIZGI_NOKTASI = 10_000  # 500 m'de bir noktayla ~5.000 km
+Enlem = Annotated[float, Field(ge=ENLEM_ARALIGI[0], le=ENLEM_ARALIGI[1])]
+Boylam = Annotated[float, Field(ge=BOYLAM_ARALIGI[0], le=BOYLAM_ARALIGI[1])]
+Nokta = tuple[Enlem, Boylam]
+
+
 class Yer(BaseModel):
     """Adres önerisinden seçilen yer."""
     placeId: PlaceId
@@ -98,6 +107,7 @@ class Yolculuk(BaseModel):
     nereye: str = Field(min_length=1, max_length=200)
     neredenYer: Optional[Yer] = None
     nereyeYer: Optional[Yer] = None
+    neredenKonum: Optional[Nokta] = None  # yolda yeniden planlama; saklanmaz, günlüğe yazılmaz
     arac: Optional[Arac] = None
     cikisYuzde: int = Field(default=CIKIS_YUZDE, ge=1, le=100)
     cikis: Optional[datetime] = None  # ISO 8601; dilimsizse Türkiye saati. Yoksa "şimdi".
@@ -110,15 +120,6 @@ class Tercihler(Yolculuk):
     dinlenme: bool
     enUcuzSarj: bool  # yalnızca fiyatı bilinen istasyonlar arasında etkili
     gorulecekYerler: bool
-
-
-# Türkiye ve yakın çevresi; dışındaki koordinat 422.
-ENLEM_ARALIGI = (34.0, 44.0)
-BOYLAM_ARALIGI = (24.0, 47.0)
-EN_COK_CIZGI_NOKTASI = 10_000  # 500 m'de bir noktayla ~5.000 km
-Enlem = Annotated[float, Field(ge=ENLEM_ARALIGI[0], le=ENLEM_ARALIGI[1])]
-Boylam = Annotated[float, Field(ge=BOYLAM_ARALIGI[0], le=BOYLAM_ARALIGI[1])]
-Nokta = tuple[Enlem, Boylam]
 
 
 class KoridorIstegi(BaseModel):
@@ -452,8 +453,8 @@ def _yer_konumu(yer: Optional[Yer]) -> Optional[tuple[float, float]]:
 
 def _uclar(t: Yolculuk, liste: list[dict]) -> list:
     uclar = []
-    for metin, yer in ((t.nereden, t.neredenYer), (t.nereye, t.nereyeYer)):
-        konum = _yer_konumu(yer) or konum_bul(metin, liste)
+    for metin, yer, nokta in ((t.nereden, t.neredenYer, t.neredenKonum), (t.nereye, t.nereyeYer, None)):
+        konum = nokta or _yer_konumu(yer) or konum_bul(metin, liste)
         if konum is None:
             raise HTTPException(422, f"\"{metin}\" bulunamadı. İl ya da \"il, ilçe\" olarak yaz.")
         uclar.append(konum)
@@ -503,7 +504,7 @@ async def gecersiz_istek(_: Request, hata: RequestValidationError):
     ilk = hata.errors()[0]
     yer = [str(p) for p in ilk.get("loc", ()) if p != "body"]
     if ilk.get("type") in ("greater_than_equal", "less_than_equal") and \
-            {"konum", "rota", "baslangic", "bitis"} & set(yer):
+            {"konum", "neredenKonum", "rota", "baslangic", "bitis"} & set(yer):
         return JSONResponse({"detail": "Konum Türkiye ve yakın çevresi dışında."}, 422)
     return JSONResponse({"detail": f"İstek geçersiz: {'.'.join(yer) or 'gövde'}."}, 422)
 
@@ -549,6 +550,7 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
             "yakinIstasyonlar": _yakin_istasyonlar(uclar[0], hesap.uygun_soketli(liste, arac.soket)),
         })
     p["rota"] = _rota_cizgisi(rota, surus_sn)
+    p["surusDk"] = round(surus_dk)  # trafik payı dahil: uygulama canlı kalan süreyi bundan hesaplar
     for d in p["duraklar"]:
         d.setdefault("konum", _rotada(rota, d["yolKm"]))
     return p

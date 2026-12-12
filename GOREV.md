@@ -1,31 +1,33 @@
-# Claude Code için görev: tasarım güncellemesini koda aktar (9 Aralık 2026)
+# Görev: Yolda canlı konum + açıkta kalan Google uçları (yapılacaklar listesi 6, karar 9)
 
-Önce CLAUDE.md'yi, NOTLAR.md'yi ve güncel tasarımı oku: https://claude.ai/artifact/J97TeJcghNA1rZwoBoym8K
-Tasarımda 7 ekran var: Planla (web), Özet (web), Yolda, Acıktım, Tuvalet, Araç seçimi, Durum ekranları.
-Önceki görevlerin (EPDK, Expo kurulumu, Acıktım, Tuvalet, sunucu, araç seçimi) hepsi yapıldı; bu görev tasarımdaki yenilikleri ekliyor.
-
-Sırayla:
-
-1. **Saat bilgisi (sunucu + Özet).** Bu, en önemli eksik.
-   - `server/main.py`: `/plan` yanıtına çıkış saati, tahmini varış saati ve her durak için tahmini varış saati ekle. Sürüş süresini OSRM yanıtındaki `duration` alanından al; mola sürelerini (şarj, gezi) ekle. `toplamDk` doldurulsun. Saatler "tahmini"dir; arayüzde öyle yazılsın.
-   - Özet ekranı: üstte "Çıkış / Tahmini varış / Yol" üçlüsü; mola listesi solda saat sütunu olan bir zaman çizelgesi (çıkış satırı, molalar, varış satırı). Altta: "Saatler trafik ve şarj hızına göre değişebilir; yolda güncellenir."
-2. **Yedek istasyon.**
-   - `Plan` biçimine (`app-mola/src/data/tipler.ts` ve sunucu) her şarj durağı için isteğe bağlı `yedek` alanı ekle: ad, yoldaki km farkı ("9 km sonra" / "14 km önce"), DC kW.
-   - Sunucu: aynı koridorda, seçilen istasyondan önceki ya da sonraki en yakın uygun istasyonu seç; batarya buna da yetmiyorsa yedek gösterme.
-   - Özet'te tabelanın altında, Yolda'da sonraki mola tabelasının içinde tek satır: "Yedek: [ad], 9 km sonra · 120 kW".
-3. **Planla: rota önizleme kartı.** Haritanın sol altında kart: km, molasız sürüş süresi, "Bu araçla tahminen N şarj molası gerekiyor". Gerekirse sunucuya hafif bir `/rota-onizleme` ucu ekle (OSRM süresi + kaba şarj sayısı).
-4. **Yolda.** Sonraki mola tabelasına "· varış 10:40" gibi saat; yedek satırı; batarya metni "molada tahmini %41". Yol çalışması uyarısı ve Tuvalet düğmesi zaten var, tasarımla görsel olarak eşleştir.
-5. **Acıktım.** Başlık "Acıktım", sağda "önümüzdeki 40 dk". Her öneride puan ve kapanış saati satırı ("★ [PUAN] · 23:00'e kadar açık"; örnek veride yer tutucu). "2. molayı atlarsın" → "2. molayı atlayabilirsin"; öneri metni "gerek kalmayabilir".
-6. **Tuvalet.** Her yerde temizlik rozeti ("Temiz · 2 sa önce bildirildi" / "Henüz bildirim yok"). Şarj olan yerde altta yeşil şerit ("Şarj da var · 10 dk eklenebilir"). En altta "Son durduğun yer nasıldı?" + Temiz / İdare eder / Kullanılmaz; şimdilik bildirimi cihazda sakla, sunucuya gönderme.
-7. **Araç seçimi.** Tasarıma yaklaştır: arama kutusu, markaya göre gruplar, seçili sürüm vurgulu, "Listede yok mu? Elle gir" açılır bölümü, altta "Bu aracı kullan".
-8. **Durum ekranları.** Uygulamada bu dört durumu tasarımdaki gibi göster: plan hesaplanıyor; bu şarjla ilk molaya yetmiyor (Şarjı güncelle / Yakın istasyonlar); şarj molası gerekmiyor; sunucuya ulaşılamadı (Tekrar dene / Kayıtlı plan).
-9. **Kontrol.** Testler, typecheck, web'de 1280 ve 390 genişlikte tüm akış. Konsol hatası kalmasın.
-10. **Kayıt ve yayın.** Her adımda commit; NOTLAR.md'ye ne yapıldığını ve "Karar bekleyenler"i yaz; önizlemeyi yeniden üret ve yayınla; en sonda `git push`.
+Önce CLAUDE.md ve NOTLAR.md'yi oku. Tasarım: https://claude.ai/artifact/J97TeJcghNA1rZwoBoym8K (Telefon · yolda).
 
 ## Kurallar
-- Ücretli bir servise üye olma, ödeme bilgisi girme, yeni hesap açma.
-- API anahtarı yoksa örnek veriyle devam et; anahtarı koda yazma, yalnızca `.env`.
-- Operatör sitelerinden veri kazıma. EPDK'yı tekrar çağırma; `server/data/` önbelleğini kullan (laptopta yoksa yalnızca BİR kez çek).
-- Yer tutucuları ([TESİS ADI], ₺[FİYAT], [PUAN]) gerçek veri gibi doldurma; puan ve açılış saati için veri uydurma.
-- Batarya ve saat konusunda tutucu dil: "tahmini", "atlayabilirsin"; "kesin varırsın" yok.
-- Benim kararımı gerektiren şeyleri NOTLAR.md'de "Karar bekleyenler" başlığına yaz, sonra başka işe geç.
+- Menzilde temkinli: varışta %10–15 pay, "kesin varırsın" yok, batarya hep "tahmini".
+- **Konum telefonda kalır.** Sunucuya yalnızca kullanıcı bir şey istediğinde (Acıktım, Tuvalet, Şarj, yeniden planla) ve yalnızca rota üzerindeki km (`konumKm`) ya da o anki nokta gider. Konum günlüğe ve diske yazılmaz.
+- Uydurma değer yok.
+
+## A. Karar 9: Google'a giden bütün uçlar IP sınırında
+- `/yakindaki-sarj` ve `/istasyona-rota` da `sinir.py` `GOOGLE_GUN` kovasına girsin (IP başına günde 100, ortak).
+- `/plan` ve `/rota-onizleme` için dakika sınırına ek olarak IP başına günde 60.
+- Sınırlar tablosunu (NOTLAR.md) güncelle, testlerini yaz. Karar 9'u kapat.
+
+## B. Yolda canlı konum
+1. **Konum izni ve takip** (`expo-location`, Şarj ekranında zaten var): Yolda ekranı açılınca izin iste. İzin varsa ön planda `watchPositionAsync` (yaklaşık 10 sn ya da 100 m'de bir, `Balanced`). Ekrandan çıkınca durdur. Arka plan takibi yok.
+   - İzin yoksa ya da konum gelmiyorsa bugünkü davranış sürer (plan değerleri) ve küçük bir satır: "Konum kapalı: değerler plana göre."
+2. **Rota üzerindeki yer:** Planın rota çizgisi oturum boyunca bellekte duruyor (cihaza kaydedilmiyor; böyle kalsın). Konumu çizgiye izdüşür, `konumKm` hesapla. Saf fonksiyon olarak `src/lib/konum.ts` içine yaz, birim testleri olsun (düz çizgi, kıvrım, rotanın başı/sonu, sıçrayan GPS).
+   - Geri gitmeyi engelle: `konumKm` ancak 300 m'den fazla geriye düşerse geriye alınsın (GPS titremesi).
+3. **Sonraki mola tabelası:** kalan km = durak km − `konumKm`; kalan dakika = kalan km için plandaki ortalama hız (rota süresi / rota km, trafik payı dahil); varış saati = şimdi + kalan dk. Geçilen durak (konumKm > durak km + 1) otomatik "geçildi" sayılsın, sıradaki gösterilsin.
+4. **Batarya tahmini:** çıkış yüzdesi (ya da kullanıcının elle girdiği son yüzde ve o anki konumKm) − aradaki km × plan tüketimi (soğuk/ılık dahil) / batarya. "Molada tahmini %X" de buna göre. Elle giriş her zaman önceliklidir ve yeni başlangıç noktası olur.
+   - Tahmin, molaya varışta %15'in altına inerse tabela altında sarı uyarı: "Tahmine göre molaya %[X] ile varırsın. Yedek: [YEDEK ADI], [KM] km." Yedek yoksa en yakın DC istasyonu için Şarj ekranına bağlantı.
+5. **Rotadan çıkış:** konum çizgiye 500 m'den uzak ve bu 60 sn sürüyorsa: "Rotadan çıktın" kartı + "Yeniden planla" düğmesi (o anki konumdan, aynı tercihlerle `/plan`; çıkış yüzdesi = güncel tahmin). Otomatik yeniden planlama yok (kota).
+6. **Yol üstü istekleri:** Acıktım, Tuvalet ve yol uyarısı isteği artık `konumKm` olarak canlı değeri göndersin (sunucu zaten destekliyor). Yol uyarısı ve öneri listelerindeki dakikalar böylece "önümüzdeki" olur.
+7. **Ön ısıtma hatırlatması:** Planlı şarj molasına tahmini 20 dk kala Yolda ekranında tek satırlık uyarı (bugün plan saatine göre; artık canlı kalan dakikaya göre).
+
+## C. Deneme
+- Web'de konum taklidiyle (tarayıcı geliştirici araçları > Sensors ya da testte taklit servis) İstanbul → Antalya planında: ilerleme, durak geçme, düşük batarya uyarısı, rotadan çıkış.
+- Gerçek telefonda denenmediyse NOTLAR'a açıkça yaz.
+
+## Bitirince
+- `npm --prefix app-mola test`, `npm --prefix app-mola run typecheck`, `cd server && python -m unittest`.
+- Önizlemeyi yeniden üret ve yayınla, NOTLAR.md güncelle, commit at, push et.

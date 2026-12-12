@@ -41,6 +41,20 @@ class SinirTestleri(unittest.TestCase):
             self.assertIsNone(sinir.asildi("2.2.2.2", yol, son))     # başka IP etkilenmez
             self.assertIsNone(sinir.asildi("1.1.1.1", yol, son + sure))  # süre dolunca açılır
 
+    def test_plan_gunde_60_ortak(self):
+        for n in range(sinir.PLAN_GUN):
+            self.assertIsNone(sinir.asildi("1.1.1.1", ["/plan", "/rota-onizleme"][n % 2], n * 61))
+        an = sinir.PLAN_GUN * 61
+        self.assertIn("Yarın", sinir.asildi("1.1.1.1", "/plan", an)[0])
+        self.assertIsNone(sinir.asildi("2.2.2.2", "/plan", an))
+        self.assertIsNone(sinir.asildi("1.1.1.1", "/plan", 86400))
+
+    def test_sarj_uclari_google_kovasinda(self):
+        for n in range(sinir.GOOGLE_GUN):
+            sinir.asildi("1.1.1.1", ["/yakindaki-sarj", "/istasyona-rota"][n % 2], n * 61)
+        for yol in ("/yakindaki-sarj", "/istasyona-rota", "/yer"):
+            self.assertIsNotNone(sinir.asildi("1.1.1.1", yol, sinir.GOOGLE_GUN * 61), yol)
+
     def test_google_uclari_ortak_sayilir(self):
         for n in range(sinir.GOOGLE_GUN):
             sinir.asildi("1.1.1.1", ["/adres-ara", "/tuvaletler"][n % 2], n * 61)
