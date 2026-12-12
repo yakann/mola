@@ -50,6 +50,25 @@ def rota(bas, son) -> tuple[list, float]:
         raise ServisYok from None
 
 
+def bacaklar(noktalar: list) -> list[tuple[float, float]]:
+    """Ara noktalı rotanın bacakları: (sn, m). "dur" işaretli nokta istasyondur: araç yolun
+    o tarafında durur. "yon" rota noktasının gidiş yönü (sideOfRoad ile birlikte verilemez)."""
+    def nokta(n):
+        konum = {"latLng": {"latitude": n["lat"], "longitude": n["lon"]}}
+        if n.get("yon") is not None:
+            konum["heading"] = n["yon"]
+        return {"location": konum} | ({"vehicleStopover": True, "sideOfRoad": True} if n.get("dur") else {})
+
+    yanit = _google(ROTA_URL, "routes.legs.duration,routes.legs.distanceMeters",
+                    {"origin": nokta(noktalar[0]), "destination": nokta(noktalar[-1]),
+                     "intermediates": [nokta(n) for n in noktalar[1:-1]], "travelMode": "DRIVE"})
+    try:
+        return [(float(b.get("duration", "0s").rstrip("s")), b.get("distanceMeters", 0))
+                for b in yanit["routes"][0]["legs"]]
+    except (KeyError, IndexError, ValueError):
+        raise ServisYok from None
+
+
 def adres_oner(metin: str, oturum: str) -> list[dict]:
     yanit = _google(f"{PLACES}:autocomplete", None,
                     {"input": metin, "sessionToken": oturum, "includedRegionCodes": ["tr"], "languageCode": "tr"})

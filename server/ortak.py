@@ -69,16 +69,31 @@ def kotadan_al(ad: str, sinir: int, donem: str) -> None:
 _bellek: dict = {}
 
 
-def bellekten(anahtar, sure_sn: float, uret):
-    """uret() sonucunu sure_sn boyunca bellekte tutar. Hata saklanmaz."""
-    an = time.monotonic()
+def bellekte(anahtar):
+    """Süresi dolmamış kayıt; yoksa None."""
+    kayit = _kayit(anahtar)
+    return kayit[1] if kayit else None
+
+
+def _kayit(anahtar):
     kayit = _bellek.get(anahtar)
-    if kayit and kayit[0] > an:
-        return kayit[1]
-    deger = uret()
+    return kayit if kayit and kayit[0] > time.monotonic() else None
+
+
+def bellege(anahtar, sure_sn: float, deger) -> None:
+    an = time.monotonic()
     for k in [k for k, v in list(_bellek.items()) if v[0] <= an]:
         _bellek.pop(k, None)
     _bellek[anahtar] = (an + sure_sn, deger)
+
+
+def bellekten(anahtar, sure_sn: float, uret):
+    """uret() sonucunu sure_sn boyunca bellekte tutar. Hata saklanmaz."""
+    kayit = _kayit(anahtar)
+    if kayit:
+        return kayit[1]  # None da bir sonuçtur (ör. alınamayan trafik bilgisi)
+    deger = uret()
+    bellege(anahtar, sure_sn, deger)
     return deger
 
 

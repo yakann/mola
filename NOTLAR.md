@@ -114,7 +114,7 @@ Depo bu oturumda açıldı (`main`). Her adım ayrı commit: `git log --oneline`
 - Web: İstanbul, Kadıköy → Antalya, Kaleiçi: Planla → Özet → Yola çık; 664 km, 3 şarj molası, varışta tahmini %44. Yolda ekranı telefon genişliğinde bakıldı, konsolda hata yok. Bilinmeyen yer hata mesajı veriyor. Rota OSRM demo sunucusundan.
 
 ### Sunucuda eksikler
-- Sapma kuş uçuşu: karşı yöndeki ya da otoyoldan çıkış gerektiren istasyon seçilebilir.
+- ~~Sapma kuş uçuşu~~ 12 Aralık 2026'da şarj durakları için gerçek sapma eklendi (bkz. "Karşı şeritteki istasyon").
 - "En ucuz şarj" ve "Dinlenme tesisi" seçimleri planı etkilemiyor.
 
 ## Araç seçimi (2026-12-04)
@@ -222,7 +222,7 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 - `POST /yakindaki-yemek` (önümüzdeki 40 dk, açık restoranlar) ve `POST /tuvaletler` (60 dk; akaryakıt, dinlenme tesisi, cami, AVM): Places Text Search (New) + rota boyunca arama. Google'a yalnızca rotanın önümüzdeki parçası gider.
 - İlk listede yalnızca ad, konum, tür. "Açık mı" yemekte arama süzgeci (`openNow`) olarak veriliyor; alan olarak istemek bütün aramayı pahalı fiyat sınıfına taşırdı. Tuvalette süzgeç yok: cami ve istasyonların çoğunda saat bilgisi eksik, hepsi elenirdi.
 - Puan, yorum sayısı ve açılış saati yalnızca kullanıcı bir yeri açınca (`POST /yer`).
-- Sapma süresi kendi hesabımız: rotaya kuş uçuşu uzaklık × 2 × 1,3, 40 km/sa. Karşı yöndeki yer "rota üstünde" görünebilir.
+- Listedeki sapma süresi kendi hesabımız: rotaya kuş uçuşu uzaklık × 2 × 1,3, 40 km/sa; "~" ile yazılır. Karşı yöndeki yer listede "rota üstünde" görünebilir; yer açılınca gerçek sapma sorulur.
 - "Yanında şarj var" EPDK verisinden: yemekte 500 m, tuvalette 300 m içinde DC istasyon.
 - Aynı rota 10 dk bellekte. Anahtar yoksa, günlük sınır dolunca ya da Google cevap vermezse uygulama örnek listeyi gösterip bunu yazar.
 - Konum olmadığı için uzaklık ve dakikalar çıkış noktasından.
@@ -239,20 +239,23 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 - Fiyat yalnızca sayı ve tarih birlikte doluysa gösterilir; yoksa arayüz ₺[FİYAT] yazar. Bütün molaların fiyatı biliniyorsa Özet toplam tutarı da gösterir.
 - Planlar DC şarj kullanıyor; `acTlKwh` şimdilik gösterilmiyor. Sunucu dosyayı her istekte okur; yeniden başlatmak gerekmez.
 
-### F. Google istek sayısı (ölçüldü, 10 Aralık 2026)
+### F. Google istek sayısı (12 Aralık 2026'da yeniden ölçüldü)
 İstanbul Kadıköy → Antalya Kaleiçi, sunucu sayacıyla:
 
 | Adım | Google isteği |
 |---|---|
 | İki adresi yazmak (3 + 3 öneri isteği) | 6 |
 | Rota önizlemesi (2 adres koordinatı + 1 rota) | 3 |
-| Plan (rota ve adresler bellekten) | 0 |
+| Plan, gerçek sapma (örnek araç, 4 şarj durağı; rota bellekten) | 4 |
+| Plan, gerçek sapma (küçük batarya, 10 şarj durağı): sınır | 8 |
 | Acıktım ("Evet" ve "Sadece yemek" arasında geçiş dahil) | 1 |
-| Bir yeri açmak (puan, saat) | 1 |
+| Bir yeri açmak (puan, saat 1 + gerçek sapma 2) | 3 |
 | Tuvalet (4 yer türü) | 4 |
 
-- **Bir plan + bir Acıktım + bir Tuvalet: 14 istek** (adres önerisinden seçerek). Hazır yazılı adresle: 6 istek.
-- Günlük 500 sınırı yaklaşık 35 tam akışa yeter. Harita yüklemeleri tarayıcıdan gider ve bu sayaca girmez; Google Cloud Console'da onun için ayrıca kota koymak gerekir.
+- **Bir plan + bir Acıktım + bir Tuvalet: 18 istek** (adres önerisinden seçerek; 10 duraklı yolda 22). Hazır yazılı adresle: 10 istek (10 duraklı yolda 14).
+- Bunun **ComputeRoutes** olanı: plan başına 5–9 (1 rota + 4–8 sapma), yer açma başına 2. Console'daki günlük 300 sınırı yaklaşık 33–60 plana yeter.
+- Günlük 500 sunucu sınırı yaklaşık 25–35 tam akışa yeter. Harita yüklemeleri tarayıcıdan gider ve bu sayaca girmez.
+- Sapma isteklerinde `sideOfRoad`, `vehicleStopover`, `heading` ve 10'dan çok ara nokta var. Google bunları **Compute Routes Pro** ücret sınıfından sayıyor (belgeden, 12 Aralık 2026). Pro sınıfının ücretsiz miktarına ve fiyatına bakılmadı.
 - Oturum içinde yazılan öneri istekleri, seçim yapılınca Google tarafında tek oturum olarak ücretlenir.
 - TomTom: bir yolculukta 1 istek (15 dk içinde tekrarı bellekten).
 
@@ -326,3 +329,23 @@ Yolda → "Şarj" düğmesi `app/sarj.tsx` ekranını açar.
 - Araç listesi: elle tablo + Open EV Data. Birleştirme kodu (`alanKaynaklari`, kaynak önceliği) duruyor; onay gelince `arac.ts` içindeki `EVDB` listesi yeniden doldurulur.
 - Dosya git geçmişinde duruyor; temizlemek geçmişi yeniden yazmayı gerektirir, Mahmut'a sorulacak (bkz. "Karar bekleyenler" 0).
 - "Kalkış saati ve araç verisi" bölümündeki EV Database sayıları (1.540 araç) artık geçerli değil.
+
+### 2. Karşı şeritteki istasyon (gerçek sapma)
+- Kod: `server/sapma.py`. İstasyondan 5 km önceki rota noktası (A) → istasyon → 5 km sonraki nokta (B), doğrudan A → B ile karşılaştırılır. 9 istasyona kadar tek istek çiftinde zincirlenir.
+- Sıra: Google Routes (`intermediates`, `sideOfRoad`, `vehicleStopover`), olmazsa OSRM (`approaches=curb`), o da olmazsa kuş uçuşu tahmin ("sapma tahmini" yazar).
+- `SAPMA_SINIR_DK` = 12 (`main.py`), istek sınırı 8 (`sapma.ISTEK_SINIRI`), bellek 10 dk.
+- Gerçek sapma saat hesabına ve bataryaya girer: fazladan yol da tüketim sayılır.
+- **Başka aday yoksa** uzun sapmalı istasyon planda kalır ve "+X dk sapma" yazar. Planı hiç çıkarmamak yerine bunu seçtim.
+- İstek sınırı dolunca ölçülemeyen yedek "sapma tahmini" diye işaretlenir. Duraklar yedeklerden önce ölçülür.
+- **`sideOfRoad` denemesi (12 Aralık 2026):** İstanbul (Tuzla) ↔ Bolu, karşılıklı "Güney/Kuzey OHT" çiftleri (Sevindikli, İzmit, Adapazarı, Akyazı). Hepsi rota çizgisine 40–90 m uzaklıkta, yani kuş uçuşu ayırt edemiyor.
+
+| Doğuya giderken | Sevindikli | İzmit | Adapazarı | Akyazı |
+|---|---|---|---|---|
+| Güney (kendi tarafı), Google | 5 dk | 4 dk | 3 dk | 3 dk |
+| Kuzey (karşı taraf), Google | 35 dk | 30 dk | 21 dk | 27 dk |
+| Kuzey (karşı taraf), OSRM | 28 dk | 34 dk | 24 dk | 31 dk |
+
+  Batıya giderken sonuç ters döndü (Kuzey 3–6 dk, Güney 21–35 dk). **`sideOfRoad` olmadan da sonuç aynı çıktı** (yalnız İzmit Güney 4 → 3 dk). Bu örneklerde ayrımı yapan `sideOfRoad` değil: istasyon koordinatı kendi tarafındaki tesis yoluna oturuyor. Koordinatı yolun ortasına yakın bir istasyonda `sideOfRoad` fark yaratır mı, denenmedi.
+- Gerçek plan denemesi (küçük batarya, İstanbul → Antalya): Orhangazi ve Bursa'da karşı taraftaki istasyonlar 14–44 dk ile atlandı.
+- Yemek ve tuvalet listesi tahmin ("~"); yer açılınca (`/yer`) gerçek sapma sorulur.
+- Sınırlar: Google yoksa `/yer` sapması Google'dan gelen yer koordinatıyla OSRM'ye sorulur (Google koşullarına uygunluğu doğrulanmadı). Sapma ölçümü trafiksiz. Yol üstünde şarj arama (`/yakindaki-sarj`) hâlâ kuş uçuşu.

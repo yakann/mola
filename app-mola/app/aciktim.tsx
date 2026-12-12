@@ -10,15 +10,15 @@ import { yakindakiYemek } from '../src/api';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
 import { useYolUstu } from '../src/lib/useYolUstu';
 import { fiyatMetni } from '../src/lib/fiyat';
-import type { YemekOnerisi } from '../src/data/tipler';
+import type { RotaCizgisi, YemekOnerisi } from '../src/data/tipler';
 import { usePlan } from '../src/state/plan';
 import { renk } from '../src/theme';
 
 const beyaz = { color: renk.beyaz };
 
-type TabelaProps = { o: YemekOnerisi; gercek: boolean; acik: boolean; ac: () => void; sec: () => void };
+type TabelaProps = { rota?: RotaCizgisi; o: YemekOnerisi; gercek: boolean; acik: boolean; ac: () => void; sec: () => void };
 
-function OneriTabelasi({ o, gercek, acik, ac, sec }: TabelaProps) {
+function OneriTabelasi({ rota, o, gercek, acik, ac, sec }: TabelaProps) {
   return (
     <View>
       <Pressable onPress={ac} accessibilityRole="button" aria-expanded={acik}>
@@ -52,7 +52,7 @@ function OneriTabelasi({ o, gercek, acik, ac, sec }: TabelaProps) {
       ) : null}
       {acik ? (
         <View style={{ gap: 10, paddingTop: 8 }}>
-          {gercek ? <YerAyrintisi placeId={o.id} /> : null}
+          {gercek ? <YerAyrintisi placeId={o.id} konum={o.konum} rota={rota} /> : null}
           <Pressable onPress={sec} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 10, backgroundColor: renk.beyaz, alignItems: 'center', justifyContent: 'center' }}>
             <Yazi kalinlik="ekstra">Buraya uğra</Yazi>
           </Pressable>
@@ -105,6 +105,7 @@ export default function Aciktim() {
           <OneriTabelasi
             key={o.id}
             o={o}
+            rota={plan.rota}
             gercek={liste!.gercek}
             acik={acikYer === o.id}
             ac={() => setAcikYer(acikYer === o.id ? null : o.id)}

@@ -44,6 +44,7 @@ class ApiTestleri(unittest.TestCase):
         main.app.dependency_overrides[main.simdi] = lambda: datetime(2026, 12, 9, 8, 0)
         main.app.dependency_overrides[main.fiyatlar] = lambda: {}
         main.app.dependency_overrides[main.hava_servisi] = lambda: lambda *a: 20.0  # ılık
+        main.app.dependency_overrides[main.sapma_servisi] = lambda: []
         self.addCleanup(main.app.dependency_overrides.clear)
         self.api = TestClient(main.app)
 
@@ -91,7 +92,7 @@ class ApiTestleri(unittest.TestCase):
         # "bir" ~221 km: ~8 km sonrası 120 kW, ~34 km öncesi 180 kW, ~4 km sonrası yavaş.
         yedek = self._yedekli(_istasyon("sonra", 31.7, kw=120), _istasyon("once", 31.2, kw=110),
                               _istasyon("yavas2", 31.65, kw=50))["bir"]
-        self.assertEqual(yedek, {"ad": "İstasyon sonra", "farkKm": 8, "kw": 120})
+        self.assertEqual(yedek, {"ad": "İstasyon sonra", "farkKm": 8, "kw": 120, "sapmaTahmini": True})
 
     def test_yedek_geride_olabilir(self):
         yedek = self._yedekli(_istasyon("once", 31.4, kw=110))["bir"]

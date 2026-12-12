@@ -30,9 +30,11 @@ import fiyat
 import google_api
 import hava
 import hesap
+import sapma
 import tomtom_api
 import yol_ustu
-from corridor import STATIONS_PATH, cumulative_km, fetch_route, haversine, simplify, stations_along
+from corridor import (STATIONS_PATH, cumulative_km, fetch_route, haversine, point_to_route, simplify,
+                      stations_along)
 from ortak import ServisYok, bellekten, cizgi_coz, cizgi_yap, env_yukle
 
 CIKIS_YUZDE = 85           # uygulama göndermezse çıkış şarjı
@@ -44,6 +46,7 @@ TR = timezone(timedelta(hours=3))  # Türkiye saati; yaz saati yok
 YEDEK_EN_AZ_YUZDE = 15     # yedeğe bu payın altında varılacaksa yedek gösterilmez
 
 KORIDOR_KM = 2.0
+SAPMA_SINIR_DK = 12         # gerçek sapması bundan uzun istasyon atlanır
 EN_AZ_DC_KW = 100.0
 AC_VARSAYILAN_KW = 11.0     # aracın AC gücü bilinmiyorsa
 GUC_ETIKETI = {"ac": "AC", "dc": "DC", "120": "120 kW+", "180": "180 kW+"}
@@ -152,6 +155,10 @@ def hava_servisi() -> Callable:
     return hava.rota_sicakligi
 
 
+def sapma_servisi() -> list:
+    return sapma.servisler()
+
+
 def _tr(an: datetime) -> datetime:
     return an.replace(tzinfo=TR) if an.tzinfo is None else an.astimezone(TR)
 
@@ -227,12 +234,17 @@ def _yedek(adaylar: list[dict], secilen: dict, konum: float, yuzde: float,
            km_per_yuzde: float, arac: Arac) -> Optional[dict]:
     """Seçilen istasyonun önündeki ya da arkasındaki, bataryanın yettiği en yakın istasyon."""
     sinir = konum + (yuzde - YEDEK_EN_AZ_YUZDE) * km_per_yuzde
-    uygun = [s for s in adaylar if s["id"] != secilen["id"] and konum + 1 < s["route_km"] <= sinir]
+    uygun = [s for s in adaylar if s["id"] != secilen["id"] and konum + 1 < s["route_km"]
+             and s["route_km"] + s.get("ek_km", 0) <= sinir and _yakin_sapma(s)]
     if not uygun:
         return None
     y = min(uygun, key=lambda s: abs(s["route_km"] - secilen["route_km"]))
-    return {"ad": y.get("name") or "[TESİS ADI]", "farkKm": round(y["route_km"] - secilen["route_km"]),
+    return {"id": y["id"], "ad": y.get("name") or "[TESİS ADI]", "farkKm": round(y["route_km"] - secilen["route_km"]),
             "kw": round(min(y["max_dc_kw"], arac.maksDcKw))}
+
+
+def _yakin_sapma(s: dict) -> bool:
+    return s.get("sapma_dk", 0) <= SAPMA_SINIR_DK
 
 
 class SarjYetmiyor(Exception):
@@ -258,7 +270,7 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac, cikis_yuz
         f = fiyat.bul(fiyatlar, s.get("brand"))["fiyatTlKwh"] if fiyatlar else None
         # Güç, aracın alabildiği kadar sayılır: fazlası bir üstünlük değil.
         # Sapma tam km'ye yuvarlanır: birkaç yüz metre için erken durulmaz.
-        return (round(hesap.sarj_gucu(arac, s["max_dc_kw"])), -(f if f is not None else math.inf),
+        return (_yakin_sapma(s), round(hesap.sarj_gucu(arac, s["max_dc_kw"])), -(f if f is not None else math.inf),
                 -round(s["detour_km"]), s["route_km"])
     konum, yuzde = 0.0, cikis_yuzde
     while True:
@@ -267,7 +279,7 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac, cikis_yuz
             return duraklar, math.floor(yuzde - (toplam_km - konum) / km_per_yuzde)
         sinir = konum + menzil
         # Şarj hedefinin üstünde varılacak kadar yakın istasyonda durmanın anlamı yok.
-        erisilen = [s for s in adaylar if konum + 1 < s["route_km"] <= sinir
+        erisilen = [s for s in adaylar if konum + 1 < s["route_km"] and s["route_km"] + s.get("ek_km", 0) <= sinir
                     and yuzde - (s["route_km"] - konum) / km_per_yuzde < SARJ_HEDEF_YUZDE]
         if not erisilen:
             dolu_menzil = (100 - EN_AZ_VARIS_YUZDE) * km_per_yuzde
@@ -276,7 +288,8 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac, cikis_yuz
             raise Bosluk(konum, sinir)
         pencere = [s for s in erisilen if s["route_km"] >= sinir - TERCIH_PENCERESI_KM]
         s = max(pencere or erisilen, key=oncelik)
-        varis = math.floor(yuzde - (s["route_km"] - konum) / km_per_yuzde)
+        ek_km = s.get("ek_km", 0)  # ölçülen sapmanın fazladan yolu da batarya harcar
+        varis = math.floor(yuzde - (s["route_km"] + ek_km - konum) / km_per_yuzde)
         kw = round(min(s["max_dc_kw"], arac.maksDcKw))
         kwh = (SARJ_HEDEF_YUZDE - varis) / 100 * arac.bataryaKwh
         duraklar.append({
@@ -284,6 +297,8 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac, cikis_yuz
             "tur": "sarj",
             "ad": s.get("name") or "[TESİS ADI]",
             "yolKm": round(s["route_km"]),
+            "sapmaDk": s["sapma_dk"] if "sapma_dk" in s else yol_ustu.sapma_dk(s["detour_km"]),
+            "sapmaTahmini": "sapma_dk" not in s,
             "konum": {"lat": s["lat"], "lon": s["lon"]},
             "sarj": {"dakika": hesap.sarj_dk(arac, s["max_dc_kw"], kwh), "baslangicYuzde": varis,
                      "bitisYuzde": SARJ_HEDEF_YUZDE, "kw": kw, "fiyatTlKwh": None},
@@ -291,7 +306,8 @@ def _sarj_duraklari(adaylar: list[dict], toplam_km: float, arac: Arac, cikis_yuz
         yedek = _yedek(adaylar, s, konum, yuzde, km_per_yuzde, arac)
         if yedek:
             duraklar[-1]["yedek"] = yedek
-        konum, yuzde = s["route_km"], SARJ_HEDEF_YUZDE
+        # Fazladan yolun yarısı şarjdan sonra, rotaya dönerken harcanır.
+        konum, yuzde = s["route_km"], SARJ_HEDEF_YUZDE - ek_km / 2 / km_per_yuzde
 
 
 def _saatleri_ekle(duraklar: list[dict], toplam_km: float, surus_dk: float, cikis: datetime) -> int:
@@ -300,9 +316,10 @@ def _saatleri_ekle(duraklar: list[dict], toplam_km: float, surus_dk: float, ciki
     for d in duraklar:
         # Sürüş süresi yol boyunca eşit dağılmış sayılır.
         yolda = surus_dk * d["yolKm"] / max(round(toplam_km), 1)
-        d["varisDk"] = round(yolda) + molada
+        sapma_dk = d.get("sapmaDk", 0)
+        d["varisDk"] = round(yolda) + molada + sapma_dk
         d["varisSaati"] = _saat(cikis, d["varisDk"])
-        molada += d["sarj"]["dakika"] if "sarj" in d else d["gezi"]["sapmaDk"] + d["gezi"]["geziDk"]
+        molada += d["sarj"]["dakika"] + sapma_dk if "sarj" in d else d["gezi"]["sapmaDk"] + d["gezi"]["geziDk"]
     return round(surus_dk) + molada
 
 
@@ -348,6 +365,34 @@ def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float, surus_dk: fl
             "hava": {"sicaklikC": None if sicaklik is None else round(sicaklik), "soguk": soguk,
                      "menzilKm": round(arac.bataryaKwh / kullanilan * 100), "molaOneAlindi": one_alindi},
             "ornekVeri": True}
+
+
+def _sapmali_plan(t: Tercihler, adaylar: list[dict], olcer: Optional[sapma.Olcer], rota: list, *args) -> dict:
+    """Seçilen durak ve yedeklerin gerçek sapmasını ölçer; uzun sapanı atlayıp yeniden seçer.
+
+    Ölçülemeyen (servis yok, istek sınırı doldu) istasyon kuş uçuşu tahminle kalır."""
+    bilinen: dict = {}
+    while True:
+        isaretli = [s | {"sapma_dk": bilinen[s["id"]][0], "ek_km": bilinen[s["id"]][1]}
+                    if s["id"] in bilinen else s for s in adaylar]
+        try:
+            p = ornek_plan(t, [s for s in isaretli if _yakin_sapma(s)], *args)
+        except (SarjYetmiyor, Bosluk):
+            if all(map(_yakin_sapma, isaretli)):
+                raise
+            p = ornek_plan(t, isaretli, *args)  # başka aday yok: uzun sapmalı kalır, süresi yazılır
+        # Önce duraklar, sonra yedekler: istek sınırı dolarsa ölçülemeyen yedek olsun.
+        sira = [d["id"] for d in p["duraklar"]] + [d["yedek"]["id"] for d in p["duraklar"] if "yedek" in d]
+        kimlikle = {s["id"]: s for s in adaylar}
+        yeni = [kimlikle[i] for i in dict.fromkeys(sira) if i in kimlikle and i not in bilinen]
+        olculen = olcer.olc(simplify(rota), yeni) if olcer and yeni else {}
+        if not olculen:
+            break
+        bilinen |= olculen
+    for d in p["duraklar"]:
+        if "yedek" in d:
+            d["yedek"]["sapmaTahmini"] = d["yedek"].pop("id") not in bilinen
+    return p
 
 
 def _yakin_istasyonlar(konum: tuple[float, float], liste: list[dict], adet: int = 3) -> list[dict]:
@@ -440,7 +485,7 @@ app.add_middleware(
 @app.post("/plan")
 def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
          simdiki: datetime = Depends(simdi), tablo: dict = Depends(fiyatlar),
-         sicaklik_al: Callable = Depends(hava_servisi)):
+         sicaklik_al: Callable = Depends(hava_servisi), sapma_listesi: list = Depends(sapma_servisi)):
     cikis = _cikis_ani(t, simdiki)
     arac = t.arac or ORNEK_ARAC
     uclar = _uclar(t, liste)
@@ -448,14 +493,16 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
     surus_dk = surus_sn / 60 * TRAFIK_PAYI
     sicaklik = sicaklik_al(rota, cikis, surus_dk)
 
-    def dene(guc: str) -> dict:
+    olcer = sapma.Olcer(sapma_listesi)  # istek sınırı bütün denemeler için ortak
+
+    def dene(guc: str, olc: Optional[sapma.Olcer] = None) -> dict:
         ayar, secilenler, esikler = _guce_gore(liste, arac, guc)
         fiyat_tablosu = {} if guc == "ac" else tablo  # tablodaki fiyatlar DC
         for esik in esikler:
             adaylar, toplam_km = stations_along(rota, secilenler, max_km=KORIDOR_KM, dc_only=True, min_kw=esik)
             try:
-                p = ornek_plan(t.model_copy(update={"arac": ayar}), adaylar, toplam_km, surus_dk, cikis,
-                               sicaklik, fiyat_tablosu)
+                p = _sapmali_plan(t.model_copy(update={"arac": ayar}), adaylar, olc, rota, toplam_km, surus_dk,
+                                  cikis, sicaklik, fiyat_tablosu)
             except (SarjYetmiyor, Bosluk) as e:
                 hata = e
                 continue
@@ -464,7 +511,7 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
         raise hata
 
     try:
-        p = dene(t.guc)
+        p = dene(t.guc, olcer)
     except (SarjYetmiyor, Bosluk) as e:
         _alt_secenek_oner(t, e, dene)
         if isinstance(e, Bosluk):
@@ -585,12 +632,25 @@ def yol_uyarilari(i: UyariIstegi):
 
 class YerIstegi(BaseModel):
     placeId: PlaceId
+    # İkisi birlikte gelirse gerçek sapma da hesaplanır.
+    konum: Optional[Nokta] = None
+    cizgi: Optional[str] = Field(default=None, min_length=4, max_length=100_000)
+
+
+def _yer_sapmasi(i: YerIstegi, servis_listesi: list) -> Optional[int]:
+    if not (i.konum and i.cizgi):
+        return None
+    noktalar = _noktalar(i.cizgi)
+    km = point_to_route(i.konum, noktalar, cumulative_km(noktalar))[1]
+    yer = {"id": i.placeId, "lat": i.konum[0], "lon": i.konum[1], "route_km": km}
+    olculen = sapma.Olcer(servis_listesi).olc(noktalar, [yer]).get(i.placeId)
+    return olculen[0] if olculen else None
 
 
 @app.post("/yer")
-def yer_ayrinti(i: YerIstegi):
+def yer_ayrinti(i: YerIstegi, sapma_listesi: list = Depends(sapma_servisi)):
     try:
-        return google_api.yer_ayrinti(i.placeId)
+        return google_api.yer_ayrinti(i.placeId) | {"sapmaDk": _yer_sapmasi(i, sapma_listesi)}
     except ServisYok:
         raise HTTPException(503, "Yer bilgisi şu an alınamıyor.")
 

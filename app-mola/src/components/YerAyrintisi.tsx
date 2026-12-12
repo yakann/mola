@@ -2,17 +2,17 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { yerAyrintisi } from '../api';
-import type { YerBilgisi } from '../data/tipler';
+import type { Konum, RotaCizgisi, YerBilgisi } from '../data/tipler';
 import { renk } from '../theme';
 import { Yazi } from './Ogeler';
 
 const stil = { fontSize: 14, color: renk.beyaz };
 
-export function YerAyrintisi({ placeId }: { placeId: string }) {
+export function YerAyrintisi({ placeId, konum, rota }: { placeId: string; konum?: Konum; rota?: RotaCizgisi }) {
   const [bilgi, setBilgi] = useState<YerBilgisi | null | undefined>(undefined); // undefined: bekliyor
   useEffect(() => {
     let guncel = true;
-    yerAyrintisi(placeId).then((b) => guncel && setBilgi(b));
+    yerAyrintisi(placeId, konum, rota).then((b) => guncel && setBilgi(b));
     return () => {
       guncel = false;
     };
@@ -27,6 +27,9 @@ export function YerAyrintisi({ placeId }: { placeId: string }) {
         {bilgi.acik == null ? '' : bilgi.acik ? ' · şu an açık' : ' · şu an kapalı'}
       </Yazi>
       <Yazi style={stil}>{bilgi.saatler ?? 'Açılış saati bilinmiyor'}</Yazi>
+      <Yazi style={stil}>
+        {bilgi.sapmaDk == null ? 'Sapma tahmini: gerçek yol sorulamadı' : bilgi.sapmaDk ? `Gerçek yolla +${bilgi.sapmaDk} dk sapma` : 'Gerçek yolla sapma yok'}
+      </Yazi>
       <Yazi style={{ ...stil, fontSize: 12 }}>Google Maps</Yazi>
     </View>
   );

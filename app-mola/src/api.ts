@@ -90,7 +90,9 @@ export async function yakindakiSarj(s: SarjSorgusu, a: Arac): Promise<SarjAramas
 export const istasyonaRota = (baslangic: Konum, bitis: Konum, bataryaYuzde: number, a: Arac) =>
   sor<SarjRotasi>('/istasyona-rota', { baslangic: cift(baslangic), bitis: cift(bitis), bataryaYuzde, arac: aracBilgisi(a) });
 
-export const yerAyrintisi = (placeId: string) => sor<YerBilgisi>('/yer', { placeId });
+// konum ve rota verilirse sunucu gerçek sapmayı da hesaplar.
+export const yerAyrintisi = (placeId: string, konum?: Konum, rota?: RotaCizgisi) =>
+  sor<YerBilgisi>('/yer', { placeId, konum: konum && cift(konum), cizgi: rota?.cizgi });
 
 export async function rotayiOnizle(
   yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde' | 'guc'>,

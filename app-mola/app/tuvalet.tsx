@@ -10,7 +10,7 @@ import { ornekTuvaletler } from '../src/data/ornek';
 import { yakindakiTuvaletler } from '../src/api';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
 import { useYolUstu } from '../src/lib/useYolUstu';
-import type { Temizlik, TemizlikBildirimi, TuvaletTuru, TuvaletYeri } from '../src/data/tipler';
+import type { RotaCizgisi, Temizlik, TemizlikBildirimi, TuvaletTuru, TuvaletYeri } from '../src/data/tipler';
 import { TEMIZLIK_ADI, kayittanBildirimler, ondekiTuvaletler, temizlikMetni } from '../src/lib/tuvalet';
 import { usePlan } from '../src/state/plan';
 import { renk } from '../src/theme';
@@ -25,9 +25,9 @@ const turAdi: Record<TuvaletTuru, string> = {
   avm: 'AVM',
 };
 
-type TabelaProps = { y: TuvaletYeri; bildirim?: TemizlikBildirimi; gercek: boolean; acik: boolean; ac: () => void };
+type TabelaProps = { rota?: RotaCizgisi; y: TuvaletYeri; bildirim?: TemizlikBildirimi; gercek: boolean; acik: boolean; ac: () => void };
 
-function YerTabelasi({ y, bildirim, gercek, acik, ac }: TabelaProps) {
+function YerTabelasi({ rota, y, bildirim, gercek, acik, ac }: TabelaProps) {
   const temiz = bildirim?.durum === 'temiz';
   const sarj = y.sarjEkDk ? `Şarj da var · ${y.sarjEkDk} dk eklenebilir` : y.sarjKw ? `Şarj da var · ${y.sarjKw} kW` : null;
   return (
@@ -43,7 +43,7 @@ function YerTabelasi({ y, bildirim, gercek, acik, ac }: TabelaProps) {
               <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 18 }}>{y.ad}</Yazi>
               <Yazi style={{ ...beyaz, fontSize: 14 }}>{turAdi[y.tur]} · {y.sapma}</Yazi>
               {acik ? (
-                <YerAyrintisi placeId={y.id} />
+                <YerAyrintisi placeId={y.id} konum={y.konum} rota={rota} />
               ) : (
                 <Yazi style={{ ...beyaz, fontSize: 13 }}>{gercek ? 'Açılış saati ve puan için dokun' : 'Açık olduğu saatler: [AÇILIŞ SAATİ]'}</Yazi>
               )}
@@ -97,6 +97,7 @@ export default function Tuvalet() {
             <YerTabelasi
               key={y.id}
               y={y}
+              rota={plan.rota}
               bildirim={bildirimler[y.id] ?? y.temizlik}
               gercek={liste.gercek}
               acik={acikYer === y.id}

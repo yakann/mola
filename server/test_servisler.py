@@ -29,6 +29,7 @@ class ServisTesti(unittest.TestCase):
         self.addCleanup(ortak.bellegi_bosalt)
         main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR
         main.app.dependency_overrides[main.hava_servisi] = lambda: lambda *a: 20.0  # gerçek hava sorulmaz
+        main.app.dependency_overrides[main.sapma_servisi] = lambda: []
         self.addCleanup(main.app.dependency_overrides.clear)
         self.api = TestClient(main.app)
 
@@ -173,7 +174,7 @@ class YolUstuTestleri(ServisTesti):
         self.sahte_istek(lambda url, govde: {"rating": 4.3, "userRatingCount": 120,
                                              "currentOpeningHours": {"openNow": True}})
         yanit = self.api.post("/yer", json={"placeId": "ChIJ-ornek-sarjli"}).json()
-        self.assertEqual(yanit, {"puan": 4.3, "yorumSayisi": 120, "acik": True, "saatler": None})
+        self.assertEqual(yanit, {"puan": 4.3, "yorumSayisi": 120, "acik": True, "saatler": None, "sapmaDk": None})
         self.assertIn("rating", self.istekler[0][2]["X-Goog-FieldMask"])
 
 
@@ -248,6 +249,7 @@ class PlanFiyatTestleri(ServisTesti):
         main.app.dependency_overrides[main.rota_servisi] = lambda: lambda bas, son: (UZUN_ROTA, 6 * 3600)
 
     def test_fiyat_varsa_durakta_ve_toplamda(self):
+        main.app.dependency_overrides[main.sapma_servisi] = lambda: []
         main.app.dependency_overrides[main.fiyatlar] = lambda: {
             "[marka]": {"dcTlKwh": 10, "sonDogrulama": "2026-12-10"}}
         p = self.api.post("/plan", json=TERCIHLER).json()
@@ -257,6 +259,7 @@ class PlanFiyatTestleri(ServisTesti):
         self.assertEqual(p["sarjTutariTl"], round(kwh * 10))
 
     def test_fiyat_yoksa_null(self):
+        main.app.dependency_overrides[main.sapma_servisi] = lambda: []
         main.app.dependency_overrides[main.fiyatlar] = lambda: {}
         p = self.api.post("/plan", json=TERCIHLER).json()
         self.assertIsNone(p["sarjTutariTl"])

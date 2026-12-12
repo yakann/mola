@@ -22,6 +22,8 @@ export type Durak = {
     fiyatTlKwh: number | null; // fiyat henüz bilinmiyorsa null
     fiyatTarihi?: string; // fiyatın son doğrulandığı gün, "2026-12-10"
   };
+  sapmaDk?: number; // şarj durağında: rotadan uğrayıp dönmenin fazladan süresi
+  sapmaTahmini?: boolean; // true: gerçek yol sorulamadı, kuş uçuşu tahmin
   yemek?: string; // "Yöresel yemek, şarjla aynı sürede" gibi
   gezi?: { sapmaDk: number; geziDk: number };
   yedek?: Yedek; // yalnızca şarj durağında ve bataryanın yettiği bir istasyon varsa
@@ -33,6 +35,7 @@ export type Yedek = {
   ad: string;
   farkKm: number; // seçilen istasyona göre yolda: artı ileride, eksi geride
   kw: number;
+  sapmaTahmini?: boolean; // gerçek yol sorulamadı: karşı şeritte olabilir
 };
 
 export type Plan = {
@@ -91,7 +94,7 @@ export type YolUyarisi = {
 // kaynak "ornek": anahtar yok, günlük sınır doldu ya da Google cevap vermedi.
 export type YolUstuYaniti<T> = { kaynak: 'google' | 'ornek'; yerler: T[] };
 
-export type YerBilgisi = { puan: number | null; yorumSayisi: number | null; acik: boolean | null; saatler: string | null };
+export type YerBilgisi = { puan: number | null; yorumSayisi: number | null; acik: boolean | null; saatler: string | null; sapmaDk?: number | null };
 
 export type SarjIstasyonu = {
   id: string;

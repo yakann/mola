@@ -1,5 +1,7 @@
 """Önümüzdeki yemek ve tuvalet adayları: Google'dan yer, sapma ve süre kendi hesabımızdan.
 
+Listedeki sapma kuş uçuşu tahmindir ("~"); gerçek yol yalnızca kullanıcı yeri açınca sorulur (/yer).
+
 Google'a rotanın yalnızca önümüzdeki parçası gönderilir.
 """
 
@@ -72,7 +74,7 @@ def yemek(noktalar, surus_dk, konum_km, sarj_da: bool, istasyonlar: list, fiyatl
             continue
         dk = sapma_dk(uzaklik)
         oneri = {"id": y["placeId"], "ad": y["ad"], "tur": y["tur"] or "Restoran", "ileriKm": round(km),
-                 "sapma": f"+{dk} dk" if dk else "rota üstünde", "konum": {"lat": y["lat"], "lon": y["lon"]}}
+                 "sapma": f"~+{dk} dk" if dk else "rota üstünde", "konum": {"lat": y["lat"], "lon": y["lon"]}}
         if sarj_da:
             oneri["sarj"] = {"kw": round(istasyon["max_dc_kw"]), **fiyat.bul(fiyatlar, istasyon.get("brand"))}
         sonuc.append(oneri)
@@ -94,7 +96,7 @@ def tuvalet(noktalar, surus_dk, konum_km, istasyonlar: list) -> list[dict]:
             sapma = sapma_dk(uzaklik)
             yer = {"id": y["placeId"], "ad": y["ad"], "tur": tur,
                    "dakika": round(km / km_dk + sapma / 2),
-                   "sapma": f"+{sapma} dk sapma" if sapma else "rota üstünde",
+                   "sapma": f"~+{sapma} dk sapma" if sapma else "rota üstünde",
                    "konum": {"lat": y["lat"], "lon": y["lon"]}}
             istasyon = _yakin_dc(y, istasyonlar, TUVALET_SARJ_KM)
             if istasyon:

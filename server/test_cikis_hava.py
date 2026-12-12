@@ -78,6 +78,7 @@ class PlanKurulumu(unittest.TestCase):
         main.app.dependency_overrides[main.simdi] = lambda: SIMDI
         main.app.dependency_overrides[main.fiyatlar] = lambda: self.tablo
         main.app.dependency_overrides[main.hava_servisi] = lambda: lambda *a: self.sicaklik
+        main.app.dependency_overrides[main.sapma_servisi] = lambda: []
         self.addCleanup(main.app.dependency_overrides.clear)
         self.api = TestClient(main.app)
 

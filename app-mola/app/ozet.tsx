@@ -13,6 +13,7 @@ import type { Durak } from '../src/data/tipler';
 import { renk } from '../src/theme';
 import { yedekMetni } from '../src/lib/yedek';
 import { fiyatMetni } from '../src/lib/fiyat';
+import { sapmaMetni } from '../src/lib/sapma';
 import { cikisEtiketi } from '../src/lib/cikis';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { Plan } from '../src/data/tipler';
@@ -54,6 +55,7 @@ function DurakTabelasi({ d }: { d: Durak }) {
     );
   }
   const s = d.sarj!;
+  const sapma = sapmaMetni(d.sapmaDk, d.sapmaTahmini);
   return (
     <View>
       <Tabela tur="sarj" bitisik={d.yemek ? 'ust' : undefined}>
@@ -63,6 +65,7 @@ function DurakTabelasi({ d }: { d: Durak }) {
             <Yazi style={{ ...beyaz, fontSize: 15, marginTop: 4 }}>
               {s.dakika} dk şarj · %{s.baslangicYuzde} → %{s.bitisYuzde}
             </Yazi>
+            {sapma ? <Yazi kalinlik="kalin" style={{ ...beyaz, fontSize: 14, marginTop: 3 }}>{sapma}</Yazi> : null}
             <Yazi style={{ ...beyaz, fontSize: 13, marginTop: 3 }}>{fiyatMetni(s.fiyatTlKwh, s.fiyatTarihi)}</Yazi>
           </View>
           <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 26 }}>{d.yolKm} km</Yazi>
