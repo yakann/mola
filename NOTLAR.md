@@ -485,3 +485,10 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - "Acıktım" gece saatinde restoran yerine dinlenme tesisi ve akaryakıt istasyonu arar (`openNow` süzgeci yok). Kartta "Açık olduğu doğrulanmadı" yazar; saat yalnızca yer açılınca (`/yer`) gelir. Gece bir Acıktım 1 yerine 2 SearchText harcar.
 - Gece saati: yoldaysan şimdi + 20 dk, değilsen çıkış saati + 20 dk (20 dk varsayım).
 - "24 saat açık" bilgisi elimizde yok; tesis türü yalnızca bir olasılık.
+
+## Kontrol: görev 0–3 (12 Aralık 2026)
+- `server`: 129 test, `app-mola`: 48 test ve typecheck geçiyor.
+- Gerçek sunucu ve anahtarlarla web'de denendi: Planla (anahtar gizleme), Özet (`~` süre, gerçek görülecek yer, puan ve saat açma, gece metni), Acıktım (gece listesi). Harita bu denemede şematikti: deneme portu anahtarın izinli adreslerinde yok.
+- Ekranda görülmeyenler: "Fiyat bilgisi sınırlı" satırı (fiyat tablosu boş), "bulunamadı" ve "öneri şu an yok" notları, telefon genişliği. Bunlar yalnızca testlerle denetlendi ya da hiç denetlenmedi.
+- Gerçek telefonda denenmedi.
+- Önizleme aynı adrese yeniden yayınlandı (sunucusuz örnek veri). claude.ai çerçevesi içinde açılışı görmedim.
