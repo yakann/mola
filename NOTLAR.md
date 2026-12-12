@@ -152,7 +152,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 8. **Üst menü:** "Planla" ve "Aracım" eklendi (12 Aralık 2026, gece yolu teması). "Yolculuklarım" ekranı olmadığı için menüye konmadı. Bu ekran yapılacak mı?
 9. **IP sınırı dışında kalan Google uçları (12 Aralık 2026):** Görevdeki liste `/adres-ara`, `/yakindaki-yemek`, `/tuvaletler`, `/yer`. Ama `/plan`, `/rota-onizleme`, `/yakindaki-sarj` ve `/istasyona-rota` da Google'a gidiyor. Tek IP `/istasyona-rota` ile (dakikada 60) günlük 500 kotayı yaklaşık 9 dakikada bitirebilir. Öneri: bu uçlara da IP başına günlük sınır.
 10. **Google Console kotaları yeterli mi?** En dar olan SearchText günde 100: bir Tuvalet listesi 4 istek, yani günde yaklaşık 25 liste (bütün kullanıcılar). Tek IP bunu tek başına bitirebilir. ComputeRoutes 300, gerçek sapmayla yaklaşık 33–60 plana yeter. Kotalara dokunmadım; artırılsın mı?
-11. **Map ID:** Uygulama `EXPO_PUBLIC_GOOGLE_MAP_ID` değerini okur, boşsa `DEMO_MAP_ID` kullanır. Kimliği Google Cloud'da ben oluşturmadım. Harita `colorScheme="DARK"` ile şimdiden koyu; kendi kimliğimizi yayından önce oluşturup `app-mola/.env` içine yaz.
+11. ~~Map ID~~ 12 Aralık 2026: Google Cloud'da "Mola" projesinde `mola-web` oluşturuldu (JavaScript, Vector): `1eadaadfa08213db23aa59d8`. `app-mola/.env` içine yazıldı; sunucuyla denendi, harita koyu açıldı. Yayın ortamında da `EXPO_PUBLIC_GOOGLE_MAP_ID` verilmeli. Özel stil bağlanmadı, koyu görünüm Google'ın varsayılanı.
 
 ## Diğer
 - `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
@@ -417,6 +417,6 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - `app-mola`: 36 test ve typecheck geçiyor. `server`: 114 test geçiyor.
 - Tek dosyalık önizlemede 390 ve 1280 genişlikte ekranlara bakıldı. Her ekran iki genişlikte ayrı ayrı görülmedi: Planla, Özet ve Araç iki genişlikte, telefon ekranları yalnızca 390'da.
 - Durum kartlarından yalnızca "Bu şarjla ilk molaya yetmiyor" ekranda görüldü. "Plan hesaplanıyor" ve "Plan şu an hesaplanamadı" aynı stili kullanır ama açılmadı.
-- Google haritası koyu renkte açıldı (`DEMO_MAP_ID`, sunucuyla).
+- Google haritası koyu renkte açıldı (sunucuyla; önce `DEMO_MAP_ID`, sonra `mola-web` kimliğiyle).
 - Telefon haritasındaki `userInterfaceStyle="dark"` **cihazda denenmedi**.
 - Önizleme aynı adrese yeniden yayınlandı. claude.ai çerçevesi içindeki açılışı görmedim.
