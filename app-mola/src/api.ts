@@ -1,12 +1,15 @@
+import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import type { AdresOnerisi, Konum, Plan, RotaCizgisi, SarjAramasi, SarjRotasi, Yer, RotaOnizlemesi, TuvaletYeri, YakinIstasyon, YemekOnerisi, YerBilgisi, YolUstuYaniti, YolUyarisi } from './data/tipler';
 import type { Tercihler } from './state/plan';
 import { ORNEK_ONIZLEME, ornekPlan } from './data/ornek';
 import type { Arac } from './lib/arac';
 import { cikisCoz } from './lib/cikis';
+import { sunucuAdresi } from './lib/sunucuAdresi';
 
 // .env dosyasına EXPO_PUBLIC_API_URL=http://localhost:8000 yazınca sunucuya bağlanır.
 // Yoksa örnek veriyle çalışır.
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+const API_URL = sunucuAdresi(process.env.EXPO_PUBLIC_API_URL, Platform.OS === 'web' ? undefined : Constants.expoConfig?.hostUri);
 
 export const sunucuVar = !!API_URL;
 
@@ -105,7 +108,7 @@ export const yerAyrintisi = (placeId: string, konum?: Konum, rota?: RotaCizgisi)
   sor<YerBilgisi>('/yer', { placeId, konum: konum && cift(konum), cizgi: rota?.cizgi });
 
 export async function rotayiOnizle(
-  yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde' | 'guc'>,
+  yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde' | 'guc' | 'sarjHedefYuzde'>,
   a: Arac,
   cikis: string | undefined,
 ): Promise<RotaOnizlemesi | null> {

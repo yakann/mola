@@ -72,6 +72,31 @@ class ApiTestleri(unittest.TestCase):
         self.assertEqual(self.rota_istekleri[0][0], (40.0, 30.0))
         self.assertEqual(self.plan(neredenKonum=[52.0, 13.0]).status_code, 422)
 
+    def test_yuksek_sarj_hedefi_daha_az_ama_uzun_mola(self):
+        arac = {"bataryaKwh": 45, "tuketimKwh100": 20, "maksDcKw": 150, "ortDcKw": 100}
+        ek = [_istasyon(f"ara{i}", 30.0 + i * 0.3) for i in range(19)]
+        main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR + ek
+        sarjlar = lambda hedef: [d["sarj"] for d in self.plan(gorulecekYerler=False, arac=arac, sarjHedefYuzde=hedef)
+                                 .json()["duraklar"]]
+        az, cok = sarjlar(70), sarjlar(100)
+        self.assertLess(len(cok), len(az))
+        self.assertEqual({s["bitisYuzde"] for s in cok}, {100})
+        # %80 üstü yavaş: %20 → %100, %20 → %80'in iki katından uzun.
+        a = main.Arac(**arac)
+        self.assertGreater(main.hesap.mola_dk(a, 150, 20, 100), 2 * main.hesap.mola_dk(a, 150, 20, 80))
+        self.assertEqual(self.plan(sarjHedefYuzde=101).status_code, 422)
+
+    def test_hedef_gonderilmezse_80(self):
+        sarjlar = [d["sarj"] for d in self.plan().json()["duraklar"] if d["tur"] == "sarj"]
+        self.assertEqual({s["bitisYuzde"] for s in sarjlar}, {80})
+
+    def test_yavaslama_yalniz_80_ustunde_ve_dc(self):
+        a = main.Arac(bataryaKwh=50, tuketimKwh100=20, maksDcKw=100, ortDcKw=100)
+        dk = main.hesap.mola_dk
+        self.assertEqual(dk(a, 100, 20, 80), 18)                  # 30 kWh, 100 kW
+        self.assertEqual(dk(a, 100, 80, 90), 10)                  # 5 kWh, 30 kW
+        self.assertEqual(dk(a, 100, 20, 100, yavaslar=False), 24)  # AC: düz hesap
+
     def test_saatler_surus_ve_mola_surelerinden(self):
         p = self.plan().json()
         saat = lambda dk: f"{(8 * 60 + dk) // 60 % 24:02d}:{(8 * 60 + dk) % 60:02d}"

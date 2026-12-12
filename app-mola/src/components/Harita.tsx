@@ -1,5 +1,6 @@
 // Telefon haritası: react-native-maps, Google sağlayıcı. Web için Harita.web.tsx.
 // Henüz cihazda denenmedi: yerel derleme ve app.json'da harita anahtarı gerekir (NOTLAR.md).
+import { Platform } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { RotaHaritasi } from './RotaHaritasi';
 import { isaretler, type HaritaProps } from './haritaTipi';
@@ -9,7 +10,9 @@ import { renk } from '../theme';
 
 export function Harita(p: HaritaProps) {
   const yol = p.rota ? cizgiCoz(p.rota).map((n) => ({ latitude: n.lat, longitude: n.lon })) : [];
-  if (!yol.length) return <RotaHaritasi duraklar={p.duraklar} nereden={p.nereden} nereye={p.nereye} />;
+  // ponytail: iOS'ta Google sağlayıcı anahtar ve yerel derleme ister (Expo Go'da yok): şimdilik şematik çizim.
+  // app.json'a iOS harita anahtarı eklenince bu koşul kalkar.
+  if (!yol.length || Platform.OS === 'ios') return <RotaHaritasi duraklar={p.duraklar} nereden={p.nereden} nereye={p.nereye} />;
   return (
     <MapView
       key={p.rota}

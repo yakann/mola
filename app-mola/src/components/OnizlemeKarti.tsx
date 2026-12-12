@@ -24,13 +24,13 @@ function Deger({ deger, birim }: { deger: string; birim: string }) {
 }
 
 type Props = {
-  yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde' | 'guc' | 'cikisGunu' | 'cikisSaati' | 'cikisTarihi'>;
+  yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde' | 'guc' | 'sarjHedefYuzde' | 'cikisGunu' | 'cikisSaati' | 'cikisTarihi'>;
   arac: Arac;
   rotaBulundu: (cizgi: string | undefined) => void; // harita aynı rotayı çizer
 };
 
 export function OnizlemeKarti({ yolculuk, arac, rotaBulundu }: Props) {
-  const { nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc } = yolculuk;
+  const { nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde } = yolculuk;
   const secim = cikisCoz({ gun: yolculuk.cikisGunu, saat: yolculuk.cikisSaati, tarih: yolculuk.cikisTarihi });
   const cikis = 'iso' in secim ? secim.iso : undefined;
   const gecerli = 'iso' in secim; // yarım yazılmış saat için rota sorulmaz
@@ -42,7 +42,7 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu }: Props) {
     if (!nereden.trim() || !nereye.trim() || !gecerli) return;
     // Her tuşta rota sorulmasın: yazma bitince bir kez.
     const zaman = setTimeout(() => {
-      rotayiOnizle({ nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc }, arac, cikis)
+      rotayiOnizle({ nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde }, arac, cikis)
         .then((s) => {
           if (!guncel) return;
           setO(s);
@@ -54,7 +54,7 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu }: Props) {
       guncel = false;
       clearTimeout(zaman);
     };
-  }, [nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, cikis, gecerli, arac, rotaBulundu]);
+  }, [nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde, cikis, gecerli, arac, rotaBulundu]);
 
   if (!o) return null;
   return (

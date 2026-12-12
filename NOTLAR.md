@@ -452,3 +452,10 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - Ön ısıtma hatırlatmasının canlı hali ekranda görülmedi. Tuvalet'in `konumKm` göndermesi ekranda denenmedi. İzin reddi ayrıca denenmedi.
 - **Gerçek telefonda ve gerçek GPS ile denenmedi.**
 - Önizleme aynı adrese yeniden yayınlandı (sunucusuz örnek veri: canlı takip yok, "Konum kapalı" satırı görünür). Yerelde Yolda'ya kadar açıldı, konsol hatası yok; claude.ai çerçevesi içinde açılışı görmedim.
+
+## Telefon denemesi ve geri bildirim (12 Aralık 2026)
+- iPhone'da TestFlight üzerinden kişisel Expo Go (`eas go`) ile açıldı; plan telefonda çıktı.
+- Telefonda `localhost` yerine Expo sunucusunun çalıştığı bilgisayarın adresi kullanılır (`src/api.ts`).
+- iOS'ta harita şematik: Google sağlayıcı için iOS anahtarı ve yerel derleme gerekir.
+- Planla: "Molada kaça kadar şarj edeceksin?" (%70/80/90/100, varsayılan %80; sunucu da göndermeyen istekte %80 sayar). `/plan` ve `/rota-onizleme` `sarjHedefYuzde` alır.
+- **Yer tutucu:** %80 üstünde güç, ortalamanın 0,3'ü sayılır (`hesap.YAVAS_GUC_ORANI`); ölçülmedi. Özet'te %80 üstü hedefte şarj süresi "~" ile yazılır.

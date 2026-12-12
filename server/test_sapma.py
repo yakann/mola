@@ -107,7 +107,8 @@ class SapmaTestleri(unittest.TestCase):
         arac = {"bataryaKwh": 26, "tuketimKwh100": 25, "maksDcKw": 100}  # çok sık mola
         main.app.dependency_overrides[main.istasyonlar] = lambda: [BAS, SON, *adaylar]
         main.app.dependency_overrides[main.sapma_servisi] = lambda: [SahteRota()]
-        duraklar = self.api.post("/plan", json={**TERCIHLER, "gorulecekYerler": False, "arac": arac}).json()["duraklar"]
+        duraklar = self.api.post("/plan", json={**TERCIHLER, "gorulecekYerler": False, "arac": arac,
+                                               "sarjHedefYuzde": 70}).json()["duraklar"]
         self.assertGreater(len(duraklar), 9)  # tek istek parçasından fazla
         self.assertFalse(any(d["sapmaTahmini"] for d in duraklar))
         for d in duraklar:

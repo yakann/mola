@@ -14,6 +14,7 @@ import { renk } from '../src/theme';
 import { yedekMetni } from '../src/lib/yedek';
 import { fiyatMetni } from '../src/lib/fiyat';
 import { sapmaMetni } from '../src/lib/sapma';
+import { sarjSuresi } from '../src/lib/sure';
 import { cikisEtiketi } from '../src/lib/cikis';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { Plan } from '../src/data/tipler';
@@ -80,7 +81,7 @@ function DurakKarti({ d }: { d: Durak }) {
   const sapma = sapmaMetni(d.sapmaDk, d.sapmaTahmini);
   return (
     <View style={molaKarti}>
-      <MolaBasligi tur="sarj" ikon="simsek" ad={d.ad} alt={`${s.dakika} dk şarj · %${s.baslangicYuzde} → %${s.bitisYuzde}`} km={d.yolKm} />
+      <MolaBasligi tur="sarj" ikon="simsek" ad={d.ad} alt={`${sarjSuresi(s.dakika, s.bitisYuzde)} · %${s.baslangicYuzde} → %${s.bitisYuzde}`} km={d.yolKm} />
       {sapma ? <Yazi kalinlik="kalin" style={{ fontSize: 14 }}>{sapma}</Yazi> : null}
       {d.yemek ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

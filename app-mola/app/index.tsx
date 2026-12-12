@@ -187,6 +187,20 @@ export default function Planla() {
         <Yazi style={{ fontSize: 14, color: renk.soluk }}>{GUC_ACIKLAMASI[t.guc]}</Yazi>
       </View>
 
+      <View style={{ gap: 8 }}>
+        <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>Molada kaça kadar şarj edeceksin?</Yazi>
+        <IkiliSecici<string>
+          etiket="Moladaki şarj hedefi"
+          deger={String(t.sarjHedefYuzde)}
+          sec={(y) => {
+            guncelle({ sarjHedefYuzde: Number(y) });
+            setHata(null);
+          }}
+          secenekler={['70', '80', '90', '100'].map((y) => ({ deger: y, etiket: `%${y}` }))}
+        />
+        <Yazi style={{ fontSize: 14, color: renk.soluk }}>Yüksek hedef: daha az mola, ama her mola daha uzun. %80'den sonra şarj yavaşlar.</Yazi>
+      </View>
+
       <View style={{ gap: 10 }}>
         <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>Yolda neler olsun?</Yazi>
         <View style={kart}>

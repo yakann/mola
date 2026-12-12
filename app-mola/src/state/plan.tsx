@@ -27,6 +27,7 @@ export type Tercihler = {
   gorulecekYerler: boolean;
   cikisYuzde: number; // çıkış anındaki batarya
   guc: SarjGucu; // hangi istasyonlarda şarj edilsin
+  sarjHedefYuzde: number; // molada kaça kadar şarj edilecek
   cikisGunu: CikisGunu;
   cikisSaati: string; // "08:00"; "şimdi" seçiliyse kullanılmaz
   cikisTarihi: string; // yalnızca "başka gün": "14.12.2026"
@@ -42,6 +43,7 @@ const varsayilan: Tercihler = {
   gorulecekYerler: true,
   cikisYuzde: 85,
   guc: 'dc',
+  sarjHedefYuzde: 80,
   cikisGunu: 'yarin',
   cikisSaati: '08:00',
   cikisTarihi: '',
