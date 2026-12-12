@@ -76,8 +76,8 @@ export const adresAra = async (metin: string, oturum: string): Promise<AdresOner
   (await sor<{ oneriler: AdresOnerisi[] }>('/adres-ara', { metin, oturum }))?.oneriler ?? [];
 
 // Önizleme süs değil ama şart da değil: alınamazsa kart gösterilmez.
-export const yakindakiYemek = async (rota: (RotaCizgisi & { konumKm?: number }) | undefined, sarjDa: boolean) =>
-  rota ? sor<YolUstuYaniti<YemekOnerisi>>('/yakindaki-yemek', { ...rota, sarjDa }) : null;
+export const yakindakiYemek = async (rota: (RotaCizgisi & { konumKm?: number }) | undefined, sarjDa: boolean, gece: boolean) =>
+  rota ? sor<YolUstuYaniti<YemekOnerisi>>('/yakindaki-yemek', { ...rota, sarjDa, gece }) : null;
 
 export const yakindakiTuvaletler = async (rota: (RotaCizgisi & { konumKm?: number }) | undefined) =>
   rota ? sor<YolUstuYaniti<TuvaletYeri>>('/tuvaletler', rota) : null;

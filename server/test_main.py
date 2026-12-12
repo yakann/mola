@@ -123,6 +123,12 @@ class ApiTestleri(unittest.TestCase):
         varislar = lambda p: [d["sarj"]["baslangicYuzde"] for d in p["duraklar"] if d["tur"] == "sarj"]
         self.assertEqual(varislar(self.plan().json()), [varislar(duz)[0], varislar(duz)[1] - 5])
 
+    def test_gece_varilan_yemek_molasi_dogrulanmadi_der(self):
+        yemek = lambda: next(d["yemek"] for d in self.plan(gorulecekYerler=False).json()["duraklar"] if "yemek" in d)
+        self.assertEqual(yemek(), "[YEMEK YERİ], şarjla aynı sürede")
+        main.app.dependency_overrides[main.simdi] = lambda: datetime(2026, 12, 9, 21, 0)
+        self.assertIn("Açık olduğu doğrulanmadı", yemek())
+
     def test_saatler_surus_ve_mola_surelerinden(self):
         p = self.plan().json()
         saat = lambda dk: f"{(8 * 60 + dk) // 60 % 24:02d}:{(8 * 60 + dk) % 60:02d}"

@@ -41,3 +41,9 @@ export function onIsitmaZamaniGeldi(zaman: string, simdi = new Date()): boolean 
   const fark = simdi.getTime() - new Date(zaman).getTime();
   return fark >= 0 && fark <= 20 * 60_000;
 }
+
+// 22:00–06:00 (Türkiye saati): yemek için 24 saat açık olabilecek tesisler aranır.
+export function geceMi(an: Date): boolean {
+  const saat = new Date(an.getTime() + 3 * 3600_000).getUTCHours();
+  return saat >= 22 || saat < 6;
+}

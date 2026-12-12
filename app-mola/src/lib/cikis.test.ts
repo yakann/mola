@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cikisCoz, cikisEtiketi, onIsitmaZamaniGeldi } from './cikis.ts';
+import { cikisCoz, cikisEtiketi, onIsitmaZamaniGeldi, geceMi } from './cikis.ts';
 
 // 10 Aralık 2026 23:30 Türkiye saati (UTC'de hâlâ 20:30).
 const SIMDI = new Date('2026-12-10T20:30:00Z');
@@ -38,4 +38,9 @@ test('ön ısıtma hatırlatması yalnızca moladan önceki 20 dakikada', () => 
   assert.equal(onIsitmaZamaniGeldi(z, an('10:20')), true);
   assert.equal(onIsitmaZamaniGeldi(z, an('10:39')), true);
   assert.equal(onIsitmaZamaniGeldi(z, an('10:41')), false);
+});
+
+test('gece 22:00–06:00 (Türkiye saati)', () => {
+  const an = (saat: string) => new Date(`2026-12-12T${saat}:00+03:00`);
+  assert.deepEqual(['21:59', '22:00', '05:59', '06:00'].map((s) => geceMi(an(s))), [false, true, true, false]);
 });

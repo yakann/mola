@@ -376,9 +376,11 @@ def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float, surus_dk: fl
     toplam_dk = _saatleri_ekle(duraklar, toplam_km, surus_dk, cikis)
     sarjlar = [d for d in duraklar if "sarj" in d]
     if sarjlar and t.yemek and t.yemekYeri == "sarjla-ayni":
-        # İstasyonda yemek olup olmadığını bilmiyoruz: yer tutucu. Gece varılıyorsa açık olması gerekir.
+        # İstasyonda yemek olup olmadığını bilmiyoruz: yer tutucu. Gece varılıyorsa 24 saat açık
+        # olabilecek tesislere yönlendirilir; açılış saati burada sorulmaz (pahalı).
         gece = not 6 <= int(sarjlar[0]["varisSaati"][:2]) < 22
-        sarjlar[0]["yemek"] = f"[{'GECE AÇIK ' if gece else ''}YEMEK YERİ], şarjla aynı sürede"
+        sarjlar[0]["yemek"] = ("Gece: otoyol tesisi ya da akaryakıt istasyonunda yemek. Açık olduğu doğrulanmadı."
+                               if gece else "[YEMEK YERİ], şarjla aynı sürede")
     if arac.onIsitma and soguk:
         for d in sarjlar:
             an = cikis + timedelta(minutes=d["varisDk"] - ON_ISITMA_DK)
@@ -651,6 +653,7 @@ class YolUstuIstegi(BaseModel):
 
 class YemekIstegi(YolUstuIstegi):
     sarjDa: bool
+    gece: bool = False  # molaya 22:00–06:00 arasında varılacak
 
 
 def _noktalar(cizgi: str) -> list:
@@ -673,7 +676,7 @@ def _noktalar(cizgi: str) -> list:
 def yakindaki_yemek(i: YemekIstegi, liste: list = Depends(istasyonlar), tablo: dict = Depends(fiyatlar)):
     try:
         return {"kaynak": "google",
-                "yerler": yol_ustu.yemek(_noktalar(i.cizgi), i.surusDk, i.konumKm, i.sarjDa, liste, tablo)}
+                "yerler": yol_ustu.yemek(_noktalar(i.cizgi), i.surusDk, i.konumKm, i.sarjDa, liste, tablo, i.gece)}
     except ServisYok:
         return {"kaynak": "ornek", "yerler": []}
 

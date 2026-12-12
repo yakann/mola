@@ -21,6 +21,7 @@ SARJ_YAKIN_KM = 0.5       # "yemekteyken şarj": istasyon yürüme mesafesinde
 TUVALET_SARJ_KM = 0.3
 SAPMA_HIZI_KMS = 40
 TUR_BASINA = 2
+GECE_TURLERI = {"akaryakit", "otoyol-tesisi"}
 
 # (bizim tür, Google türü, arama metni)
 TUVALET_TURLERI = [
@@ -65,16 +66,24 @@ def _yerlestir(yerler: list, parca: list, en_uzak_km: float):
             yield y, km, uzaklik
 
 
-def yemek(noktalar, surus_dk, konum_km, sarj_da: bool, istasyonlar: list, fiyatlar: dict) -> list[dict]:
+def yemek(noktalar, surus_dk, konum_km, sarj_da: bool, istasyonlar: list, fiyatlar: dict,
+          gece: bool = False) -> list[dict]:
+    """Gece: 24 saat açık olabilecek tesisler aranır; açık oldukları doğrulanmaz (yer açılınca /yer)."""
     parca, _ = kesit(noktalar, surus_dk, konum_km, YEMEK_DK)
-    yerler = google_api.rota_boyunca_ara("restoran", cizgi_yap(parca), tur="restaurant", yalniz_acik=True)
+    cizgi = cizgi_yap(parca)
+    if gece:
+        yerler = [y for tur, google_turu, sorgu in TUVALET_TURLERI if tur in GECE_TURLERI
+                  for y in google_api.rota_boyunca_ara(sorgu, cizgi, tur=google_turu)]
+        yerler = list({y["placeId"]: y for y in yerler}.values())
+    else:
+        yerler = google_api.rota_boyunca_ara("restoran", cizgi, tur="restaurant", yalniz_acik=True)
     sonuc = []
     for y, km, uzaklik in _yerlestir(yerler, parca, YEMEK_EN_UZAK_KM):
         istasyon = _yakin_dc(y, istasyonlar, SARJ_YAKIN_KM)
         if sarj_da and istasyon is None:
             continue
         dk = sapma_dk(uzaklik)
-        oneri = {"id": y["placeId"], "ad": y["ad"], "tur": y["tur"] or "Restoran", "ileriKm": round(km),
+        oneri = {"id": y["placeId"], "ad": y["ad"], "tur": y["tur"] or ("Tesis" if gece else "Restoran"), "ileriKm": round(km),
                  "sapma": f"~+{dk} dk" if dk else "rota üstünde", "konum": {"lat": y["lat"], "lon": y["lon"]}}
         if sarj_da:
             oneri["sarj"] = {"kw": round(istasyon["max_dc_kw"]), **fiyat.bul(fiyatlar, istasyon.get("brand"))}

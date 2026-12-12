@@ -306,7 +306,7 @@ Yolda → "Şarj" düğmesi `app/sarj.tsx` ekranını açar.
 - **EV Database:** 1.540 araç. 51'i araç sayfasından (tam veri), 1.489'u ana listenin kartlarından (`server/data/evdb_liste.html.gz`, tek istek). Araç sayfaları 429 verdiği için inemiyor; EV Database'den veri dosyası ya da hız izni istenmeli.
 - Kart verisinde soğuk tüketim, gerçek menzil, %10–80 süresi, soket yeri ve en yüksek DC gücü yok. Otoyol tüketimi = genel verim × 1,12 (`evdb_donustur.OTOYOL_ORANI`; 51 araçta ortanca 1,085). DC gücü yerine %10–80 ortalaması yazılır; başka kaynak en yüksek gücü biliyorsa o geçerli.
 - Open EV Data araçlarında soğuk tüketim, gerçek menzil ve %10–80 süresi yok; ekranda [KM], [DK] yazar.
-- Açılış saatine göre yer seçimi yok. Gece varılan yemek molasında yalnızca "[GECE AÇIK YEMEK YERİ]" yazar.
+- Açılış saatine göre yer seçimi yok (gece molaları için bkz. "Gece varılan molalar").
 - Yolda "Şarj" araması hâlâ ılık tüketimle hesaplar.
 - Ön ısıtma uyarısı yalnızca Yolda ekranı açıkken görünür; bildirim gönderilmez.
 
@@ -479,3 +479,9 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - Sunucusuz örnek veride `[GÖRÜLECEK YER]` durağı duruyor: bütün plan örnek.
 - Gerçek Google ile bir kez denendi (İstanbul → Antalya): Kütahya Jeoloji Müzesi, +14 dk; planın tamamı 7 Google isteği.
 - **Bilinen sınır:** açılış saatine bakılmıyor. O denemede müzeye varış 00:11 çıktı.
+
+## Gece varılan molalar (12 Aralık 2026)
+- Plandaki yemek molasına 22:00–06:00 arasında varılıyorsa satır otoyol tesisi ya da akaryakıt istasyonuna yönlendirir ve "Açık olduğu doğrulanmadı" yazar. Plan için ek Google isteği yok.
+- "Acıktım" gece saatinde restoran yerine dinlenme tesisi ve akaryakıt istasyonu arar (`openNow` süzgeci yok). Kartta "Açık olduğu doğrulanmadı" yazar; saat yalnızca yer açılınca (`/yer`) gelir. Gece bir Acıktım 1 yerine 2 SearchText harcar.
+- Gece saati: yoldaysan şimdi + 20 dk, değilsen çıkış saati + 20 dk (20 dk varsayım).
+- "24 saat açık" bilgisi elimizde yok; tesis türü yalnızca bir olasılık.

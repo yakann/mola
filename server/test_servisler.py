@@ -272,6 +272,21 @@ class PlanFiyatTestleri(ServisTesti):
         self.assertTrue(all(d["sarj"]["fiyatTlKwh"] is None for d in p["duraklar"] if "sarj" in d))
 
 
+class GeceYemegiTestleri(ServisTesti):
+    def test_gece_tesis_ve_istasyon_aranir_acik_suzgeci_yok(self):
+        yer = {"id": "ChIJ-tesis-ornek", "displayName": {"text": "Tesis"},
+               "location": {"latitude": 40.0, "longitude": 29.2}}
+        self.sahte_istek(lambda url, govde: {"places": [yer]})
+        govde = {"cizgi": ortak.cizgi_yap(UZUN_ROTA), "surusDk": 360, "sarjDa": False, "gece": True}
+        yanit = self.api.post("/yakindaki-yemek", json=govde).json()
+        self.assertEqual([y["id"] for y in yanit["yerler"]], ["ChIJ-tesis-ornek"])  # iki aramada da çıktı: bir kez
+        self.assertEqual(sorted(g["includedType"] for _, g, _ in self.istekler), ["gas_station", "rest_stop"])
+        self.assertFalse(any("openNow" in g for _, g, _ in self.istekler))
+        self.istekler.clear()
+        self.api.post("/yakindaki-yemek", json=govde | {"gece": False})
+        self.assertEqual([(g["includedType"], g.get("openNow")) for _, g, _ in self.istekler], [("restaurant", True)])
+
+
 def _gezi_yeri(kimlik, tur, boylam, enlem=40.0):
     return {"id": kimlik, "displayName": {"text": f"Yer {kimlik}"}, "types": [tur, "point_of_interest"],
             "location": {"latitude": enlem, "longitude": boylam}}

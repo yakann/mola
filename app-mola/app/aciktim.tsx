@@ -13,11 +13,12 @@ import { useYolUstu } from '../src/lib/useYolUstu';
 import { fiyatMetni } from '../src/lib/fiyat';
 import type { RotaCizgisi, YemekOnerisi } from '../src/data/tipler';
 import { usePlan } from '../src/state/plan';
+import { geceMi } from '../src/lib/cikis';
 import { renk } from '../src/theme';
 
-type KartProps = { rota?: RotaCizgisi; o: YemekOnerisi; gercek: boolean; acik: boolean; ac: () => void; sec: () => void };
+type KartProps = { rota?: RotaCizgisi; o: YemekOnerisi; gercek: boolean; gece: boolean; acik: boolean; ac: () => void; sec: () => void };
 
-function OneriKarti({ rota, o, gercek, acik, ac, sec }: KartProps) {
+function OneriKarti({ rota, o, gercek, gece, acik, ac, sec }: KartProps) {
   return (
     <View style={{ ...kart, paddingHorizontal: 16, paddingVertical: 14, gap: 10 }}>
       <Pressable onPress={ac} accessibilityRole="button" aria-expanded={acik} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -27,7 +28,7 @@ function OneriKarti({ rota, o, gercek, acik, ac, sec }: KartProps) {
         <View style={{ flex: 1 }}>
           <Yazi kalinlik="ekstra" style={{ fontSize: 18, lineHeight: 22 }}>{o.ad}</Yazi>
           <Yazi style={{ fontSize: 14, color: renk.soluk, marginTop: 2 }}>{o.tur}</Yazi>
-          <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>{gercek ? 'Şu an açık · puan için dokun' : "★ [PUAN] · [SAAT]'e kadar açık"}</Yazi>
+          <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>{!gercek ? "★ [PUAN] · [SAAT]'e kadar açık" : gece ? 'Açık olduğu doğrulanmadı · saat ve puan için dokun' : 'Şu an açık · puan için dokun'}</Yazi>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <Yazi kalinlik="ekstra" style={{ fontSize: 24 }}>
@@ -72,7 +73,9 @@ export default function Aciktim() {
   const [acikYer, setAcikYer] = useState<string | null>(null);
   const don = useYoldaDon();
   const evet = sarjDa === 'evet';
-  const liste = useYolUstu(() => yakindakiYemek(rota, evet), () => ornekYemekOnerileri(evet), `${sarjDa}:${plan?.rota?.cizgi}`);
+  // Yemeğe tahminen 20 dk sonra varılır: yoldaysan şimdiye, değilsen çıkış saatine göre.
+  const [gece] = useState(() => geceMi(new Date((sorguKm == null && plan?.cikis ? Date.parse(plan.cikis) : Date.now()) + 20 * 60_000)));
+  const liste = useYolUstu(() => yakindakiYemek(rota, evet, gece), () => ornekYemekOnerileri(evet), `${sarjDa}:${plan?.rota?.cizgi}`);
   if (!plan) return <Redirect href="/" />;
 
   const oneriler = liste?.yerler ?? [];
@@ -97,12 +100,15 @@ export default function Aciktim() {
           ]}
         />
         <Yazi style={{ fontSize: 15, lineHeight: 21, color: renk.soluk }}>{ipucu}</Yazi>
+        {gece && liste?.gercek ? (
+          <Yazi style={{ fontSize: 14, color: renk.soluk }}>Gece saati: otoyol tesisi ve akaryakıt istasyonlarını gösteriyoruz.</Yazi>
+        ) : null}
       </View>
 
       <View style={{ gap: 14 }}>
         {!liste ? <Yazi style={{ color: renk.yazi }}>Yerler aranıyor…</Yazi> : null}
         {liste && !oneriler.length ? (
-          <Yazi style={{ color: renk.yazi }}>{evet ? 'Yanında hızlı şarj olan açık bir yer bulamadık. "Sadece yemek" ile bak.' : 'Önümüzde açık bir yer bulamadık.'}</Yazi>
+          <Yazi style={{ color: renk.yazi }}>{evet ? 'Yanında hızlı şarj olan bir yer bulamadık. "Sadece yemek" ile bak.' : gece ? 'Önümüzde bir tesis ya da istasyon bulamadık.' : 'Önümüzde açık bir yer bulamadık.'}</Yazi>
         ) : null}
         {oneriler.map((o) => (
           <OneriKarti
@@ -110,6 +116,7 @@ export default function Aciktim() {
             o={o}
             rota={plan.rota}
             gercek={liste!.gercek}
+            gece={gece}
             acik={acikYer === o.id}
             ac={() => setAcikYer(acikYer === o.id ? null : o.id)}
             sec={() => {
