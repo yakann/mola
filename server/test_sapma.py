@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 import google_api
 import main
+import sinir
 import ortak
 import sapma
 from corridor import haversine
@@ -39,6 +40,7 @@ class SahteRota:
 
 class SapmaTestleri(unittest.TestCase):
     def setUp(self):
+        sinir.sifirla()
         ortak.bellegi_bosalt()
         self.addCleanup(ortak.bellegi_bosalt)
         self.addCleanup(main.app.dependency_overrides.clear)

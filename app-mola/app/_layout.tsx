@@ -10,6 +10,7 @@ import {
   Overpass_800ExtraBold,
 } from '@expo-google-fonts/overpass';
 import { PlanProvider } from '../src/state/plan';
+import { SinirUyarisi } from '../src/components/SinirUyarisi';
 import { renk } from '../src/theme';
 
 export default function RootLayout() {
@@ -45,6 +46,7 @@ export default function RootLayout() {
         <Stack.Screen name="tuvalet" options={{ title: 'Tuvalet' }} />
         <Stack.Screen name="sarj" options={{ title: 'Şarj' }} />
       </Stack>
+      <SinirUyarisi />
     </PlanProvider>
   );
 }

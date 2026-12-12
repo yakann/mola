@@ -5,6 +5,7 @@ import unittest
 from fastapi.testclient import TestClient
 
 import main
+import sinir
 import ortak
 from test_main import UZUN_ROTA, _istasyon
 
@@ -19,6 +20,7 @@ ISTASYONLAR = [
 
 class SarjAramaTestleri(unittest.TestCase):
     def setUp(self):
+        sinir.sifirla()
         main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR
         main.app.dependency_overrides[main.fiyatlar] = lambda: {}
         main.app.dependency_overrides[main.rota_servisi] = lambda: lambda bas, son: (UZUN_ROTA[:3], 900)

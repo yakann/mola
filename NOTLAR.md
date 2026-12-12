@@ -152,6 +152,8 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 6. ~~Çıkış saati~~ Eklendi (bkz. "Kalkış saati ve araç verisi").
 7. **Tuvalet temizlik bildirimleri:** Sunucuya ne zaman ve nasıl gönderilsin (hesap, kötüye kullanım, KVKK)?
 8. **Üst menü:** Tasarımda Planla / Yolculuklarım / Aracım var; görevde istenmediği için eklenmedi.
+9. **IP sınırı dışında kalan Google uçları (12 Aralık 2026):** Görevdeki liste `/adres-ara`, `/yakindaki-yemek`, `/tuvaletler`, `/yer`. Ama `/plan`, `/rota-onizleme`, `/yakindaki-sarj` ve `/istasyona-rota` da Google'a gidiyor. Tek IP `/istasyona-rota` ile (dakikada 60) günlük 500 kotayı yaklaşık 9 dakikada bitirebilir. Öneri: bu uçlara da IP başına günlük sınır.
+10. **Google Console kotaları yeterli mi?** En dar olan SearchText günde 100: bir Tuvalet listesi 4 istek, yani günde yaklaşık 25 liste (bütün kullanıcılar). Tek IP bunu tek başına bitirebilir. ComputeRoutes 300, gerçek sapmayla yaklaşık 33–60 plana yeter. Kotalara dokunmadım; artırılsın mı?
 
 ## Diğer
 - `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
@@ -349,3 +351,48 @@ Yolda → "Şarj" düğmesi `app/sarj.tsx` ekranını açar.
 - Gerçek plan denemesi (küçük batarya, İstanbul → Antalya): Orhangazi ve Bursa'da karşı taraftaki istasyonlar 14–44 dk ile atlandı.
 - Yemek ve tuvalet listesi tahmin ("~"); yer açılınca (`/yer`) gerçek sapma sorulur.
 - Sınırlar: Google yoksa `/yer` sapması Google'dan gelen yer koordinatıyla OSRM'ye sorulur (Google koşullarına uygunluğu doğrulanmadı). Sapma ölçümü trafiksiz. Yol üstünde şarj arama (`/yakindaki-sarj`) hâlâ kuş uçuşu.
+
+### 3. Sınırlar ve korumalar
+- Hız sınırı `server/sinir.py` (bellekte, ek paket yok). Aşınca 429 ve Türkçe mesaj; uygulama her ekranın üstünde gösterir (`SinirUyarisi`).
+- Sunucu `--no-proxy-headers` ile çalıştırılmalı: yoksa uvicorn, 127.0.0.1'den gelen istekte `X-Forwarded-For`'u kendisi okur. `.claude/launch.json` yalnızca yerel denemede kullanılıyor, değiştirilmedi.
+- `MOLA_CORS` ayarlıysa yalnızca o adresler; boşsa localhost. `server/.env` içinden de okunur.
+- Beklenmeyen hatada yanıt sade bir Türkçe cümle; günlüğe yalnızca hata türü ve dosya:satır yazılır.
+- Gerçek sunucuyla web'de denendi: Planla → Özet → Yolda → Tuvalet → yer açma ("Gerçek yolla +5 dk sapma") ve 429 şeridi.
+
+## Sınırlar
+
+| Ne | Kaç | Nerede ayarlanır |
+|---|---|---|
+| IP başına, bütün uçlar | 60 istek/dk | `server/sinir.py` `GENEL_DK` |
+| IP başına, `/plan` + `/rota-onizleme` (ortak) | 10 istek/dk | `sinir.py` `PLAN_DK` |
+| IP başına, `/adres-ara` + `/yakindaki-yemek` + `/tuvaletler` + `/yer` (ortak) | 100 istek/24 saat | `sinir.py` `GOOGLE_GUN` |
+| Güvenilen vekil (`X-Forwarded-For`) | boş = kapalı | `MOLA_GUVENILIR_VEKIL` (vekil IP'leri) |
+| CORS | liste ya da localhost | `MOLA_CORS` |
+| Google, sunucu toplamı | 500/gün | `GOOGLE_GUNLUK_SINIR` |
+| TomTom | 2.500/ay | `tomtom_api.AYLIK_SINIR` |
+| Hava | 9.000/ay | `HAVA_AYLIK_SINIR` |
+| Sapma için ek rota isteği | 8/plan | `sapma.ISTEK_SINIRI` |
+| En uzun sapma | 12 dk | `main.SAPMA_SINIR_DK` |
+| Koordinat kutusu | enlem 34–44, boylam 24–47 | `main.ENLEM_ARALIGI`, `BOYLAM_ARALIGI` |
+| Adres metni | 200 karakter (öneri araması 120) | `main.py` modelleri |
+| Şarj araması metni | 80 karakter | `SarjAramaIstegi.ara` |
+| Rota çizgisi | 100.000 karakter, 10.000 nokta | `main.py`, `EN_COK_CIZGI_NOKTASI` |
+| Koridor rotası | 50.000 nokta | `KoridorIstegi.rota` |
+
+Google Cloud Console kotaları (proje mola-517221, 12 Aralık 2026'da ayarlandı; Console'dan değişir):
+
+| API | Günlük kota |
+|---|---|
+| Maps JavaScript: harita yükleme | 300 |
+| Places (New): Autocomplete | 300 |
+| Places (New): GetPlace | 100 |
+| Places (New): SearchText | 100 |
+| Places (New): SearchNearby | 50 |
+| Places (New): GetPhotoMedia | 10 |
+| Routes: ComputeRoutes | 300 |
+| Routes: ComputeRouteMatrix | 50 |
+| Weather: her kullanım türü | 300 |
+
+### Kontrol (12 Aralık 2026)
+- `server`: 114 test, `app-mola`: 35 test ve typecheck geçiyor.
+- Önizleme yeniden yayınlanmadı.

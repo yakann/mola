@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 import hava
 import hesap
 import main
+import sinir
 import ortak
 from test_main import ISTASYONLAR, TERCIHLER, UZUN_ROTA, _istasyon
 
@@ -70,6 +71,7 @@ class HesapTestleri(unittest.TestCase):
 
 class PlanKurulumu(unittest.TestCase):
     def setUp(self):
+        sinir.sifirla()
         self.sicaklik = 20.0
         self.liste = ISTASYONLAR
         self.tablo = {}
@@ -222,6 +224,7 @@ class GucTestleri(PlanKurulumu):
 
 class HavaTestleri(unittest.TestCase):
     def setUp(self):
+        sinir.sifirla()
         ortak.bellegi_bosalt()
         yama = mock.patch.object(ortak, "SAYAC_YOLU", os.path.join(self._tmp(), "sayac.json"))
         yama.start()

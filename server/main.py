@@ -1,7 +1,10 @@
 """Mola sunucusu: örnek plan ve rota koridorundaki şarj istasyonları.
 
 Çalıştırma (server/ klasöründe):
-    python -m uvicorn main:app --port 8000
+    python -m uvicorn main:app --port 8000 --no-proxy-headers
+
+--no-proxy-headers: hız sınırı bağlantının kendi adresine bakar; X-Forwarded-For'u yalnızca
+MOLA_GUVENILIR_VEKIL ayarlıysa sunucunun kendisi okur (sinir.py).
 
 İstasyonlar yalnızca data/stations.json dosyasından okunur; sunucu EPDK'yı
 çağırmaz (kota çok sıkı, dosya `python epdk_fetch.py` ile ayrıca üretilir).
@@ -22,7 +25,9 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Annotated, Callable, Literal, Optional
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -31,11 +36,12 @@ import google_api
 import hava
 import hesap
 import sapma
+import sinir
 import tomtom_api
 import yol_ustu
 from corridor import (STATIONS_PATH, cumulative_km, fetch_route, haversine, point_to_route, simplify,
                       stations_along)
-from ortak import ServisYok, bellekten, cizgi_coz, cizgi_yap, env_yukle
+from ortak import ServisYok, bellekten, cizgi_coz, cizgi_yap, env_degeri, env_yukle
 
 CIKIS_YUZDE = 85           # uygulama göndermezse çıkış şarjı
 SARJ_HEDEF_YUZDE = 70
@@ -106,8 +112,12 @@ class Tercihler(Yolculuk):
     gorulecekYerler: bool
 
 
-Enlem = Annotated[float, Field(ge=-90, le=90)]
-Boylam = Annotated[float, Field(ge=-180, le=180)]
+# Türkiye ve yakın çevresi; dışındaki koordinat 422.
+ENLEM_ARALIGI = (34.0, 44.0)
+BOYLAM_ARALIGI = (24.0, 47.0)
+EN_COK_CIZGI_NOKTASI = 10_000  # 500 m'de bir noktayla ~5.000 km
+Enlem = Annotated[float, Field(ge=ENLEM_ARALIGI[0], le=ENLEM_ARALIGI[1])]
+Boylam = Annotated[float, Field(ge=BOYLAM_ARALIGI[0], le=BOYLAM_ARALIGI[1])]
 Nokta = tuple[Enlem, Boylam]
 
 
@@ -130,7 +140,8 @@ def istasyonlar() -> list[dict]:
     try:
         return _oku(STATIONS_PATH, os.path.getmtime(STATIONS_PATH))
     except (OSError, ValueError, KeyError):
-        raise HTTPException(503, "İstasyon verisi yok ya da okunamadı: server/data/stations.json")
+        print("İstasyon verisi yok ya da okunamadı: server/data/stations.json")
+        raise HTTPException(503, "İstasyon verisi şu an okunamıyor. Biraz sonra tekrar dene.")
 
 
 def _rota(bas, son) -> tuple[list, float]:
@@ -472,14 +483,29 @@ async def _baslarken(_):
 
 app = FastAPI(title="Mola", lifespan=_baslarken)
 
-# Web geliştirme sunucusu yerelde çalışır. Başka adresler: MOLA_CORS="https://a,https://b"
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[a.strip() for a in os.environ.get("MOLA_CORS", "").split(",") if a.strip()],
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
-    allow_methods=["POST"],
-    allow_headers=["Content-Type"],
-)
+def cors_ayari(liste: str) -> dict:
+    """MOLA_CORS="https://a,https://b" ayarlıysa (üretim) yalnızca o adresler; boşsa localhost."""
+    adresler = [a.strip() for a in liste.split(",") if a.strip()]
+    if adresler:
+        return {"allow_origins": adresler}
+    return {"allow_origin_regex": r"http://(localhost|127\.0\.0\.1)(:\d+)?"}
+
+
+# Sonra eklenen dışta kalır: CORS başlıkları 429 ve 500 yanıtlarında da olsun.
+app.middleware("http")(sinir.koru)
+app.add_middleware(CORSMiddleware, allow_methods=["POST"], allow_headers=["Content-Type"],
+                   **cors_ayari(env_degeri("MOLA_CORS")))
+
+
+@app.exception_handler(RequestValidationError)
+async def gecersiz_istek(_: Request, hata: RequestValidationError):
+    """Gönderilen değeri geri yazmayan, Türkçe 422."""
+    ilk = hata.errors()[0]
+    yer = [str(p) for p in ilk.get("loc", ()) if p != "body"]
+    if ilk.get("type") in ("greater_than_equal", "less_than_equal") and \
+            {"konum", "rota", "baslangic", "bitis"} & set(yer):
+        return JSONResponse({"detail": "Konum Türkiye ve yakın çevresi dışında."}, 422)
+    return JSONResponse({"detail": f"İstek geçersiz: {'.'.join(yer) or 'gövde'}."}, 422)
 
 
 @app.post("/plan")
@@ -596,6 +622,11 @@ def _noktalar(cizgi: str) -> list:
         noktalar = []
     if len(noktalar) < 2:
         raise HTTPException(422, "Rota çizgisi okunamadı.")
+    if len(noktalar) > EN_COK_CIZGI_NOKTASI:
+        raise HTTPException(422, "Rota çizgisi çok uzun.")
+    if not all(ENLEM_ARALIGI[0] <= lat <= ENLEM_ARALIGI[1] and BOYLAM_ARALIGI[0] <= lon <= BOYLAM_ARALIGI[1]
+               for lat, lon in noktalar):
+        raise HTTPException(422, "Rota Türkiye ve yakın çevresi dışında.")
     return noktalar
 
 

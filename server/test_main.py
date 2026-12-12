@@ -7,6 +7,7 @@ from unittest import mock
 from fastapi.testclient import TestClient
 
 import main
+import sinir
 
 # 1 derece boylam bu enlemde ~85 km: batıdan doğuya ~580 km'lik düz bir rota.
 UZUN_ROTA = [[40.0, 29.0 + i * 0.1] for i in range(69)]
@@ -32,6 +33,7 @@ TERCIHLER = {"nereden": "İstanbul, Kadıköy", "nereye": "Antalya, Kaleiçi", "
 
 class ApiTestleri(unittest.TestCase):
     def setUp(self):
+        sinir.sifirla()
         self.rota_istekleri = []
         self.rota = UZUN_ROTA
 
@@ -277,7 +279,7 @@ class IstasyonDosyasiTestleri(unittest.TestCase):
         with mock.patch.object(main, "STATIONS_PATH", "olmayan-dosya.json"):
             yanit = TestClient(main.app).post("/stations/corridor", json={"rota": UZUN_ROTA})
         self.assertEqual(yanit.status_code, 503)
-        self.assertIn("stations.json", yanit.json()["detail"])
+        self.assertNotIn("data/", yanit.json()["detail"])  # iç adres yazılmaz
 
 
 if __name__ == "__main__":

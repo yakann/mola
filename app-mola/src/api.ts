@@ -48,11 +48,21 @@ function cikisAni(t: Pick<Tercihler, 'cikisGunu' | 'cikisSaati' | 'cikisTarihi'>
   return c.iso;
 }
 
+// Hız sınırı (429) mesajı: yan bilgiler sessizce boş kalmasın, SinirUyarisi gösterir.
+let sinirDinleyicisi: ((mesaj: string) => void) | undefined;
+export function sinirDinle(f: (mesaj: string) => void) {
+  sinirDinleyicisi = f;
+  return () => {
+    sinirDinleyicisi = undefined;
+  };
+}
+
 // Alınamazsa null: yan bilgiler ekranı durdurmaz.
 async function sor<T>(yol: string, govde: object): Promise<T | null> {
   if (!API_URL) return null;
   try {
     const yanit = await gonder(yol, govde);
+    if (yanit.status === 429) sinirDinleyicisi?.((await yanit.json()).detail);
     return yanit.ok ? ((await yanit.json()) as T) : null;
   } catch {
     return null;

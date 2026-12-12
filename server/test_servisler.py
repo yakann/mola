@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 import fiyat
 import google_api
 import main
+import sinir
 import ortak
 import tomtom_api
 from test_main import ISTASYONLAR, TERCIHLER, UZUN_ROTA
@@ -19,6 +20,7 @@ class ServisTesti(unittest.TestCase):
     """Sahte anahtar, geçici sayaç dosyası, boş bellek."""
 
     def setUp(self):
+        sinir.sifirla()
         gecici = tempfile.TemporaryDirectory()
         self.addCleanup(gecici.cleanup)
         for yama in (mock.patch.object(ortak, "SAYAC_YOLU", os.path.join(gecici.name, "sayac.json")),
@@ -126,6 +128,7 @@ class YolUstuTestleri(ServisTesti):
     GOVDE = {"cizgi": ortak.cizgi_yap(UZUN_ROTA), "surusDk": 360}
 
     def setUp(self):
+        sinir.sifirla()
         super().setUp()
         self.yerler = [_yer("sarjli", 29.4), _yer("sarjsiz", 29.2), _yer("uzakta", 29.3, enlem=40.2),
                        _yer("ileride", 33.0)]
@@ -244,6 +247,7 @@ class FiyatTestleri(unittest.TestCase):
 
 class PlanFiyatTestleri(ServisTesti):
     def setUp(self):
+        sinir.sifirla()
         super().setUp()
         os.environ["GOOGLE_SERVER_KEY"] = ""
         main.app.dependency_overrides[main.rota_servisi] = lambda: lambda bas, son: (UZUN_ROTA, 6 * 3600)

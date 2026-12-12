@@ -19,17 +19,28 @@ class ServisYok(Exception):
     """Anahtar yok, kota doldu ya da dış servis cevap vermedi: çağıran yedeğe döner."""
 
 
-def env_yukle(yol: str = os.path.join(KLASOR, ".env")) -> None:
-    """server/.env satırlarını ortama ekler; ortamda zaten olanı ezmez."""
+ENV_YOLU = os.path.join(KLASOR, ".env")
+
+
+def _env_oku(yol: str) -> dict:
     try:
         with open(yol, encoding="utf-8-sig") as f:
             satirlar = f.read().splitlines()
     except OSError:
-        return
-    for s in satirlar:
-        ad, ayrac, deger = s.strip().partition("=")
-        if ayrac and not ad.startswith("#"):
-            os.environ.setdefault(ad.strip(), deger.strip().strip("\"'"))
+        return {}
+    ciftler = (s.strip().partition("=") for s in satirlar)
+    return {ad.strip(): deger.strip().strip("\"'") for ad, ayrac, deger in ciftler if ayrac and not ad.startswith("#")}
+
+
+def env_yukle(yol: str = ENV_YOLU) -> None:
+    """server/.env satırlarını ortama ekler; ortamda zaten olanı ezmez."""
+    for ad, deger in _env_oku(yol).items():
+        os.environ.setdefault(ad, deger)
+
+
+def env_degeri(ad: str) -> str:
+    """Ortam, yoksa server/.env; ortamı değiştirmez. Uygulama kurulurken gereken ayarlar için."""
+    return os.environ.get(ad) or _env_oku(ENV_YOLU).get(ad, "")
 
 
 def istek(url: str, govde: dict | None = None, basliklar: dict | None = None) -> dict:
