@@ -14,11 +14,12 @@ export function Harita(p: HaritaProps) {
     <MapView
       key={p.rota}
       provider={PROVIDER_GOOGLE}
+      userInterfaceStyle="dark"
       style={{ flex: 1, minHeight: p.yukseklik ?? 520 }}
       initialRegion={bolge(yol)}
       accessibilityLabel={`${kisaAd(p.nereden)} ile ${kisaAd(p.nereye)} arası rota`}
     >
-      <Polyline coordinates={yol} strokeColor={p.duraklar ? renk.asfalt : renk.soluk} strokeWidth={p.duraklar ? 8 : 5} />
+      <Polyline coordinates={yol} strokeColor={p.duraklar ? renk.yol : renk.cizgiGri} strokeWidth={p.duraklar ? 8 : 5} />
       {p.duraklar ? <Polyline coordinates={yol} strokeColor={renk.vurgu} strokeWidth={2} lineDashPattern={[10, 10]} /> : null}
       {p.hedefRengi ? <Marker coordinate={yol[yol.length - 1]} title={p.nereye} pinColor={p.hedefRengi} /> : null}
       {isaretler(p).map((i) => (

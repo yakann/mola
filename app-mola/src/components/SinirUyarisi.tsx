@@ -17,8 +17,8 @@ export function SinirUyarisi() {
       accessibilityRole="alert"
       style={{ position: 'absolute', top: top + 8, left: 12, right: 12, maxWidth: 460, alignSelf: 'center', marginHorizontal: 'auto', backgroundColor: renk.vurgu, borderRadius: 12, padding: 14 }}
     >
-      <Yazi kalinlik="kalin" style={{ fontSize: 15, color: renk.asfalt }}>{mesaj}</Yazi>
-      <Yazi style={{ fontSize: 12, color: renk.asfalt, marginTop: 4 }}>Kapatmak için dokun</Yazi>
+      <Yazi kalinlik="kalin" style={{ fontSize: 15, color: renk.zemin }}>{mesaj}</Yazi>
+      <Yazi style={{ fontSize: 12, color: renk.zemin, marginTop: 4 }}>Kapatmak için dokun</Yazi>
     </Pressable>
   );
 }

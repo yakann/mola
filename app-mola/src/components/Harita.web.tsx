@@ -11,8 +11,8 @@ import { renk, yazi } from '../theme';
 import { Yazi } from './Ogeler';
 
 const ANAHTAR = process.env.EXPO_PUBLIC_GOOGLE_MAPS_KEY;
-// ponytail: Google'ın deneme harita kimliği; yayına çıkarken kendi Map ID'miz gerekir.
-const HARITA_KIMLIGI = 'DEMO_MAP_ID';
+// ponytail: kendi Map ID'miz yoksa Google'ın deneme kimliği; yayına çıkarken .env'e kendi kimliğimiz yazılır.
+const HARITA_KIMLIGI = process.env.EXPO_PUBLIC_GOOGLE_MAP_ID || 'DEMO_MAP_ID';
 
 type Yol = { lat: number; lng: number }[];
 
@@ -34,7 +34,7 @@ function Sigdir({ yol, altBosluk }: { yol: Yol; altBosluk: number }) {
 function Etiketli({ konum, zemin, etiket }: { konum: { lat: number; lng: number }; zemin: string; etiket: string }) {
   return (
     <AdvancedMarker position={konum} title={etiket}>
-      <div style={{ background: zemin, color: renk.beyaz, border: `2px solid ${renk.beyaz}`, borderRadius: 6, padding: '3px 8px', fontFamily: yazi.kalin, fontSize: 13, whiteSpace: 'nowrap', boxShadow: '0 1px 4px rgba(0,0,0,.35)' }}>
+      <div style={{ background: zemin, color: renk.beyaz, border: `2px solid ${zemin === renk.zemin ? renk.yazi : renk.beyaz}`, borderRadius: 6, padding: '3px 8px', fontFamily: yazi.kalin, fontSize: 13, whiteSpace: 'nowrap', boxShadow: '0 1px 4px rgba(0,0,0,.35)' }}>
         {etiket}
       </div>
     </AdvancedMarker>
@@ -83,7 +83,7 @@ export function Harita(p: HaritaProps) {
   const yedek = (
     <View style={{ flex: 1 }}>
       {sematik}
-      <View role="status" style={{ position: 'absolute', top: 16, left: 16, right: 16, backgroundColor: renk.beyaz, borderRadius: 8, borderWidth: 1, borderColor: renk.cizgi, padding: 10 }}>
+      <View role="status" style={{ position: 'absolute', top: 16, left: 16, right: 16, backgroundColor: renk.kart, borderRadius: 8, borderWidth: 1, borderColor: renk.cizgiKoyu, padding: 10 }}>
         <Yazi style={{ fontSize: 14 }}>Google haritası açılamadı; şematik çizim gösteriliyor.</Yazi>
       </View>
     </View>
@@ -91,11 +91,11 @@ export function Harita(p: HaritaProps) {
   const google = (
     <View style={{ flex: 1, minHeight: p.yukseklik ?? 520, backgroundColor: renk.harita }} accessibilityLabel={`${kisaAd(p.nereden)} ile ${kisaAd(p.nereye)} arası rota`}>
       <div style={{ position: 'absolute', inset: 0 }}>
-          <Map mapId={HARITA_KIMLIGI} defaultCenter={{ lat: 39, lng: 33 }} defaultZoom={6} gestureHandling="greedy" disableDefaultUI zoomControl>
+          <Map mapId={HARITA_KIMLIGI} colorScheme="DARK" defaultCenter={{ lat: 39, lng: 33 }} defaultZoom={6} gestureHandling="greedy" disableDefaultUI zoomControl>
             {yol.length ? (
               <>
-                {/* Tasarımdaki yol: koyu asfalt, ortasında sarı kesikli şerit. Plan yokken yalnızca soluk çizgi. */}
-                <Polyline path={yol} strokeColor={planli ? renk.asfalt : renk.soluk} strokeWeight={planli ? 9 : 5} strokeOpacity={1} />
+                {/* Tasarımdaki yol: gri asfalt, ortasında sarı kesikli şerit. Plan yokken yalnızca soluk çizgi. */}
+                <Polyline path={yol} strokeColor={planli ? renk.yol : renk.cizgiGri} strokeWeight={planli ? 9 : 5} strokeOpacity={1} />
                 {planli ? (
                   <Polyline
                     path={yol}
@@ -103,8 +103,8 @@ export function Harita(p: HaritaProps) {
                     icons={[{ icon: { path: 'M 0,-1 0,1', strokeColor: renk.vurgu, strokeOpacity: 1, strokeWeight: 2.5, scale: 3 }, offset: '0', repeat: '14px' }]}
                   />
                 ) : null}
-                <Etiketli konum={yol[0]} zemin={renk.asfalt} etiket={kisaAd(p.nereden)} />
-                <Etiketli konum={yol[yol.length - 1]} zemin={p.hedefRengi ?? renk.asfalt} etiket={kisaAd(p.nereye)} />
+                <Etiketli konum={yol[0]} zemin={renk.zemin} etiket={kisaAd(p.nereden)} />
+                <Etiketli konum={yol[yol.length - 1]} zemin={p.hedefRengi ?? renk.zemin} etiket={kisaAd(p.nereye)} />
               </>
             ) : null}
             {isaretler(p).map((i) => (

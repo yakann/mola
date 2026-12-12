@@ -149,9 +149,10 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 5. ~~8081 portu~~ Bu Mac'te 8081'i Docker tutuyor; `mola-web` 9 Aralık 2026'da 8090'a alındı.
 6. ~~Çıkış saati~~ Eklendi (bkz. "Kalkış saati ve araç verisi").
 7. **Tuvalet temizlik bildirimleri:** Sunucuya ne zaman ve nasıl gönderilsin (hesap, kötüye kullanım, KVKK)?
-8. **Üst menü:** Tasarımda Planla / Yolculuklarım / Aracım var; görevde istenmediği için eklenmedi.
+8. **Üst menü:** "Planla" ve "Aracım" eklendi (12 Aralık 2026, gece yolu teması). "Yolculuklarım" ekranı olmadığı için menüye konmadı. Bu ekran yapılacak mı?
 9. **IP sınırı dışında kalan Google uçları (12 Aralık 2026):** Görevdeki liste `/adres-ara`, `/yakindaki-yemek`, `/tuvaletler`, `/yer`. Ama `/plan`, `/rota-onizleme`, `/yakindaki-sarj` ve `/istasyona-rota` da Google'a gidiyor. Tek IP `/istasyona-rota` ile (dakikada 60) günlük 500 kotayı yaklaşık 9 dakikada bitirebilir. Öneri: bu uçlara da IP başına günlük sınır.
 10. **Google Console kotaları yeterli mi?** En dar olan SearchText günde 100: bir Tuvalet listesi 4 istek, yani günde yaklaşık 25 liste (bütün kullanıcılar). Tek IP bunu tek başına bitirebilir. ComputeRoutes 300, gerçek sapmayla yaklaşık 33–60 plana yeter. Kotalara dokunmadım; artırılsın mı?
+11. **Map ID:** Uygulama `EXPO_PUBLIC_GOOGLE_MAP_ID` değerini okur, boşsa `DEMO_MAP_ID` kullanır. Kimliği Google Cloud'da ben oluşturmadım. Harita `colorScheme="DARK"` ile şimdiden koyu; kendi kimliğimizi yayından önce oluşturup `app-mola/.env` içine yaz.
 
 ## Diğer
 - `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
@@ -214,7 +215,7 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 - Web: `@vis.gl/react-google-maps` (`src/components/Harita.web.tsx`). Planlı rota koyu yol + sarı kesikli şerit; işaretler tabela renginde (yeşil şarj, mavi yemek, kahverengi görülecek yer).
 - Anahtar ya da sunucu yoksa şematik çizim. Anahtar reddedilirse de şematik çizime döner ve bunu ekranda yazar.
 - Nereden/Nereye yazarken adres önerisi çıkar. Cihaza kaydedilen planda rota çizgisi tutulmaz.
-- Harita kimliği şu an `DEMO_MAP_ID`; yayından önce kendi Map ID'miz gerekir.
+- Harita kimliği `.env` içindeki `EXPO_PUBLIC_GOOGLE_MAP_ID`; boşsa `DEMO_MAP_ID` (bkz. Karar bekleyenler 11).
 - **Telefon:** `src/components/Harita.tsx` aynı arayüzle `react-native-maps` (Google) kullanır ama **cihazda denenmedi**. Gerekenler: `app.json`'a `react-native-maps` eklentisi ve Android/iOS harita anahtarları, sonra yerel derleme (`npx expo run:ios` ya da EAS).
 - Tek dosyalık önizleme harita anahtarı olmadan üretilir; sayfada anahtar bulunursa betik durur.
 
@@ -394,3 +395,28 @@ Google Cloud Console kotaları (proje mola-517221, 12 Aralık 2026'da ayarlandı
 ### Kontrol (12 Aralık 2026)
 - `server`: 114 test, `app-mola`: 35 test ve typecheck geçiyor.
 - Önizleme yeniden yayınlanmadı.
+
+## Gece yolu teması (12 Aralık 2026)
+
+Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
+
+### Yapılanlar
+- Yedi ekranın hepsi koyu temada. Tasarımda olmayan Şarj ekranı ve hız sınırı uyarısı da aynı temaya geçti.
+- Tabela renkleri artık rozet (`Rozet`). Büyük tabela yalnızca Yolda ekranında (`Tabela`).
+- Sarı: seçili olan ya da ana eylem.
+- Araç seçimi: açık markanın sürümleri kartta, diğer markalar "çip" olarak durur.
+- Web'de sarı odak çizgisi ve koyu kaydırma çubuğu (`app/_layout.tsx`). `app.json` içinde `userInterfaceStyle: dark`.
+- Kontrast: `src/lib/kontrast.test.ts` her yazı/zemin çiftini 4.5:1 için denetler.
+
+### Tasarımdan farklar
+- Tuvalet bildirimi: tasarımda "Temiz" baştan sarı. Uygulamada yalnızca seçilen düğme sarı olur.
+- Üst menüde "Yolculuklarım" yok (bkz. Karar bekleyenler 8).
+- Uygulamada olup tasarımda olmayan alanlar (şarj gücü seçimi, fiyat satırı, örnek veri notları) korundu.
+
+### Kontrol
+- `app-mola`: 36 test ve typecheck geçiyor. `server`: 114 test geçiyor.
+- Tek dosyalık önizlemede 390 ve 1280 genişlikte ekranlara bakıldı. Her ekran iki genişlikte ayrı ayrı görülmedi: Planla, Özet ve Araç iki genişlikte, telefon ekranları yalnızca 390'da.
+- Durum kartlarından yalnızca "Bu şarjla ilk molaya yetmiyor" ekranda görüldü. "Plan hesaplanıyor" ve "Plan şu an hesaplanamadı" aynı stili kullanır ama açılmadı.
+- Google haritası koyu renkte açıldı (`DEMO_MAP_ID`, sunucuyla).
+- Telefon haritasındaki `userInterfaceStyle="dark"` **cihazda denenmedi**.
+- Önizleme aynı adrese yeniden yayınlandı. claude.ai çerçevesi içindeki açılışı görmedim.

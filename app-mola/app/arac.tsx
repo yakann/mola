@@ -4,14 +4,14 @@ import { Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ikon } from '../src/components/Ikon';
-import { AnaButon, Yazi } from '../src/components/Ogeler';
+import { AnaButon, kart, Yazi } from '../src/components/Ogeler';
 import { usePlan } from '../src/state/plan';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import { EVDB_URL, ORNEK_ARAC, aracAra, elleArac, markayaGore, type Arac, type ElleGirdi } from '../src/lib/arac';
 import { renk, yazi, dokunma, telefonGenisligi } from '../src/theme';
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
-const kutu = { backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 12 } as const;
+const kutu = { ...kart, borderRadius: 12 } as const;
 const sutun = { width: '100%', maxWidth: telefonGenisligi, alignSelf: 'center', paddingHorizontal: 18 } as const;
 
 // Seçili sürümün dört bilgisi. Veride olmayan yer tutucuyla kalır.
@@ -28,7 +28,7 @@ function Bilgiler({ a }: { a: Arac }) {
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10, paddingLeft: 44, paddingRight: 12, paddingBottom: 8 }}>
       {satirlar.map(([etiket, deger]) => (
         <View key={etiket} style={{ width: '50%', paddingRight: 8 }}>
-          <Yazi style={{ fontSize: 12, color: '#4A524F' }}>{etiket}</Yazi>
+          <Yazi style={{ fontSize: 12, color: renk.soluk }}>{etiket}</Yazi>
           <Yazi kalinlik="kalin" style={{ fontSize: 13, marginTop: 2 }}>{deger}</Yazi>
         </View>
       ))}
@@ -38,15 +38,15 @@ function Bilgiler({ a }: { a: Arac }) {
 
 function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => void }) {
   return (
-    <View style={{ backgroundColor: secili ? '#E3F0EA' : 'transparent', borderWidth: 2, borderColor: secili ? renk.sarj : 'transparent', borderRadius: 11 }}>
+    <View style={{ backgroundColor: secili ? renk.kartSecili : 'transparent', borderWidth: 2, borderColor: secili ? renk.vurgu : 'transparent', borderRadius: 11 }}>
       <Pressable onPress={sec} accessibilityRole="radio" aria-checked={secili} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10 }}>
-        <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: secili ? 6 : 2, borderColor: secili ? renk.sarj : '#9AA39E' }} />
+        <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: secili ? 6 : 2, borderColor: secili ? renk.vurgu : renk.cizgiGri }} />
         <View style={{ flex: 1 }}>
           <Yazi kalinlik={secili ? 'ekstra' : 'kalin'}>{a.ad}</Yazi>
-          <Yazi style={{ fontSize: 13, color: '#4A524F', marginTop: 2 }}>
+          <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>
             {sayi(a.bataryaKwh)} kWh kullanılabilir batarya
           </Yazi>
-          {secili && a.not ? <Yazi style={{ fontSize: 13, color: '#4A524F', marginTop: 2 }}>{a.not}</Yazi> : null}
+          {secili && a.not ? <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>{a.not}</Yazi> : null}
         </View>
       </Pressable>
       {secili ? <Bilgiler a={a} /> : null}
@@ -57,7 +57,7 @@ function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => v
       ) : null}
       {secili && a.kaynak && a.kaynak !== a.evdbUrl ? (
         <Pressable onPress={() => Linking.openURL(a.kaynak!)} accessibilityRole="link" accessibilityLabel={`${a.ad} kaynağı`} style={{ paddingLeft: 44, paddingRight: 12, paddingBottom: 12 }}>
-          <Yazi kalinlik="orta" style={{ fontSize: 13, color: renk.sarj }}>
+          <Yazi kalinlik="orta" style={{ fontSize: 13, color: renk.vurgu }}>
             {a.dogrulama ? `Üretici kaynağı · ${a.dogrulama.split('-').reverse().join('.')} tarihinde okundu` : 'Kaynak: Open EV Data'}
           </Yazi>
         </Pressable>
@@ -75,9 +75,9 @@ function Giris({ etiket, deger, degistir, ornek, sayisal = true }: { etiket: str
         onChangeText={degistir}
         accessibilityLabel={etiket}
         placeholder={ornek}
-        placeholderTextColor="#8A928E"
+        placeholderTextColor={renk.soluk}
         inputMode={sayisal ? 'decimal' : 'text'}
-        style={{ width: sayisal ? 96 : 150, minHeight: dokunma, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 8, paddingHorizontal: 10, fontFamily: yazi.orta, fontSize: 16, color: renk.asfalt }}
+        style={{ width: sayisal ? 96 : 150, minHeight: dokunma, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 8, paddingHorizontal: 10, backgroundColor: renk.zemin, fontFamily: yazi.orta, fontSize: 16, color: renk.yazi }}
       />
     </View>
   );
@@ -100,6 +100,9 @@ export default function AracSec() {
   const { liste, fazla } = aracAra(arama, secili);
   const gruplar = markayaGore(liste, ''); // süzme aracAra'da yapıldı
   const seciliMarka = secili.marka ?? secili.ad.split(' ')[0];
+  const acikMi = (marka: string) => !!arama.trim() || (acikMarka ?? seciliMarka) === marka;
+  const acikGruplar = gruplar.filter(([m]) => acikMi(m));
+  const kapaliGruplar = gruplar.filter(([m]) => !acikMi(m));
   const don = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const yaz = (alan: keyof ElleGirdi) => (v: string) => {
     setGirdi((g) => ({ ...g, [alan]: v }));
@@ -123,42 +126,55 @@ export default function AracSec() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: renk.panel }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: renk.zemin }}>
       <ScrollView contentContainerStyle={{ ...sutun, paddingTop: 20, paddingBottom: 16, gap: 16 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Pressable onPress={don} accessibilityRole="button" accessibilityLabel="Geri" style={{ ...kutu, width: dokunma, height: dokunma, borderRadius: dokunma / 2, alignItems: 'center', justifyContent: 'center' }}>
-            <Ikon ad="geri" boyut={20} renk={renk.asfalt} kalinlik={2.2} />
+            <Ikon ad="geri" boyut={20} renk={renk.yazi} kalinlik={2.2} />
           </Pressable>
           <Yazi kalinlik="ekstra" style={{ fontSize: 26 }}>Aracın</Yazi>
         </View>
 
-        <TextInput
-          value={arama}
-          onChangeText={setArama}
-          accessibilityLabel="Araç ara"
-          placeholder="Marka ya da model ara"
-          placeholderTextColor={renk.soluk}
-          style={{ ...kutu, minHeight: 52, paddingHorizontal: 14, fontFamily: yazi.orta, fontSize: 16, color: renk.asfalt }}
-        />
+        <View style={{ ...kutu, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}>
+          <Ikon ad="ara" boyut={20} renk={renk.soluk} />
+          <TextInput
+            value={arama}
+            onChangeText={setArama}
+            accessibilityLabel="Araç ara"
+            placeholder="Marka ya da model ara"
+            placeholderTextColor={renk.soluk}
+            style={{ flex: 1, minWidth: 0, minHeight: 50, fontFamily: yazi.orta, fontSize: 16, color: renk.yazi }}
+          />
+        </View>
 
-        {gruplar.map(([marka, araclar]) => {
-          const acik = !!arama.trim() || (acikMarka ?? seciliMarka) === marka;
-          return (
-            <View key={marka} style={kutu}>
-              <Pressable onPress={() => setAcikMarka(acik ? '' : marka)} accessibilityRole="button" aria-expanded={acik} style={{ minHeight: 52, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Yazi kalinlik="ekstra">{marka}</Yazi>
-                <Yazi style={{ fontSize: 14, color: renk.soluk }}>{araclar.length} sürüm</Yazi>
-              </Pressable>
-              {acik ? (
-                <View accessibilityRole="radiogroup" accessibilityLabel={`${marka} sürümleri`} style={{ padding: 4, gap: 2 }}>
-                  {araclar.map((a) => (
-                    <AracSatiri key={a.id} a={a} secili={!elle && a.id === secili.id} sec={() => sec(a)} />
-                  ))}
-                </View>
-              ) : null}
+        {acikGruplar.map(([marka, araclar]) => (
+          <View key={marka} style={{ gap: 8 }}>
+            <Pressable onPress={() => setAcikMarka('')} accessibilityRole="button" aria-expanded style={{ minHeight: dokunma, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Yazi kalinlik="kalin" style={{ fontSize: 14, color: renk.soluk }}>{marka}</Yazi>
+              <Yazi style={{ fontSize: 14, color: renk.soluk }}>{araclar.length} sürüm</Yazi>
+            </Pressable>
+            <View accessibilityRole="radiogroup" accessibilityLabel={`${marka} sürümleri`} style={{ ...kutu, padding: 4, gap: 2 }}>
+              {araclar.map((a) => (
+                <AracSatiri key={a.id} a={a} secili={!elle && a.id === secili.id} sec={() => sec(a)} />
+              ))}
             </View>
-          );
-        })}
+          </View>
+        ))}
+        {kapaliGruplar.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {kapaliGruplar.map(([marka]) => (
+              <Pressable
+                key={marka}
+                onPress={() => setAcikMarka(marka)}
+                accessibilityRole="button"
+                aria-expanded={false}
+                style={{ ...kutu, borderRadius: 22, minHeight: dokunma, paddingHorizontal: 16, justifyContent: 'center' }}
+              >
+                <Yazi kalinlik="kalin" style={{ fontSize: 15 }}>{marka}</Yazi>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         {fazla ? <Yazi style={{ color: renk.soluk }}>Daha çok sonuç var. Model adını da yaz.</Yazi> : null}
         {gruplar.length === 0 ? <Yazi style={{ color: renk.soluk }}>Bu adla araç bulamadık. Aşağıdan elle girebilirsin.</Yazi> : null}
         {!arama.trim() ? (
@@ -183,7 +199,7 @@ export default function AracSec() {
       </ScrollView>
 
       <View style={{ ...sutun, paddingTop: 8, paddingBottom: 20, gap: 8 }}>
-        {hata ? <Yazi style={{ color: '#A12B1F', fontSize: 15 }}>{hata}</Yazi> : null}
+        {hata ? <Yazi style={{ color: renk.hata, fontSize: 15 }}>{hata}</Yazi> : null}
         <Yazi style={{ fontSize: 13, color: renk.soluk }}>Menzil ve tüketim tahmindir.</Yazi>
         {liste.some((a) => a.evdbUrl) ? <EvdbBaglantisi url={EVDB_URL} /> : null}
         <AnaButon etiket="Bu aracı kullan" onPress={kullan} />

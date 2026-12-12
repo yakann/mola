@@ -23,21 +23,27 @@ export default function RootLayout() {
 
   useEffect(() => {
     // Ekran okuyucu ve tarayıcı çevirisi sayfanın Türkçe olduğunu bilsin.
-    if (Platform.OS === 'web') document.documentElement.lang = 'tr';
+    if (Platform.OS !== 'web') return;
+    document.documentElement.lang = 'tr';
+    // Koyu kaydırma çubuğu ve alanlar, sayfa zemini, sarı odak çizgisi.
+    const stil = document.createElement('style');
+    stil.textContent = `:root{color-scheme:dark}body{background:${renk.zemin}}:focus-visible{outline:3px solid ${renk.vurgu}!important;outline-offset:2px}`;
+    document.head.appendChild(stil);
+    return () => stil.remove();
   }, []);
 
   if (!yuklendi) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: renk.beton }}>
-        <ActivityIndicator color={renk.sarj} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: renk.zemin }}>
+        <ActivityIndicator color={renk.vurgu} />
       </View>
     );
   }
 
   return (
     <PlanProvider>
-      <StatusBar style="auto" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <StatusBar style="light" />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: renk.zemin } }}>
         <Stack.Screen name="index" options={{ title: 'Planla' }} />
         <Stack.Screen name="arac" options={{ title: 'Araç' }} />
         <Stack.Screen name="ozet" options={{ title: 'Plan özeti' }} />

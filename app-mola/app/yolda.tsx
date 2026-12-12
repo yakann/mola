@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Tabela } from '../src/components/Tabela';
 import { Ikon, type IkonAdi } from '../src/components/Ikon';
-import { Bildirim, Yazi } from '../src/components/Ogeler';
+import { Bildirim, kart, Yazi } from '../src/components/Ogeler';
 import { usePlan } from '../src/state/plan';
 import { ornekYolUyarilari } from '../src/data/ornek';
 import { yolUyarilari } from '../src/api';
@@ -26,7 +26,7 @@ function KucukButon({ ikon, etiket, ...diger }: PressableProps & { ikon: IkonAdi
     <Pressable
       accessibilityRole="button"
       {...diger}
-      style={{ flex: 1, height: 72, borderRadius: 14, borderWidth: 2, borderColor: renk.koyuCizgi, alignItems: 'center', justifyContent: 'center', gap: 6 }}
+      style={{ flex: 1, height: 72, ...kart, alignItems: 'center', justifyContent: 'center', gap: 6 }}
     >
       <Ikon ad={ikon} />
       <Yazi kalinlik="kalin" style={beyaz}>{etiket}</Yazi>
@@ -42,7 +42,7 @@ function BataryaSeridi({ yuzde }: { yuzde: number }) {
         const dolu = yuzde >= (i + 1) * 10;
         const yarim = !dolu && yuzde > i * 10;
         return (
-          <View key={i} style={{ flex: 1, height: 8, borderRadius: 2, backgroundColor: dolu || yarim ? renk.vurgu : renk.koyuCizgi, opacity: yarim ? 0.45 : 1 }} />
+          <View key={i} style={{ flex: 1, height: 8, borderRadius: 2, backgroundColor: dolu || yarim ? renk.vurgu : renk.cizgiKoyu, opacity: yarim ? 0.45 : 1 }} />
         );
       })}
     </View>
@@ -54,14 +54,14 @@ const UYARI_ADI = { kaza: 'Kaza', calisma: 'Yol çalışması', kapali: 'Yol kap
 
 function UyariKutusu({ u, ornek }: { u: YolUyarisi; ornek: boolean }) {
   return (
-    <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 2, borderColor: renk.vurgu, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
+    <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: renk.kart, borderWidth: 2, borderColor: renk.vurgu, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
       <Ikon ad="uyari" boyut={26} renk={renk.vurgu} />
       <View style={{ flex: 1 }}>
         <Yazi kalinlik="ekstra" style={beyaz}>{UYARI_ADI[u.tur]} · {u.ileriKm} km ileride</Yazi>
-        <Yazi style={{ fontSize: 14, color: renk.koyuSoluk, marginTop: 2 }}>
+        <Yazi style={{ fontSize: 14, color: renk.soluk, marginTop: 2 }}>
           {u.yer} · {u.gecikmeDk == null ? 'gecikme bilinmiyor' : `tahminen +${u.gecikmeDk} dk`}
         </Yazi>
-        <Yazi style={{ fontSize: 13, color: renk.koyuSoluk, marginTop: 2 }}>{ornek ? 'Örnek uyarı · canlı trafik verisi yok' : 'TomTom trafik bilgisi'}</Yazi>
+        <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>{ornek ? 'Örnek uyarı · canlı trafik verisi yok' : 'TomTom trafik bilgisi'}</Yazi>
       </View>
     </View>
   );
@@ -112,7 +112,7 @@ export default function Yolda() {
   if (!plan) return <Redirect href="/" />;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: renk.asfalt }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: renk.zemin }}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 28, gap: 22, flexGrow: 1, width: '100%', maxWidth: telefonGenisligi, alignSelf: 'center' }}>
         {araMola ? (
@@ -124,7 +124,7 @@ export default function Yolda() {
                   <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 28, marginTop: 2 }}>{araMola.ad}</Yazi>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 14 }}>
-                  <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 56, lineHeight: 60 }}>{araMola.ileriKm} km</Yazi>
+                  <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 56, lineHeight: 60 }}>{araMola.ileriKm}<Yazi kalinlik="kalin" style={{ ...beyaz, fontSize: 22 }}> km</Yazi></Yazi>
                   <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 18 }}>{araMola.sapma}</Yazi>
                 </View>
                 <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 15 }}>{araMola.sarj ? `Şarj + ${araMola.tur.toLocaleLowerCase('tr-TR')}` : araMola.tur}</Yazi>
@@ -145,7 +145,7 @@ export default function Yolda() {
                 <Ikon ad="yukari" boyut={40} kalinlik={2.4} />
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 14 }}>
-                <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 56, lineHeight: 60 }}>{sonraki.yolKm} km</Yazi>
+                <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 56, lineHeight: 60 }}>{sonraki.yolKm}<Yazi kalinlik="kalin" style={{ ...beyaz, fontSize: 22 }}> km</Yazi></Yazi>
                 <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 18 }}>çıkıştan · varış {sonrakiSaat}</Yazi>
               </View>
               {sonraki.yemek ? (
@@ -166,9 +166,9 @@ export default function Yolda() {
         <View style={{ gap: 12 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
             <Pressable onPress={() => setYuzdeAcik(!yuzdeAcik)} accessibilityRole="button" accessibilityLabel={`Batarya yüzde ${batarya}, güncelle`}>
-              <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 44, lineHeight: 48, textDecorationLine: 'underline', textDecorationColor: renk.koyuCizgi }}>%{batarya}</Yazi>
+              <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 44, lineHeight: 48, textDecorationLine: 'underline', textDecorationColor: renk.cizgiGri }}>%{batarya}</Yazi>
             </Pressable>
-            <Yazi style={{ flex: 1, textAlign: 'right', fontSize: 16, color: renk.koyuSoluk }}>
+            <Yazi style={{ flex: 1, textAlign: 'right', fontSize: 16, color: renk.soluk }}>
               {guncellendi
                 ? 'elle güncellendi · yeni tahmin için planı yeniden çıkar'
                 : araMola
@@ -190,8 +190,8 @@ export default function Yolda() {
               autoFocus
               accessibilityLabel="Şu anki batarya yüzdesi"
               placeholder="Şu anki batarya (%)"
-              placeholderTextColor={renk.koyuSoluk}
-              style={{ minHeight: 48, borderWidth: 2, borderColor: renk.koyuCizgi, borderRadius: 10, paddingHorizontal: 12, color: renk.beyaz, fontFamily: yazi.orta, fontSize: 17 }}
+              placeholderTextColor={renk.soluk}
+              style={{ minHeight: 48, borderWidth: 2, borderColor: renk.cizgiKoyu, borderRadius: 10, paddingHorizontal: 12, color: renk.beyaz, fontFamily: yazi.orta, fontSize: 17 }}
             />
           ) : null}
         </View>
@@ -219,7 +219,7 @@ export default function Yolda() {
               {geziDurumu === 'sor' ? (
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <Pressable onPress={() => setGeziDurumu('ugra')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: 9, backgroundColor: renk.beyaz, alignItems: 'center', justifyContent: 'center' }}>
-                    <Yazi kalinlik="ekstra">Uğrayalım</Yazi>
+                    <Yazi kalinlik="ekstra" style={{ color: renk.zemin }}>Uğrayalım</Yazi>
                   </Pressable>
                   <Pressable onPress={() => setGeziDurumu('gec')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: 9, borderWidth: 2, borderColor: renk.beyaz, alignItems: 'center', justifyContent: 'center' }}>
                     <Yazi kalinlik="kalin" style={beyaz}>Bu sefer geç</Yazi>
@@ -234,7 +234,7 @@ export default function Yolda() {
           <Link href="/aciktim" asChild>
             <Pressable accessibilityRole="button">
               <Tabela tur="yemek" yaricap={16}>
-                <View style={{ height: 72, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8 }}>
+                <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8 }}>
                   <Ikon ad="yemek" boyut={34} />
                   <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 26 }}>Acıktım</Yazi>
                 </View>
@@ -250,12 +250,12 @@ export default function Yolda() {
               <KucukButon ikon="simsek" etiket="Şarj" />
             </Link>
           </View>
-          <Pressable onPress={yakinda('Sesli sorma')} accessibilityRole="button" accessibilityLabel="Sesli sor" style={{ height: 60, borderRadius: 30, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-            <Ikon ad="mikrofon" boyut={22} renk={renk.asfalt} kalinlik={2.2} />
-            <Yazi kalinlik="kalin" style={{ fontSize: 17 }}>Sesli sor</Yazi>
+          <Pressable onPress={yakinda('Sesli sorma')} accessibilityRole="button" accessibilityLabel="Sesli sor" style={{ height: 56, borderRadius: 28, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <Ikon ad="mikrofon" boyut={22} renk={renk.zemin} kalinlik={2.2} />
+            <Yazi kalinlik="ekstra" style={{ fontSize: 17, color: renk.zemin }}>Sesli sor</Yazi>
           </Pressable>
-          <Bildirim koyu metin={bildirim} />
-          {arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} koyu /> : null}
+          <Bildirim metin={bildirim} />
+          {arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} /> : null}
         </View>
       </ScrollView>
     </SafeAreaView>

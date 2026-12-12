@@ -6,7 +6,7 @@ import type { Konum, RotaCizgisi, YerBilgisi } from '../data/tipler';
 import { renk } from '../theme';
 import { Yazi } from './Ogeler';
 
-const stil = { fontSize: 14, color: renk.beyaz };
+const stil = { fontSize: 14, color: renk.yazi };
 
 export function YerAyrintisi({ placeId, konum, rota }: { placeId: string; konum?: Konum; rota?: RotaCizgisi }) {
   const [bilgi, setBilgi] = useState<YerBilgisi | null | undefined>(undefined); // undefined: bekliyor

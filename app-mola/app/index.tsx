@@ -6,7 +6,7 @@ import { WebKabuk } from '../src/components/WebKabuk';
 import { Harita } from '../src/components/Harita';
 import { AdresAlani } from '../src/components/AdresAlani';
 import { OnizlemeKarti } from '../src/components/OnizlemeKarti';
-import { AnahtarSatiri, AnaButon, IkiliSecici, Yazi } from '../src/components/Ogeler';
+import { AnahtarSatiri, AnaButon, IkiliSecici, kart, Yazi } from '../src/components/Ogeler';
 import { GUC_ETIKETI, usePlan, type SarjGucu, type YemekYeri } from '../src/state/plan';
 import { PlanHatasi, planiCikar } from '../src/api';
 import { GucYetmiyor, Hesaplaniyor, SarjYetmiyor, SunucuHatasi } from '../src/components/Durumlar';
@@ -15,22 +15,33 @@ import type { CikisGunu } from '../src/lib/cikis';
 import { renk, yazi } from '../src/theme';
 
 function Ayrac() {
-  return <View style={{ height: 1, backgroundColor: '#E1E4E0', marginHorizontal: 16 }} />;
+  return <View style={{ height: 1, backgroundColor: renk.cizgi, marginHorizontal: 16 }} />;
 }
 
 function ZamanAlani({ etiket, ornek, deger, degistir }: { etiket: string; ornek: string; deger: string; degistir: (v: string) => void }) {
   return (
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 10, paddingHorizontal: 12, minHeight: 48 }}>
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, ...kart, borderRadius: 10, paddingHorizontal: 12, minHeight: 54 }}>
       <Yazi style={{ fontSize: 13, color: renk.soluk }}>{etiket}</Yazi>
       <TextInput
         value={deger}
         onChangeText={degistir}
         placeholder={ornek}
-        placeholderTextColor="#8A928E"
+        placeholderTextColor={renk.soluk}
         inputMode={etiket === 'Saat' ? 'text' : 'decimal'}
         accessibilityLabel={`Çıkış ${etiket.toLocaleLowerCase('tr-TR')}`}
-        style={{ flex: 1, minWidth: 0, minHeight: 44, fontFamily: yazi.orta, fontSize: 16, color: renk.asfalt }}
+        style={{ flex: 1, minWidth: 0, minHeight: 44, fontFamily: yazi.ekstra, fontSize: 18, color: renk.yazi }}
       />
+    </View>
+  );
+}
+
+// Nereden-Nereye kartının solu: başlangıç halkası, sarı kesik yol, varış karesi.
+function YolCizgisi() {
+  return (
+    <View aria-hidden style={{ width: 12, alignItems: 'center', paddingVertical: 28 }}>
+      <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 3, borderColor: renk.yazi }} />
+      <View style={{ flex: 1, width: 0, borderLeftWidth: 2, borderStyle: 'dashed', borderColor: renk.vurgu, marginVertical: 6 }} />
+      <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: renk.yazi }} />
     </View>
   );
 }
@@ -82,16 +93,19 @@ export default function Planla() {
 
   const panel = (
     <>
-      <Yazi kalinlik="ekstra" style={{ fontSize: 26 }}>Nereye gidiyoruz?</Yazi>
+      <Yazi kalinlik="ekstra" style={{ fontSize: 30, lineHeight: 34 }}>Nereye gidiyoruz?</Yazi>
 
-      <View style={{ backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 12 }}>
-        <AdresAlani etiket="Nereden" deger={t.nereden} degistir={(v, yer) => guncelle({ nereden: v, neredenYer: yer })} />
-        <View style={{ borderTopWidth: 2, borderStyle: 'dashed', borderColor: renk.cizgi, marginHorizontal: 16 }} />
-        <AdresAlani etiket="Nereye" deger={t.nereye} degistir={(v, yer) => guncelle({ nereye: v, nereyeYer: yer })} />
+      <View style={{ ...kart, flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 4 }}>
+        <YolCizgisi />
+        <View style={{ flex: 1 }}>
+          <AdresAlani etiket="Nereden" deger={t.nereden} degistir={(v, yer) => guncelle({ nereden: v, neredenYer: yer })} />
+          <View style={{ height: 1, backgroundColor: renk.cizgi }} />
+          <AdresAlani etiket="Nereye" deger={t.nereye} degistir={(v, yer) => guncelle({ nereye: v, nereyeYer: yer })} />
+        </View>
       </View>
 
       <View style={{ gap: 8, marginTop: -6 }}>
-        <Yazi kalinlik="kalin" style={{ fontSize: 15, color: '#4A524F' }}>Ne zaman çıkıyorsun?</Yazi>
+        <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>Ne zaman çıkıyorsun?</Yazi>
         <IkiliSecici<CikisGunu>
           etiket="Çıkış günü"
           deger={t.cikisGunu}
@@ -138,7 +152,7 @@ export default function Planla() {
         </View>
         <Link href="/arac" asChild>
           <Pressable accessibilityRole="link" style={{ paddingVertical: 10 }}>
-            <Yazi kalinlik="orta" style={{ fontSize: 15, color: renk.sarj }}>Değiştir</Yazi>
+            <Yazi kalinlik="orta" style={{ fontSize: 15, color: renk.vurgu }}>Değiştir</Yazi>
           </Pressable>
         </Link>
       </View>
@@ -152,7 +166,7 @@ export default function Planla() {
             autoFocus
             inputMode="numeric"
             accessibilityLabel="Çıkışta şarj yüzdesi"
-            style={{ width: 96, minHeight: 44, backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 8, paddingHorizontal: 12, fontFamily: yazi.orta, fontSize: 17, color: renk.asfalt }}
+            style={{ width: 96, minHeight: 44, backgroundColor: renk.kart, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 8, paddingHorizontal: 12, fontFamily: yazi.orta, fontSize: 17, color: renk.yazi }}
           />
         </View>
       ) : null}
@@ -160,7 +174,7 @@ export default function Planla() {
       {arac.evdbUrl ? <View style={{ marginTop: -16 }}><EvdbBaglantisi url={arac.evdbUrl} /></View> : null}
 
       <View style={{ gap: 8 }}>
-        <Yazi kalinlik="kalin" style={{ fontSize: 15, color: '#4A524F' }}>Hangi güçte şarj edelim?</Yazi>
+        <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>Hangi güçte şarj edelim?</Yazi>
         <IkiliSecici<SarjGucu>
           etiket="Şarj gücü"
           deger={t.guc}
@@ -174,14 +188,15 @@ export default function Planla() {
       </View>
 
       <View style={{ gap: 10 }}>
-        <Yazi kalinlik="ekstra" style={{ fontSize: 18 }}>Yolda neler olsun?</Yazi>
-        <View style={{ backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 12 }}>
-          <AnahtarSatiri baslik="Yemek molası" aciklama="Kapalıysa yemek yeri önermeyiz" acik={t.yemek} degistir={() => guncelle({ yemek: !t.yemek })} />
+        <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>Yolda neler olsun?</Yazi>
+        <View style={kart}>
+          <AnahtarSatiri tur="yemek" ikon="yemek" baslik="Yemek molası" aciklama="Kapalıysa yemek yeri önermeyiz" acik={t.yemek} degistir={() => guncelle({ yemek: !t.yemek })} />
           {t.yemek ? (
-            <View style={{ paddingHorizontal: 16, paddingBottom: 16, gap: 8 }}>
-              <Yazi kalinlik="orta" style={{ fontSize: 14, color: '#4A524F' }}>Yemek nerede olsun?</Yazi>
+            <View style={{ paddingLeft: 64, paddingRight: 16, paddingBottom: 14, gap: 8 }}>
+              <Yazi kalinlik="orta" style={{ fontSize: 14, color: renk.solukAcik }}>Yemek nerede olsun?</Yazi>
               <IkiliSecici<YemekYeri>
                 etiket="Yemek yeri"
+                icte
                 deger={t.yemekYeri}
                 sec={(d) => guncelle({ yemekYeri: d })}
                 secenekler={[
@@ -197,11 +212,11 @@ export default function Planla() {
             </View>
           ) : null}
           <Ayrac />
-          <AnahtarSatiri baslik="Dinlenme tesisi" aciklama="Tuvaleti, mescidi, oturacak yeri olan yerler" acik={t.dinlenme} degistir={() => guncelle({ dinlenme: !t.dinlenme })} />
+          <AnahtarSatiri tur="yemek" ikon="tesis" baslik="Dinlenme tesisi" aciklama="Tuvaleti, mescidi, oturacak yeri olan yerler" acik={t.dinlenme} degistir={() => guncelle({ dinlenme: !t.dinlenme })} />
           <Ayrac />
-          <AnahtarSatiri baslik="En ucuz şarj" aciklama="Yol biraz uzasa da ucuz istasyonları seçeriz" acik={t.enUcuzSarj} degistir={() => guncelle({ enUcuzSarj: !t.enUcuzSarj })} />
+          <AnahtarSatiri tur="sarj" ikon="simsek" baslik="En ucuz şarj" aciklama="Yol biraz uzasa da ucuz istasyonları seçeriz" acik={t.enUcuzSarj} degistir={() => guncelle({ enUcuzSarj: !t.enUcuzSarj })} />
           <Ayrac />
-          <AnahtarSatiri baslik="Görülecek yerler" aciklama="Yol üstündeki tarihi ve doğal yerleri öneririz" acik={t.gorulecekYerler} degistir={() => guncelle({ gorulecekYerler: !t.gorulecekYerler })} />
+          <AnahtarSatiri tur="gezi" ikon="gezi" baslik="Görülecek yerler" aciklama="Yol üstündeki tarihi ve doğal yerleri öneririz" acik={t.gorulecekYerler} degistir={() => guncelle({ gorulecekYerler: !t.gorulecekYerler })} />
         </View>
       </View>
 
@@ -233,7 +248,7 @@ export default function Planla() {
             }
           />
         ) : hata ? (
-          <Yazi style={{ color: '#A12B1F', fontSize: 15 }}>{hata.message}</Yazi>
+          <Yazi style={{ color: renk.hata, fontSize: 15 }}>{hata.message}</Yazi>
         ) : null}
         <AnaButon etiket={bekliyor ? 'Planlanıyor…' : 'Planla'} onPress={bekliyor ? undefined : () => planla()} />
       </View>

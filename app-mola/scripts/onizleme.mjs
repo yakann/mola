@@ -11,7 +11,7 @@ import { join } from 'node:path';
 // (app.json'da asyncRoutes kapalı: ekranlar bölünmez.)
 execSync('npx expo export -p web --clear', {
   stdio: 'inherit',
-  env: { ...process.env, EXPO_PUBLIC_API_URL: '', EXPO_PUBLIC_GOOGLE_MAPS_KEY: '' },
+  env: { ...process.env, EXPO_PUBLIC_API_URL: '', EXPO_PUBLIC_GOOGLE_MAPS_KEY: '', EXPO_PUBLIC_GOOGLE_MAP_ID: '' },
 });
 
 const html = readFileSync('dist/index.html', 'utf8');

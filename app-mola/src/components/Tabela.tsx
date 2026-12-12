@@ -3,48 +3,29 @@ import { View, type ViewStyle } from 'react-native';
 import { renk } from '../theme';
 
 // Gerçek yol tabelası gibi: renkli zemin, içte ince beyaz çerçeve.
-// "bitisik" ile iki tabela üst üste yapışık durur (şarj + yemek gibi).
+// Büyük tabela yalnızca Yolda ekranında; başka yerde aynı dilin küçüğü: Rozet.
 export type TabelaTuru = 'sarj' | 'yemek' | 'gezi';
+
+export function Rozet({ tur, boyut = 34, children }: { tur: TabelaTuru; boyut?: number; children: ReactNode }) {
+  const r = boyut > 48 ? 10 : 6;
+  return (
+    <View style={{ width: boyut, height: boyut, borderRadius: r, backgroundColor: renk[tur], padding: 2 }}>
+      <View style={{ flex: 1, borderWidth: 1.5, borderColor: renk.beyaz, borderRadius: r - 2, alignItems: 'center', justifyContent: 'center' }}>{children}</View>
+    </View>
+  );
+}
 
 type Props = {
   tur: TabelaTuru;
   children: ReactNode;
-  bitisik?: 'ust' | 'alt'; // 'ust': altına başka tabela yapışık; 'alt': üstüne yapışık
   yaricap?: number;
   style?: ViewStyle;
 };
 
-export function Tabela({ tur, children, bitisik, yaricap = 12, style }: Props) {
-  const zemin = renk[tur];
-  const ust = bitisik === 'alt' ? 0 : yaricap;
-  const alt = bitisik === 'ust' ? 0 : yaricap;
-  const ic = (r: number) => Math.max(r - 4, 0);
+export function Tabela({ tur, children, yaricap = 12, style }: Props) {
   return (
-    <View
-      style={[
-        {
-          backgroundColor: zemin,
-          padding: 4,
-          borderTopLeftRadius: ust,
-          borderTopRightRadius: ust,
-          borderBottomLeftRadius: alt,
-          borderBottomRightRadius: alt,
-        },
-        style,
-      ]}
-    >
-      <View
-        style={{
-          borderWidth: 2,
-          borderColor: renk.beyaz,
-          borderTopLeftRadius: ic(ust),
-          borderTopRightRadius: ic(ust),
-          borderBottomLeftRadius: ic(alt),
-          borderBottomRightRadius: ic(alt),
-          paddingHorizontal: 14,
-          paddingVertical: 10,
-        }}
-      >
+    <View style={[{ backgroundColor: renk[tur], padding: 4, borderRadius: yaricap }, style]}>
+      <View style={{ borderWidth: 2, borderColor: renk.beyaz, borderRadius: Math.max(yaricap - 4, 0), paddingHorizontal: 14, paddingVertical: 10 }}>
         {children}
       </View>
     </View>

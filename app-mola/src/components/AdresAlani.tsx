@@ -37,8 +37,8 @@ export function AdresAlani({ etiket, deger, degistir }: { etiket: string; deger:
 
   return (
     <View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 56 }}>
-        <Yazi style={{ fontSize: 13, color: renk.soluk, width: 56 }}>{etiket}</Yazi>
+      <View style={{ gap: 2, paddingVertical: 10 }}>
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>{etiket}</Yazi>
         <TextInput
           value={deger}
           onChangeText={(v) => {
@@ -46,17 +46,17 @@ export function AdresAlani({ etiket, deger, degistir }: { etiket: string; deger:
             setAranan(v);
           }}
           accessibilityLabel={etiket}
-          style={{ flex: 1, fontFamily: yazi.orta, fontSize: 17, color: renk.asfalt, paddingVertical: 12 }}
+          style={{ minWidth: 0, minHeight: 32, padding: 0, fontFamily: yazi.ekstra, fontSize: 20, color: renk.yazi }}
         />
       </View>
       {oneriler.length ? (
         <View accessibilityLabel={`${etiket} önerileri`} style={{ borderTopWidth: 1, borderColor: renk.cizgi, paddingBottom: 6 }}>
           {oneriler.map((o) => (
-            <Pressable key={o.placeId} onPress={() => sec(o)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 }}>
+            <Pressable key={o.placeId} onPress={() => sec(o)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}>
               <Yazi style={{ fontSize: 15 }}>{o.metin}</Yazi>
             </Pressable>
           ))}
-          <Yazi style={{ fontSize: 12, color: renk.soluk, textAlign: 'right', paddingHorizontal: 16 }}>Google Maps</Yazi>
+          <Yazi style={{ fontSize: 12, color: renk.soluk, textAlign: 'right' }}>Google Maps</Yazi>
         </View>
       ) : null}
     </View>

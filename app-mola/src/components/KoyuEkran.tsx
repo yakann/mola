@@ -16,7 +16,7 @@ export function useYoldaDon() {
 export function KoyuEkran({ baslik, sag, children }: { baslik: string; sag?: string; children: ReactNode }) {
   const don = useYoldaDon();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: renk.asfalt }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: renk.zemin }}>
       <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 24, gap: 18, width: '100%', maxWidth: telefonGenisligi, alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -24,12 +24,12 @@ export function KoyuEkran({ baslik, sag, children }: { baslik: string; sag?: str
             onPress={don}
             accessibilityRole="button"
             accessibilityLabel="Geri"
-            style={{ width: dokunma, height: dokunma, borderRadius: dokunma / 2, borderWidth: 2, borderColor: renk.koyuCizgi, alignItems: 'center', justifyContent: 'center' }}
+            style={{ width: dokunma, height: dokunma, borderRadius: dokunma / 2, borderWidth: 2, borderColor: renk.cizgiKoyu, alignItems: 'center', justifyContent: 'center' }}
           >
             <Ikon ad="geri" boyut={20} kalinlik={2.4} />
           </Pressable>
-          <Yazi kalinlik="ekstra" style={{ flex: 1, color: renk.beyaz, fontSize: 26 }}>{baslik}</Yazi>
-          {sag ? <Yazi style={{ fontSize: 14, color: renk.koyuSoluk }}>{sag}</Yazi> : null}
+          <Yazi kalinlik="ekstra" style={{ flex: 1, fontSize: 26 }}>{baslik}</Yazi>
+          {sag ? <Yazi style={{ fontSize: 14, color: renk.soluk }}>{sag}</Yazi> : null}
         </View>
         {children}
       </ScrollView>

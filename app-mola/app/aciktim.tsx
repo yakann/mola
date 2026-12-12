@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { KoyuEkran, useYoldaDon } from '../src/components/KoyuEkran';
-import { Tabela } from '../src/components/Tabela';
-import { IkiliSecici, Yazi } from '../src/components/Ogeler';
+import { Rozet } from '../src/components/Tabela';
+import { Ikon } from '../src/components/Ikon';
+import { IkiliSecici, kart, Yazi } from '../src/components/Ogeler';
 import { ornekYemekOnerileri } from '../src/data/ornek';
 import { yakindakiYemek } from '../src/api';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
@@ -14,47 +15,48 @@ import type { RotaCizgisi, YemekOnerisi } from '../src/data/tipler';
 import { usePlan } from '../src/state/plan';
 import { renk } from '../src/theme';
 
-const beyaz = { color: renk.beyaz };
+type KartProps = { rota?: RotaCizgisi; o: YemekOnerisi; gercek: boolean; acik: boolean; ac: () => void; sec: () => void };
 
-type TabelaProps = { rota?: RotaCizgisi; o: YemekOnerisi; gercek: boolean; acik: boolean; ac: () => void; sec: () => void };
-
-function OneriTabelasi({ rota, o, gercek, acik, ac, sec }: TabelaProps) {
+function OneriKarti({ rota, o, gercek, acik, ac, sec }: KartProps) {
   return (
-    <View>
-      <Pressable onPress={ac} accessibilityRole="button" aria-expanded={acik}>
-        <Tabela tur="yemek" bitisik={o.sarj ? 'ust' : undefined}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-            <View style={{ flex: 1 }}>
-              <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 19 }}>{o.ad}</Yazi>
-              <Yazi style={{ ...beyaz, fontSize: 15, marginTop: 3 }}>{o.tur}</Yazi>
-              <Yazi style={{ ...beyaz, fontSize: 13, marginTop: 3 }}>{gercek ? 'Şu an açık · puan için dokun' : "★ [PUAN] · [SAAT]'e kadar açık"}</Yazi>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 24 }}>{o.ileriKm} km</Yazi>
-              <Yazi style={{ ...beyaz, fontSize: 13 }}>{o.sapma}</Yazi>
-            </View>
-          </View>
-        </Tabela>
+    <View style={{ ...kart, paddingHorizontal: 16, paddingVertical: 14, gap: 10 }}>
+      <Pressable onPress={ac} accessibilityRole="button" aria-expanded={acik} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Rozet tur="yemek" boyut={36}>
+          <Ikon ad="yemek" boyut={18} kalinlik={2.2} />
+        </Rozet>
+        <View style={{ flex: 1 }}>
+          <Yazi kalinlik="ekstra" style={{ fontSize: 18, lineHeight: 22 }}>{o.ad}</Yazi>
+          <Yazi style={{ fontSize: 14, color: renk.soluk, marginTop: 2 }}>{o.tur}</Yazi>
+          <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>{gercek ? 'Şu an açık · puan için dokun' : "★ [PUAN] · [SAAT]'e kadar açık"}</Yazi>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Yazi kalinlik="ekstra" style={{ fontSize: 24 }}>
+            {o.ileriKm}
+            <Yazi kalinlik="kalin" style={{ fontSize: 14, color: renk.soluk }}> km</Yazi>
+          </Yazi>
+          <Yazi style={{ fontSize: 13, color: renk.soluk }}>{o.sapma}</Yazi>
+        </View>
       </Pressable>
       {o.sarj ? (
-        <Tabela tur="sarj" bitisik="alt">
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-            <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 15 }}>
-              {o.sarj.kw} kW · {fiyatMetni(o.sarj.fiyatTlKwh, o.sarj.fiyatTarihi)}
-            </Yazi>
-            {o.ikinciMolayiAtlatir ? (
-              <View style={{ backgroundColor: renk.vurgu, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-                <Yazi kalinlik="ekstra" style={{ fontSize: 13 }}>2. molayı atlayabilirsin</Yazi>
-              </View>
-            ) : null}
-          </View>
-        </Tabela>
+        <View style={{ borderTopWidth: 1, borderColor: renk.cizgi, paddingTop: 10, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <Rozet tur="sarj" boyut={24}>
+            <Ikon ad="simsek" boyut={12} kalinlik={2.8} />
+          </Rozet>
+          <Yazi kalinlik="orta" style={{ flex: 1, fontSize: 14 }}>
+            {o.sarj.kw} kW · {fiyatMetni(o.sarj.fiyatTlKwh, o.sarj.fiyatTarihi)}
+          </Yazi>
+          {o.ikinciMolayiAtlatir ? (
+            <View style={{ backgroundColor: renk.vurgu, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
+              <Yazi kalinlik="ekstra" style={{ fontSize: 12, color: renk.zemin }}>2. molayı atlayabilirsin</Yazi>
+            </View>
+          ) : null}
+        </View>
       ) : null}
       {acik ? (
-        <View style={{ gap: 10, paddingTop: 8 }}>
+        <View style={{ gap: 10 }}>
           {gercek ? <YerAyrintisi placeId={o.id} konum={o.konum} rota={rota} /> : null}
-          <Pressable onPress={sec} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 10, backgroundColor: renk.beyaz, alignItems: 'center', justifyContent: 'center' }}>
-            <Yazi kalinlik="ekstra">Buraya uğra</Yazi>
+          <Pressable onPress={sec} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 10, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' }}>
+            <Yazi kalinlik="ekstra" style={{ color: renk.zemin }}>Buraya uğra</Yazi>
           </Pressable>
         </View>
       ) : null}
@@ -82,9 +84,8 @@ export default function Aciktim() {
   return (
     <KoyuEkran baslik="Acıktım" sag="önümüzdeki 40 dk">
       <View style={{ gap: 10 }}>
-        <Yazi kalinlik="kalin" style={{ ...beyaz, fontSize: 17 }}>Şarj da olsun mu?</Yazi>
+        <Yazi kalinlik="kalin" style={{ fontSize: 17 }}>Şarj da olsun mu?</Yazi>
         <IkiliSecici<'evet' | 'hayir'>
-          koyu
           etiket="Şarj seçimi"
           deger={sarjDa}
           sec={setSarjDa}
@@ -93,16 +94,16 @@ export default function Aciktim() {
             { deger: 'hayir', etiket: 'Sadece yemek' },
           ]}
         />
-        <Yazi style={{ fontSize: 15, lineHeight: 21, color: renk.koyuSoluk }}>{ipucu}</Yazi>
+        <Yazi style={{ fontSize: 15, lineHeight: 21, color: renk.soluk }}>{ipucu}</Yazi>
       </View>
 
       <View style={{ gap: 14 }}>
-        {!liste ? <Yazi style={beyaz}>Yerler aranıyor…</Yazi> : null}
+        {!liste ? <Yazi style={{ color: renk.yazi }}>Yerler aranıyor…</Yazi> : null}
         {liste && !oneriler.length ? (
-          <Yazi style={beyaz}>{evet ? 'Yanında hızlı şarj olan açık bir yer bulamadık. "Sadece yemek" ile bak.' : 'Önümüzde açık bir yer bulamadık.'}</Yazi>
+          <Yazi style={{ color: renk.yazi }}>{evet ? 'Yanında hızlı şarj olan açık bir yer bulamadık. "Sadece yemek" ile bak.' : 'Önümüzde açık bir yer bulamadık.'}</Yazi>
         ) : null}
         {oneriler.map((o) => (
-          <OneriTabelasi
+          <OneriKarti
             key={o.id}
             o={o}
             rota={plan.rota}
@@ -118,7 +119,7 @@ export default function Aciktim() {
       </View>
 
       {liste ? (
-        <Yazi style={{ fontSize: 13, color: renk.koyuSoluk }}>
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>
           {liste.gercek ? 'Google Maps · uzaklıklar çıkış noktasından, sapma süreleri tahmini.' : 'Örnek öneriler: gerçek yerler şu an alınamıyor.'}
         </Yazi>
       ) : null}

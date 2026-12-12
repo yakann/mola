@@ -8,16 +8,18 @@ import type { Tercihler } from '../state/plan';
 import { sureMetni } from '../lib/sure';
 import { cikisCoz, cikisEtiketi } from '../lib/cikis';
 import { renk } from '../theme';
-import { Yazi } from './Ogeler';
+import { kart, Yazi } from './Ogeler';
+import { Rozet } from './Tabela';
+import { Ikon } from './Ikon';
 
 const buyukBas = (m: string) => m.charAt(0).toLocaleUpperCase('tr-TR') + m.slice(1);
 
-function Deger({ deger, etiket }: { deger: string; etiket: string }) {
+function Deger({ deger, birim }: { deger: string; birim: string }) {
   return (
-    <View>
-      <Yazi kalinlik="ekstra" style={{ fontSize: 24 }}>{deger}</Yazi>
-      <Yazi style={{ fontSize: 13, color: renk.soluk }}>{etiket}</Yazi>
-    </View>
+    <Yazi kalinlik="ekstra" style={{ fontSize: 32, lineHeight: 36 }}>
+      {deger}
+      <Yazi kalinlik="kalin" style={{ fontSize: 15, color: renk.soluk }}> {birim}</Yazi>
+    </Yazi>
   );
 }
 
@@ -56,27 +58,33 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu }: Props) {
 
   if (!o) return null;
   return (
-    <View style={{ position: 'absolute', bottom: 24, left: 24, right: 24, maxWidth: 360, backgroundColor: renk.beyaz, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 12, paddingHorizontal: 18, paddingVertical: 16, gap: 10 }}>
+    <View style={{ position: 'absolute', bottom: 24, left: 24, right: 24, maxWidth: 400, ...kart, borderColor: renk.cizgiKoyu, paddingHorizontal: 22, paddingVertical: 20, gap: 14 }}>
       <Yazi style={{ fontSize: 13, color: renk.soluk }}>{sunucuVar ? 'Rota önizlemesi' : 'Rota önizlemesi · örnek'}</Yazi>
-      <View style={{ flexDirection: 'row', gap: 24 }}>
-        <Deger deger={`${o.toplamKm} km`} etiket="yol" />
-        <Deger deger={`~${sureMetni(o.surusDk)}`} etiket="molasız sürüş" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
+        <Deger deger={`${o.toplamKm}`} birim="km" />
+        <Deger deger={`~${sureMetni(o.surusDk)}`} birim="sürüş" />
       </View>
       {o.varisSaati ? (
-        <Yazi style={{ fontSize: 14, lineHeight: 20 }}>
+        <Yazi style={{ fontSize: 15, lineHeight: 22, color: renk.soluk }}>
           {cikis ? `${buyukBas(cikisEtiketi(cikis))} çıkışla` : 'Şimdi çıkarsan'} tahmini varış{' '}
-          <Yazi kalinlik="ekstra" style={{ fontSize: 14 }}>~{o.varisSaati}</Yazi>
+          <Yazi kalinlik="ekstra" style={{ fontSize: 15, color: renk.vurgu }}>~{o.varisSaati}</Yazi>
         </Yazi>
       ) : null}
-      <Yazi style={{ fontSize: 14, lineHeight: 20 }}>
-        {o.sarjSayisi ? (
-          <>
-            Bu araçla tahminen <Yazi kalinlik="ekstra" style={{ fontSize: 14 }}>{o.sarjSayisi} şarj molası</Yazi> gerekiyor. "Planla"ya basınca molalar seçimlerine göre yerleşir.
-          </>
-        ) : (
-          'Bu araçla şarj molası gerekmeyebilir.'
-        )}
-      </Yazi>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Rozet tur="sarj" boyut={26}>
+          <Ikon ad="simsek" boyut={13} kalinlik={2.8} />
+        </Rozet>
+        <Yazi style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>
+          {o.sarjSayisi ? (
+            <>
+              Bu araçla tahminen <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>{o.sarjSayisi} şarj molası</Yazi>
+            </>
+          ) : (
+            'Bu araçla şarj molası gerekmeyebilir.'
+          )}
+        </Yazi>
+      </View>
+      {o.sarjSayisi ? <Yazi style={{ fontSize: 13, color: renk.soluk }}>"Planla"ya basınca molalar seçimlerine göre yerleşir.</Yazi> : null}
     </View>
   );
 }

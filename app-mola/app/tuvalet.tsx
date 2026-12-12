@@ -4,8 +4,9 @@ import { Pressable, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { KoyuEkran } from '../src/components/KoyuEkran';
-import { Tabela } from '../src/components/Tabela';
-import { Yazi } from '../src/components/Ogeler';
+import { Rozet } from '../src/components/Tabela';
+import { Ikon } from '../src/components/Ikon';
+import { kart, Yazi } from '../src/components/Ogeler';
 import { ornekTuvaletler } from '../src/data/ornek';
 import { yakindakiTuvaletler } from '../src/api';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
@@ -16,7 +17,6 @@ import { usePlan } from '../src/state/plan';
 import { renk } from '../src/theme';
 
 const BILDIRIM_ANAHTARI = 'mola.tuvaletBildirim';
-const beyaz = { color: renk.beyaz };
 
 const turAdi: Record<TuvaletTuru, string> = {
   akaryakit: 'Akaryakıt istasyonu',
@@ -25,39 +25,38 @@ const turAdi: Record<TuvaletTuru, string> = {
   avm: 'AVM',
 };
 
-type TabelaProps = { rota?: RotaCizgisi; y: TuvaletYeri; bildirim?: TemizlikBildirimi; gercek: boolean; acik: boolean; ac: () => void };
+type KartProps = { rota?: RotaCizgisi; y: TuvaletYeri; bildirim?: TemizlikBildirimi; gercek: boolean; acik: boolean; ac: () => void };
 
-function YerTabelasi({ rota, y, bildirim, gercek, acik, ac }: TabelaProps) {
+function YerKarti({ rota, y, bildirim, gercek, acik, ac }: KartProps) {
   const temiz = bildirim?.durum === 'temiz';
   const sarj = y.sarjEkDk ? `Şarj da var · ${y.sarjEkDk} dk eklenebilir` : y.sarjKw ? `Şarj da var · ${y.sarjKw} kW` : null;
   return (
-    <View>
-      <Pressable onPress={gercek ? ac : undefined} accessibilityRole={gercek ? 'button' : undefined} aria-expanded={gercek ? acik : undefined}>
-        <Tabela tur="yemek" bitisik={sarj ? 'ust' : undefined}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ width: 56, alignItems: 'center' }}>
-              <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 30, lineHeight: 34 }}>{y.dakika}</Yazi>
-              <Yazi kalinlik="kalin" style={{ ...beyaz, fontSize: 13 }}>dk</Yazi>
-            </View>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 18 }}>{y.ad}</Yazi>
-              <Yazi style={{ ...beyaz, fontSize: 14 }}>{turAdi[y.tur]} · {y.sapma}</Yazi>
-              {acik ? (
-                <YerAyrintisi placeId={y.id} konum={y.konum} rota={rota} />
-              ) : (
-                <Yazi style={{ ...beyaz, fontSize: 13 }}>{gercek ? 'Açılış saati ve puan için dokun' : 'Açık olduğu saatler: [AÇILIŞ SAATİ]'}</Yazi>
-              )}
-              <View style={{ alignSelf: 'flex-start', marginTop: 5, borderRadius: 6, borderWidth: 1.5, borderColor: renk.beyaz, backgroundColor: temiz ? renk.beyaz : 'transparent', paddingHorizontal: 8, paddingVertical: 2 }}>
-                <Yazi kalinlik="kalin" style={{ fontSize: 13, color: temiz ? renk.yemek : renk.beyaz }}>{temizlikMetni(bildirim, Date.now())}</Yazi>
-              </View>
-            </View>
+    <View style={{ ...kart, paddingHorizontal: 16, paddingVertical: 14, gap: 10 }}>
+      <Pressable onPress={gercek ? ac : undefined} accessibilityRole={gercek ? 'button' : undefined} aria-expanded={gercek ? acik : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <Rozet tur="yemek" boyut={60}>
+          <Yazi kalinlik="ekstra" style={{ color: renk.beyaz, fontSize: 24, lineHeight: 26 }}>{y.dakika}</Yazi>
+          <Yazi kalinlik="kalin" style={{ color: renk.beyaz, fontSize: 13, lineHeight: 15 }}>dk</Yazi>
+        </Rozet>
+        <View style={{ flex: 1, gap: 3 }}>
+          <Yazi kalinlik="ekstra" style={{ fontSize: 18, lineHeight: 22 }}>{y.ad}</Yazi>
+          <Yazi style={{ fontSize: 14, color: renk.soluk }}>{turAdi[y.tur]} · {y.sapma}</Yazi>
+          {acik ? (
+            <YerAyrintisi placeId={y.id} konum={y.konum} rota={rota} />
+          ) : (
+            <Yazi style={{ fontSize: 13, color: renk.soluk }}>{gercek ? 'Açılış saati ve puan için dokun' : 'Açık olduğu saatler: [AÇILIŞ SAATİ]'}</Yazi>
+          )}
+          <View style={{ alignSelf: 'flex-start', marginTop: 5, borderRadius: 6, borderWidth: 1.5, borderColor: temiz ? renk.yazi : renk.cizgiGri, backgroundColor: temiz ? renk.yazi : 'transparent', paddingHorizontal: 8, paddingVertical: 2 }}>
+            <Yazi kalinlik="kalin" style={{ fontSize: 13, color: temiz ? renk.zemin : renk.solukAcik }}>{temizlikMetni(bildirim, Date.now())}</Yazi>
           </View>
-        </Tabela>
+        </View>
       </Pressable>
       {sarj ? (
-        <Tabela tur="sarj" bitisik="alt">
-          <Yazi kalinlik="kalin" style={{ ...beyaz, fontSize: 14 }}>{sarj}</Yazi>
-        </Tabela>
+        <View style={{ borderTopWidth: 1, borderColor: renk.cizgi, paddingTop: 10, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Rozet tur="sarj" boyut={24}>
+            <Ikon ad="simsek" boyut={12} kalinlik={2.8} />
+          </Rozet>
+          <Yazi kalinlik="orta" style={{ flex: 1, fontSize: 14 }}>{sarj}</Yazi>
+        </View>
       ) : null}
     </View>
   );
@@ -90,11 +89,11 @@ export default function Tuvalet() {
   return (
     <KoyuEkran baslik="Tuvalet" sag="yalnızca önümüzdekiler">
       {!liste ? (
-        <Yazi style={{ ...beyaz, fontSize: 17 }}>Yerler aranıyor…</Yazi>
+        <Yazi style={{ fontSize: 17 }}>Yerler aranıyor…</Yazi>
       ) : yerler.length ? (
         <View style={{ gap: 12 }}>
           {yerler.map((y) => (
-            <YerTabelasi
+            <YerKarti
               key={y.id}
               y={y}
               rota={plan.rota}
@@ -106,13 +105,13 @@ export default function Tuvalet() {
           ))}
         </View>
       ) : (
-        <Yazi style={{ ...beyaz, fontSize: 17 }}>Önümüzde bildiğimiz bir tuvalet yok.</Yazi>
+        <Yazi style={{ fontSize: 17 }}>Önümüzde bildiğimiz bir tuvalet yok.</Yazi>
       )}
 
       {son ? (
-        <View style={{ borderWidth: 2, borderColor: renk.koyuCizgi, borderRadius: 14, padding: 14, gap: 10 }}>
-          <Yazi kalinlik="ekstra" style={beyaz}>Son durduğun yer nasıldı?</Yazi>
-          <Yazi style={{ fontSize: 13, color: renk.koyuSoluk }}>{son.ad} · tek dokunuşla bildir</Yazi>
+        <View style={{ ...kart, padding: 14, gap: 10 }}>
+          <Yazi kalinlik="ekstra">Son durduğun yer nasıldı?</Yazi>
+          <Yazi style={{ fontSize: 13, color: renk.soluk }}>{son.ad} · tek dokunuşla bildir</Yazi>
           <View accessibilityRole="radiogroup" accessibilityLabel="Temizlik bildirimi" style={{ flexDirection: 'row', gap: 8 }}>
             {(Object.keys(TEMIZLIK_ADI) as Temizlik[]).map((d) => {
               const secili = gonderilen === d;
@@ -122,22 +121,22 @@ export default function Tuvalet() {
                   onPress={() => bildir(d)}
                   accessibilityRole="radio"
                   aria-checked={secili}
-                  style={{ flex: 1, minHeight: 48, borderRadius: 10, borderWidth: 2, borderColor: renk.beyaz, backgroundColor: secili ? renk.beyaz : 'transparent', alignItems: 'center', justifyContent: 'center' }}
+                  style={{ flex: 1, minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: secili ? renk.vurgu : renk.cizgiGri, backgroundColor: secili ? renk.vurgu : 'transparent', alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Yazi kalinlik="kalin" style={{ fontSize: 15, color: secili ? renk.asfalt : renk.beyaz }}>{TEMIZLIK_ADI[d]}</Yazi>
+                  <Yazi kalinlik="kalin" style={{ fontSize: 15, color: secili ? renk.zemin : renk.yazi }}>{TEMIZLIK_ADI[d]}</Yazi>
                 </Pressable>
               );
             })}
           </View>
           {gonderilen ? (
             <View role="status">
-              <Yazi style={{ fontSize: 13, color: renk.koyuSoluk }}>Teşekkürler. Bildirimin şimdilik yalnızca bu cihazda.</Yazi>
+              <Yazi style={{ fontSize: 13, color: renk.soluk }}>Teşekkürler. Bildirimin şimdilik yalnızca bu cihazda.</Yazi>
             </View>
           ) : null}
         </View>
       ) : null}
 
-      <Yazi style={{ fontSize: 13, color: renk.koyuSoluk }}>
+      <Yazi style={{ fontSize: 13, color: renk.soluk }}>
         Süreler tahminidir.{liste?.gercek ? ' Süreler çıkış noktasından. Google Maps' : liste ? ' Örnek liste ve örnek bildirimler: gerçek yerler şu an alınamıyor.' : ''}
       </Yazi>
     </KoyuEkran>

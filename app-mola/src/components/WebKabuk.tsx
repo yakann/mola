@@ -1,32 +1,56 @@
 // Planlama ve özet ekranlarının ortak düzeni.
 // Geniş ekranda: solda panel, sağda harita. Telefonda: panel üstte, harita altta.
 import type { ReactNode } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { renk } from '../theme';
+import { Link, usePathname } from 'expo-router';
+import { renk, dokunma } from '../theme';
+import { Rozet } from './Tabela';
 import { Yazi } from './Ogeler';
 import { Ikon } from './Ikon';
+
+// "Yolculuklarım" ekranı henüz yok; menüde yalnızca olan ekranlar durur.
+function MenuBaglantisi({ etiket, href, secili }: { etiket: string; href: '/' | '/arac'; secili: boolean }) {
+  return (
+    <Link href={href} asChild>
+      <Pressable
+        accessibilityRole="link"
+        {...(secili ? { 'aria-current': 'page' as const } : {})}
+        style={{ minHeight: dokunma, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 8, backgroundColor: secili ? renk.kartSecili : 'transparent', borderBottomWidth: 3, borderColor: secili ? renk.vurgu : 'transparent' }}
+      >
+        <Yazi kalinlik={secili ? 'kalin' : 'orta'} style={{ fontSize: 15, color: secili ? renk.yazi : renk.soluk }}>{etiket}</Yazi>
+      </Pressable>
+    </Link>
+  );
+}
 
 export function WebKabuk({ panel, harita }: { panel: ReactNode; harita: ReactNode }) {
   const { width } = useWindowDimensions();
   const genis = width >= 900;
+  const yol = usePathname();
 
   const ust = (
-    <View style={{ height: 64, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: renk.panel, borderBottomWidth: 1, borderColor: renk.cizgi }}>
-      <View style={{ width: 30, height: 30, borderRadius: 7, backgroundColor: renk.sarj, alignItems: 'center', justifyContent: 'center' }}>
-        <Ikon ad="simsek" boyut={16} kalinlik={2.6} />
+    <View style={{ height: 64, paddingHorizontal: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderColor: renk.cizgi }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Rozet tur="sarj" boyut={32}>
+          <Ikon ad="simsek" boyut={16} kalinlik={2.6} />
+        </Rozet>
+        <Yazi kalinlik="ekstra" style={{ fontSize: 20 }}>Mola</Yazi>
       </View>
-      <Yazi kalinlik="ekstra" style={{ fontSize: 19 }}>Mola</Yazi>
+      <View accessibilityLabel="Ana menü" role="navigation" style={{ flexDirection: 'row', gap: 4 }}>
+        <MenuBaglantisi etiket="Planla" href="/" secili={yol !== '/arac'} />
+        <MenuBaglantisi etiket="Aracım" href="/arac" secili={yol === '/arac'} />
+      </View>
     </View>
   );
 
   if (genis) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: renk.beton }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: renk.zemin }}>
         {ust}
         <View style={{ flex: 1, flexDirection: 'row' }}>
           <ScrollView
-            style={{ width: 460, flexGrow: 0, backgroundColor: renk.panel, borderRightWidth: 1, borderColor: renk.cizgi }}
+            style={{ width: 460, flexGrow: 0, backgroundColor: renk.zemin, borderRightWidth: 1, borderColor: renk.cizgi }}
             contentContainerStyle={{ padding: 28, gap: 22, flexGrow: 1 }}
           >
             {panel}
@@ -38,7 +62,7 @@ export function WebKabuk({ panel, harita }: { panel: ReactNode; harita: ReactNod
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: renk.panel }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: renk.zemin }}>
       {ust}
       <ScrollView contentContainerStyle={{ padding: 20, gap: 22 }}>
         {panel}

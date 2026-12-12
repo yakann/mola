@@ -1,5 +1,5 @@
 // Şematik rota çizimi: gerçek harita bağlanana kadar.
-// Asfalt yol, ortasında sarı şerit; molalar tabela renginde kareler.
+// Gece haritası: koyu zemin, su, gri yol ve ortasında sarı şerit; molalar tabela renginde kareler.
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { View } from 'react-native';
 import type { Durak } from '../data/tipler';
@@ -20,7 +20,9 @@ export function RotaHaritasi({ duraklar, nereden, nereye }: { duraklar: Durak[] 
   return (
     <View style={{ flex: 1, minHeight: 520, backgroundColor: renk.harita, overflow: 'hidden' }} accessibilityLabel={`${nereden} ile ${nereye} arası rota`}>
       <Svg width="100%" height="100%" viewBox="0 0 820 796" preserveAspectRatio="xMidYMid slice">
-        <G fill="none" stroke="#CBD2CB" strokeWidth={1.2}>
+        <Path d="M0 0 H 820 V 130 C 700 150, 600 100, 480 130 S 240 190, 0 150 Z" fill={renk.su} />
+        <Path d="M0 796 V 730 C 160 690, 300 760, 420 750 S 720 690, 820 720 V 796 Z" fill={renk.su} />
+        <G fill="none" stroke={renk.ikincilYol} strokeWidth={1.4}>
           <Path d="M-20 160 C 160 120, 300 210, 480 170 S 760 110, 860 150" />
           <Path d="M-20 320 C 180 280, 320 360, 520 320 S 760 270, 860 300" />
           <Path d="M-20 480 C 140 450, 340 520, 540 470 S 760 430, 860 460" />
@@ -28,27 +30,27 @@ export function RotaHaritasi({ duraklar, nereden, nereye }: { duraklar: Durak[] 
         </G>
         {planli ? (
           <>
-            <Path d={YOL} fill="none" stroke={renk.asfalt} strokeWidth={16} strokeLinecap="round" />
-            <Path d={YOL} fill="none" stroke={renk.vurgu} strokeWidth={2.5} strokeDasharray="14 12" />
+            <Path d={YOL} fill="none" stroke={renk.yol} strokeWidth={18} strokeLinecap="round" />
+            <Path d={YOL} fill="none" stroke={renk.vurgu} strokeWidth={3} strokeDasharray="16 14" />
           </>
         ) : (
-          <Path d={YOL} fill="none" stroke="#9AA39E" strokeWidth={10} strokeLinecap="round" strokeDasharray="2 18" />
+          <Path d={YOL} fill="none" stroke={renk.cizgiGri} strokeWidth={10} strokeLinecap="round" strokeDasharray="2 18" />
         )}
-        <Circle cx={260} cy={70} r={9} fill={renk.beyaz} stroke={renk.asfalt} strokeWidth={4} />
-        <Rect x={457} y={707} width={26} height={26} rx={4} fill={renk.asfalt} stroke={renk.beyaz} strokeWidth={3} />
+        <Circle cx={260} cy={70} r={9} fill={renk.zemin} stroke={renk.yazi} strokeWidth={5} />
+        <Rect x={457} y={707} width={26} height={26} rx={4} fill={renk.yazi} />
         {(duraklar ?? []).slice(0, NOKTALAR.length).map((d, i) => {
           const n = NOKTALAR[i];
           return (
             <G key={d.id}>
               <Rect x={n.x - 13} y={n.y - 13} width={26} height={26} rx={6} fill={renk[d.tur]} stroke={renk.beyaz} strokeWidth={3} />
-              <SvgText x={n.x + 24} y={n.y + 5} fontSize={15} fontFamily={yazi.kalin} fill={renk.asfalt}>
+              <SvgText x={n.x + 24} y={n.y + 5} fontSize={15} fontFamily={yazi.kalin} fill={renk.yazi}>
                 {d.tur === 'gezi' ? 'Görülecek yer' : `Mola ${duraklar!.slice(0, i + 1).filter((x) => x.tur === 'sarj').length}`}
               </SvgText>
             </G>
           );
         })}
-        <SvgText x={280} y={62} fontSize={15} fontFamily={yazi.kalin} fill={renk.asfalt}>{kisaAd(nereden)}</SvgText>
-        <SvgText x={495} y={726} fontSize={15} fontFamily={yazi.kalin} fill={renk.asfalt}>{kisaAd(nereye)}</SvgText>
+        <SvgText x={280} y={62} fontSize={15} fontFamily={yazi.kalin} fill={renk.yazi}>{kisaAd(nereden)}</SvgText>
+        <SvgText x={495} y={726} fontSize={15} fontFamily={yazi.kalin} fill={renk.yazi}>{kisaAd(nereye)}</SvgText>
       </Svg>
     </View>
   );
