@@ -215,9 +215,9 @@ export default function Yolda() {
 
   const geziKm = gezi ? Math.max(0, Math.round(gezi.yolKm - (konumKm ?? 0))) : 0;
   const geziGoster = !!gezi && (!canliKonum || geziKm <= GEZI_YAKIN_KM);
-  // Elle girilen yüzdeyle plan tahmini artık uyuşmuyor: o durumda ne çizgi ne güvence.
+  // Elle girilen yüzdeyle plan tahmini artık uyuşmuyor; rotadan çıkınca da km donar: o durumda ne çizgi ne güvence.
   const tahminEski = elleGirildi && !canliKonum;
-  const hedef = secilen || tahminEski ? null : hedefYuzde;
+  const hedef = secilen || tahminEski || disarida ? null : hedefYuzde;
   const hedefEtiketi = sonraki ? 'Molada' : 'Varışta';
 
   return (
@@ -305,7 +305,7 @@ export default function Yolda() {
                 {dusuk ? (
                   <View role="alert" style={{ borderWidth: 2, borderColor: renk.uyari, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
                     <Yazi kalinlik="ekstra" style={{ fontSize: 14 }}>
-                      Tahmine göre {sonraki ? 'molaya' : 'varışa'} %{hedefYuzde} ile varırsın.
+                      Tahmine göre {sonraki ? 'şarj molasına' : 'varışa'} %{hedefYuzde} ile varırsın.
                       {yedekVar ? ` Yedek: ${sonraki!.yedek!.ad}, ${yedekKm} km.` : ''}
                     </Yazi>
                     {yedekVar ? null : (

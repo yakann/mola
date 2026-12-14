@@ -81,12 +81,16 @@ function Yuklenebildiyse({ yedek, children }: { yedek: ReactNode; children: Reac
 export function Harita(p: HaritaProps) {
   const { ad, renk } = useTema();
   const yol = useMemo<Yol>(() => (p.rota ? cizgiCoz(p.rota).map((n) => ({ lat: n.lat, lng: n.lon })) : []), [p.rota]);
+  // Şeritte bütün rota değil, bulunduğun nokta ile sonraki durak görünsün.
+  // Dizi yalnızca değerler değişince yenilenir: yoksa her çizimde harita yeniden ortalanır.
+  const hedef = p.serit ? isaretler(p)[0]?.konum : undefined;
+  const odak = useMemo<Yol>(
+    () => (yol.length && hedef ? [p.konum ? { lat: p.konum.lat, lng: p.konum.lon } : yol[0], { lat: hedef.lat, lng: hedef.lon }] : yol),
+    [yol, hedef?.lat, hedef?.lon, p.konum?.lat, p.konum?.lon],
+  );
   if (!ANAHTAR || !sunucuVar) return <RotaHaritasi duraklar={p.duraklar} nereden={p.nereden} nereye={p.nereye} serit={p.serit} hedef={seritHedefi(p)} />;
   const planli = !!p.duraklar;
   const sematik = <RotaHaritasi duraklar={p.duraklar} nereden={p.nereden} nereye={p.nereye} serit={p.serit} hedef={seritHedefi(p)} />;
-  // Şeritte bütün rota değil, bulunduğun nokta ile sonraki durak görünsün.
-  const hedef = isaretler(p)[0]?.konum;
-  const odak = p.serit && yol.length && hedef ? [p.konum ? { lat: p.konum.lat, lng: p.konum.lon } : yol[0], { lat: hedef.lat, lng: hedef.lon }] : yol;
   const yedek = (
     <View style={{ flex: 1 }}>
       {sematik}

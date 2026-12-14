@@ -102,7 +102,7 @@ function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: SarjIstasyonu; 
             ? `${km(rota.km)} · ~${rota.surusDk} dk · vardığında tahmini %${rota.varisYuzde}`
             : `Yaklaşık ${km(s.km)} · rota şu an çizilemiyor`}
       </Yazi>
-      {!yeter ? <Yazi kalinlik="kalin" style={{ color: renk.baglanti }}>Bu şarjla güvenle yetişemeyebilirsin. Daha yakın bir istasyon seç.</Yazi> : null}
+      {!yeter ? <Yazi kalinlik="kalin" style={{ color: renk.hata }}>Bu şarjla güvenle yetişemeyebilirsin. Daha yakın bir istasyon seç.</Yazi> : null}
       {s.konum ? (
         <Pressable
           onPress={() => Linking.openURL(yolTarifiAdresi(s.konum!, gps ? undefined : baslangic))}
@@ -187,7 +187,7 @@ export default function Sarj() {
         {sonuc && 'hata' in sonuc ? <Yazi>{sonuc.hata}</Yazi> : null}
         {liste && !liste.istasyonlar.length ? <Yazi>Bu aramaya uyan hızlı istasyon bulamadık.</Yazi> : null}
         {liste && !ara.trim() && liste.istasyonlar.length && !liste.istasyonlar.some((s) => s.yeter) ? (
-          <Yazi kalinlik="kalin" style={{ color: renk.baglanti }}>Güvenle yetişebileceğin istasyon yok. En yakınları bunlar.</Yazi>
+          <Yazi kalinlik="kalin" style={{ color: renk.hata }}>Güvenle yetişebileceğin istasyon yok. En yakınları bunlar.</Yazi>
         ) : null}
         {liste?.istasyonlar.map((s) => <IstasyonKarti key={s.id} s={s} sec={() => setSecili(s)} />)}
       </View>

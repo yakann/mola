@@ -301,7 +301,10 @@ export default function Planla() {
         {bekliyor ? (
           <Hesaplaniyor />
         ) : hata?.tur === 'sarj-yetmiyor' ? (
-          <SarjYetmiyor mesaj={hata.message} yakin={hata.yakin} sarjiGuncelle={() => setSarjMetni(String(t.cikisYuzde))} />
+          <SarjYetmiyor mesaj={hata.message} yakin={hata.yakin} sarjiGuncelle={() => {
+              setSarjMetni(String(t.cikisYuzde));
+              setZamanAcik(false);
+            }} />
         ) : hata?.tur === 'guc-yetmiyor' && hata.oneri ? (
           <GucYetmiyor
             mesaj={hata.message}

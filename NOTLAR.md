@@ -494,6 +494,11 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - Gerçek telefonda denenmedi.
 - Önizleme aynı adrese yeniden yayınlandı (sunucusuz örnek veri). claude.ai çerçevesi içinde açılışı görmedim.
 
+## İnceleme düzeltmeleri (14 Aralık 2026, `518cdf2` sonrası)
+- Yolda haritası artık her çizimde yeniden ortalanmıyor; kaydırma korunuyor (yerel sunucuda Google haritasıyla denendi).
+- Rotadan çıkınca "Molada %" ve "Güvenli payla varman bekleniyor" gizleniyor. Canlı konum olmadığı için ekranda denenmedi.
+- Gündüz temasında Şarj ekranı uyarıları kırmızı (`renk.hata`); düşük batarya metni "şarj molasına" diyor; "şarjı güncelle" zaman panelini kapatıyor.
+
 ## Gündüz ve gece teması (14 Aralık 2026, GOREV.md)
 
 ### Yapılanlar
