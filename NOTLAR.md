@@ -154,6 +154,10 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 10. **Google Console kotaları yeterli mi?** En dar olan SearchText günde 100: bir Tuvalet listesi 4 istek, yani günde yaklaşık 25 liste (bütün kullanıcılar). Tek IP bunu tek başına bitirebilir. ComputeRoutes 300, gerçek sapmayla yaklaşık 33–60 plana yeter. Kotalara dokunmadım; artırılsın mı?
 11. ~~Map ID~~ 12 Aralık 2026: Google Cloud'da "Mola" projesinde `mola-web` oluşturuldu (JavaScript, Vector): `1eadaadfa08213db23aa59d8`. `app-mola/.env` içine yazıldı; sunucuyla denendi, harita koyu açıldı. Yayın ortamında da `EXPO_PUBLIC_GOOGLE_MAP_ID` verilmeli. Özel stil bağlanmadı, koyu görünüm Google'ın varsayılanı.
 12. ~~EPDK fiyat isteği sayısı~~ 14 Aralık 2026: günde birden fazla isteğe izin verildi (Mahmut). Günde 12 il çekiliyor; 81 il 7 günde yenileniyor.
+13. **LPG marka listesi:** Shell, BP, Aytemiz, TotalEnergies ve Milangaz doğrulanamadı, listede yok. Otogaz sattıklarını onaylarsan eklenir.
+14. **LPG yedeği:** Yedek yalnız otogazı kayıtlı istasyon. Menzil içinde yoksa yedek yazılmıyor; görev "bir yedek mutlaka" diyordu. Benzin deposuyla yetişilen daha uzak bir yedek gösterilsin mi?
+15. **LPG bildirimi:** Sunucuya gönderilsin mi?
+16. **EPDK il fiyatı:** İki servis veri vermiyor. EPDK'ya yazılsın mı?
 
 ## Diğer
 - `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
@@ -645,3 +649,17 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - 15 Aralık: 81 il sınırı; 12.181 akaryakıt istasyonunun 12.159'unun ili sınırdan.
 - Karşılaştırma: EPDK adresindeki il ile sınırdan bulunan il, 13.310 şarj istasyonunun 13.249'unda aynı. Farkların nedenine bakılmadı.
 - Plaka eşlemesi testle denetlenir: 81 il, plaka sırasıyla (`il.ILLER`).
+
+### Kontrol (15 Aralık 2026)
+- `server`: 157 test. `app-mola`: 60 test ve typecheck. Hepsi geçiyor.
+- **Gerçek sunucu kodu, gerçek anahtar ve veriler** (ağ portu olmadan, `TestClient` ile), İstanbul Kadıköy → Antalya Kaleiçi, 690 km, yarım depo:
+  - Benzin 50 L, 6,5: 230. km'de yakıt (il: Bilecik). Dinlenme: 113. km "Dinlenme tesisi" (OSM'de adı yok), 406. km "Koruluk Tesisleri", 520. km "Aypa Dinleme Tesisleri". Üçünün sapması ölçüldü (1–2 dk).
+  - LPG 40 L, 8,5: 113. km Shell (Bursa), 455. km Opet (Afyonkarahisar). İkisi de OSM'de LPG kayıtlı.
+  - LPG 20 L, 11 (kısa menzil): 6 yakıt molası, hepsi kayıtlı.
+  - Koridorda 55 kayıtlı LPG istasyonu ve 93 aday var; en uzun kayıtlı boşluk 129 km. **Bu rotada planlar adaya hiç ihtiyaç duymadı**; aday seçimi yalnız testlerle denetlendi.
+  - Google doğrulaması 2 gerçek Petrol Ofisi adayında denendi: ikisinde de arama boş döndü. Doğrulama uygulamada seyrek başarılı olabilir.
+  - İl eşleşmesi: Kadıköy ve Tuzla → İstanbul, Gebze → Kocaeli, Kaleiçi → Antalya, Bolu → Bolu.
+- Web (8090): Özet ve Yolda kartları, gerçek plana benzeyen **sahte yanıtla** görüldü (8000'de eski sunucu açık olduğu için). Sürüm uyarısı o eski sunucuda çıktı.
+- **Görülmeyenler:** Yakıt (arama) ve Acıktım ekranlarındaki LPG etiketi, Özet'te gerçek fiyat, gerçek telefon, gündüz teması.
+- Yapılacak: 8000'deki eski sunucuyu kapatıp yeniden başlat.
+- Tek dosyalık önizleme yeniden yayınlanmadı.
