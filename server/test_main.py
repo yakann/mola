@@ -35,6 +35,13 @@ TERCIHLER = {"nereden": "İstanbul, Kadıköy", "nereye": "Antalya, Kaleiçi", "
              "yemekYeri": "sarjla-ayni", "dinlenme": False, "enUcuzSarj": True, "gorulecekYerler": True}
 
 
+class Saglik(unittest.TestCase):
+    def test_surum(self):
+        sinir.sifirla()
+        y = TestClient(main.app).get("/saglik").json()
+        self.assertEqual(y["surum"], y["diskSurum"])
+
+
 class ApiTestleri(unittest.TestCase):
     def setUp(self):
         # Dinlenme molası test_yakit.py içinde sınanır; buradaki testler şarj duraklarına bakar.

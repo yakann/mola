@@ -634,3 +634,7 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - `server/il.py`: OSM'den 81 il sınırı (`admin_level=4`, `ISO3166-2`), ~100 m sadeleştirme, nokta-poligon. `osm_istasyon.py` yoksa bir kez çıkarır (`data/il_sinirlari.json`, git'e girmez; yenilemek için sil). Yeni adım betiği yaklaşık 3,5 dk yaptı (yalnız ilk çalıştırmada).
 - 12.181 istasyonun 12.159'unun ili sınırdan; 22'si sınır dışında, en yakın şarj istasyonundan. Eski yönteme göre **399 istasyonun ili değişti** (ör. 21'i Adana → Osmaniye).
 - Plaka eşlemesi `il.ILLER`; 81 il testte, EPDK istasyon verisindeki il adlarının hepsi eşleşiyor. EPDK fiyat yanıtındaki `Il` yazımı görülmediği için onunla eşleşme doğrulanmadı.
+
+### 5. Küçükler
+- **Web portu 8090.** `npm run web` artık bu portu kullanır. Google web anahtarının izinli adresi: `http://localhost:8090/*` (12 Aralık'ta eklendi). Başka portta harita şematiktir. `127.0.0.1:8090` ayrı adrestir, izinli listede olup olmadığına bakılmadı.
+- **`GET /saglik`** → `surum` (sunucu açılırken `*.py` özeti), `diskSurum` (şu anki dosyalar), `commit`. Uygulama geliştirme modunda ikisi farklıysa ya da uç yoksa "Sunucuyu yeniden başlat" uyarısı gösterir. Sunucu kendiliğinden yeniden başlamaz.

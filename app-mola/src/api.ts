@@ -56,9 +56,22 @@ function cikisAni(t: Pick<Tercihler, 'cikisGunu' | 'cikisSaati' | 'cikisTarihi'>
 let sinirDinleyicisi: ((mesaj: string) => void) | undefined;
 export function sinirDinle(f: (mesaj: string) => void) {
   sinirDinleyicisi = f;
+  if (__DEV__) void sunucuSurumunuDenetle();
   return () => {
     sinirDinleyicisi = undefined;
   };
+}
+
+// Geliştirme modu: sunucu eski kodla açık kalmışsa (ya da /saglik yoksa) uyar. Kapalıysa sessiz.
+async function sunucuSurumunuDenetle() {
+  if (!API_URL) return;
+  try {
+    const yanit = await fetch(`${API_URL}/saglik`);
+    const s = yanit.ok ? await yanit.json() : null;
+    if (!s || s.surum !== s.diskSurum) sinirDinleyicisi?.('Sunucu eski kodla çalışıyor. Sunucuyu yeniden başlat.');
+  } catch {
+    // ulaşılamıyor: plan istenince zaten söylenir
+  }
 }
 
 // Alınamazsa null: yan bilgiler ekranı durdurmaz.

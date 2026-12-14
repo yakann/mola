@@ -16,10 +16,13 @@ Anahtarlar server/.env içinde (git'e girmez). GOOGLE_SERVER_KEY varsa rota Goog
 Routes'tan, yoksa (ya da kota dolunca) OSRM'nin demo sunucusundan alınır.
 """
 
+import glob
+import hashlib
 import json
 import math
 import os
 import statistics
+import subprocess
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
@@ -64,6 +67,26 @@ GUC_ETIKETI = {"ac": "AC", "dc": "DC", "120": "120 kW+", "180": "180 kW+"}
 # Seçilen güçle yol tamamlanmıyorsa sırayla denenecekler.
 ALT_SECENEK = {"180": ("120", "dc", "ac"), "120": ("dc", "ac"), "dc": ("ac",), "ac": ("dc",)}
 TERCIH_PENCERESI_KM = 60.0  # menzilin son bu kadarındaki istasyonlar öncelikli
+
+
+def _surum() -> str:
+    """Sunucu kodunun özeti: commit'lenmemiş değişiklik de değiştirir."""
+    ozet = hashlib.sha1()
+    for yol in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "*.py"))):
+        with open(yol, "rb") as f:
+            ozet.update(f.read())
+    return ozet.hexdigest()[:10]
+
+
+def _commit() -> Optional[str]:
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True,
+                              cwd=os.path.dirname(os.path.abspath(__file__))).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+SURUM, COMMIT = _surum(), _commit()  # sunucu başlarken yüklenen kod
 
 
 class SarjSatiri(BaseModel):
@@ -678,6 +701,12 @@ async def gecersiz_istek(_: Request, hata: RequestValidationError):
             {"konum", "neredenKonum", "rota", "baslangic", "bitis"} & set(yer):
         return JSONResponse({"detail": "Konum Türkiye ve yakın çevresi dışında."}, 422)
     return JSONResponse({"detail": f"İstek geçersiz: {'.'.join(yer) or 'gövde'}."}, 422)
+
+
+@app.get("/saglik")
+def saglik():
+    """surum != diskSurum: sunucu eski kodla açık kalmış, yeniden başlatılmalı."""
+    return {"surum": SURUM, "diskSurum": _surum(), "commit": COMMIT}
 
 
 @app.post("/plan")
