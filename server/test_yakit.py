@@ -9,6 +9,7 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
+import il
 import main
 import osm_istasyon
 import sinir
@@ -111,6 +112,30 @@ class Tesis(unittest.TestCase):
         d = yakit.dinlenme_ekle([], 334, 240, lambda km: (self.TESIS, "tesis"))[0]
         self.assertEqual((d["ad"], d["yolKm"], d["dinlenme"]["yer"]), ("Dinlenme tesisi", 180, "tesis"))
         self.assertIsNone(yakit.dinlenme_ekle([], 334, 240, lambda km: None)[0]["dinlenme"]["yer"])
+
+
+class Il(unittest.TestCase):
+    def test_plaka_eslemesi_81_il(self):
+        self.assertEqual((len(il.ILLER), len(set(il.ILLER))), (81, 81))
+        for plaka, ad in ((1, "Adana"), (6, "Ankara"), (33, "Mersin"), (34, "İstanbul"), (67, "Zonguldak"),
+                          (81, "Düzce")):
+            self.assertEqual(il.ILLER[plaka - 1], ad)
+        # Fiyat tablosu il adını _sade ile eşler: büyük yazım aynı anahtarı vermeli.
+        for ad in il.ILLER:
+            self.assertEqual(yakit_fiyat._sade(il.buyuk(ad)), yakit_fiyat._sade(ad), ad)
+
+    def test_nokta_poligon_delik_ve_yedek(self):
+        kare = lambda a, b: [(a, a), (a, b), (b, b), (b, a), (a, a)]
+        sinirlar = [{"il": "BOLU", "halkalar": [kare(40, 41), kare(40.4, 40.6)]}]
+        self.assertEqual(il.il_bul(40.2, 40.2, sinirlar), "BOLU")
+        self.assertIsNone(il.il_bul(40.5, 40.5, sinirlar))  # delik
+        self.assertIsNone(il.il_bul(42, 40.5, sinirlar))
+        liste = [{"lat": 40.2, "lon": 40.2}, {"lat": 42, "lon": 40}]
+        osm_istasyon.il_ekle(liste, [{"lat": 42, "lon": 40.1, "city": "SİNOP"}], sinirlar)
+        self.assertEqual([s["city"] for s in liste], ["BOLU", "SİNOP"])
+
+    def test_sadelestirme_koseyi_tutar(self):
+        self.assertEqual(il.sadelestir([(0, 0), (0, 0.5), (0, 1), (1, 1)]), [(0, 0), (0, 1), (1, 1)])
 
 
 class Fiyat(unittest.TestCase):

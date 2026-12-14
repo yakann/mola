@@ -13,12 +13,14 @@ import json
 import os
 import time
 
+import il
 from corridor import STATIONS_PATH
 
 KLASOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 PBF = os.path.join(KLASOR, "osm", "turkey-latest.osm.pbf")
 CIKTI = os.path.join(KLASOR, "yakit_istasyonlari.json")
 DINLENME_CIKTI = os.path.join(KLASOR, "dinlenme_yerleri.json")
+IL_SINIRLARI = os.path.join(KLASOR, "il_sinirlari.json")
 DINLENME_TURLERI = ("services", "rest_area")  # highway=*
 
 
@@ -42,13 +44,18 @@ def dinlenme_yeri(kimlik: str, etiketler: dict, lat: float, lon: float) -> dict 
             "toilets": etiketler.get("toilets"), "amenity": etiketler.get("amenity")}
 
 
-def il_ekle(istasyonlar: list, noktalar: list) -> None:
-    """OSM'de il çoğu kayıtta yok: en yakın EPDK şarj istasyonunun ili yazılır (il sınırında yanılabilir)."""
+def il_ekle(istasyonlar: list, noktalar: list, sinirlar: list = ()) -> None:
+    """OSM'de il çoğu kayıtta yok: il sınırından bulunur.
+
+    Sınır dışında kalırsa (ya da sınır yoksa) en yakın EPDK şarj istasyonunun ili yazılır."""
     kutular: dict = {}
     for n in noktalar:
         if n.get("city"):
             kutular.setdefault((int(n["lat"] * 4), int(n["lon"] * 4)), []).append(n)
     for s in istasyonlar:
+        s["city"] = il.il_bul(s["lat"], s["lon"], sinirlar)
+        if s["city"]:
+            continue
         x, y = int(s["lat"] * 4), int(s["lon"] * 4)
         yakin = []
         for yaricap in range(1, 9):
@@ -93,13 +100,27 @@ def _yaz(yol: str, ad: str, kayitlar: list) -> None:
                    "count": len(kayitlar), ad: kayitlar}, f, ensure_ascii=False)
 
 
+def il_sinirlari() -> list[dict]:
+    """Bir kez çıkarılır; yenilemek için dosyayı sil."""
+    try:
+        with open(IL_SINIRLARI, encoding="utf-8") as f:
+            return json.load(f)["iller"]
+    except OSError:
+        sinirlar = il.cikar(PBF)
+        _yaz(IL_SINIRLARI, "iller", sinirlar)
+        return sinirlar
+
+
 def main():
     istasyonlar, dinlenme = oku(PBF)
+    sinirlar = il_sinirlari()
     with open(STATIONS_PATH, encoding="utf-8") as f:
-        il_ekle(istasyonlar, json.load(f)["stations"])
+        il_ekle(istasyonlar, json.load(f)["stations"], sinirlar)
     _yaz(CIKTI, "stations", istasyonlar)
     _yaz(DINLENME_CIKTI, "stations", dinlenme)
     print(f"{len(istasyonlar)} istasyon; {sum(s['lpg'] is True for s in istasyonlar)} tanesinde LPG etiketi 'yes'.")
+    bulunan = sum(il.il_bul(s["lat"], s["lon"], sinirlar) is not None for s in istasyonlar)
+    print(f"{len(sinirlar)} il sınırı; {bulunan} istasyonun ili sınırdan, kalanı en yakın şarj istasyonundan.")
     print(f"{len(dinlenme)} dinlenme yeri; {sum(bool(d['name']) for d in dinlenme)} tanesinin adı var.")
 
 
