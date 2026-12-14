@@ -568,7 +568,7 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - LPG araçta benzin deposu yarı dolu sayılır; plan yine LPG'ye göre kurulur, uyarı yazar.
 - Hibrit benzin gibi hesaplanır. Soğuk hava katsayısı yalnız elektrikli araçta.
 - 7 günden eski fiyat gösterilmez. Markanın ili yoksa il ortalaması; o da yoksa ₺[FİYAT].
-- İstasyonun ili, en yakın EPDK şarj istasyonunun ilinden alınır (sınıra yakın yerde yanlış olabilir).
+- İstasyonun ili OSM il sınırından bulunur (bkz. "4. İstasyonun ili").
 
 ### Sınırlar
 - EPDK kotası bilinmiyor. 14 Aralık 2026 23:30'da iki il servisi de (İstanbul) gövde olarak `null` döndürdü; günün kotası dolmuş ya da istek biçimi yanlış olabilir. Ertesi gün yeniden denenmeli. O zamana kadar ₺[FİYAT] görünür.
@@ -638,3 +638,10 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 ### 5. Küçükler
 - **Web portu 8090.** `npm run web` artık bu portu kullanır. Google web anahtarının izinli adresi: `http://localhost:8090/*` (12 Aralık'ta eklendi). Başka portta harita şematiktir. `127.0.0.1:8090` ayrı adrestir, izinli listede olup olmadığına bakılmadı.
 - **`GET /saglik`** → `surum` (sunucu açılırken `*.py` özeti), `diskSurum` (şu anki dosyalar), `commit`. Uygulama geliştirme modunda ikisi farklıysa ya da uç yoksa "Sunucuyu yeniden başlat" uyarısı gösterir. Sunucu kendiliğinden yeniden başlamaz.
+
+### 4. İstasyonun ili
+- `server/il.py`: `admin_level=4` ve `ISO3166-2=TR-..` sınırları OSM dökümünden bir kez çıkar, ~100 m toleransla sadeleşir: `server/data/il_sinirlari.json` (1,1 MB, git'e girmez). Yenilemek için dosyayı sil.
+- İl nokta-poligonla bulunur. Sınır dışındaysa eski yöntem yedektir (en yakın EPDK şarj istasyonunun ili).
+- 15 Aralık: 81 il sınırı; 12.181 akaryakıt istasyonunun 12.159'unun ili sınırdan.
+- Karşılaştırma: EPDK adresindeki il ile sınırdan bulunan il, 13.310 şarj istasyonunun 13.249'unda aynı. Farkların nedenine bakılmadı.
+- Plaka eşlemesi testle denetlenir: 81 il, plaka sırasıyla (`il.ILLER`).
