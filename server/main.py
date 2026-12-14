@@ -204,13 +204,13 @@ OTOGAZ_DOGRULAMA_SINIRI = 2  # plan başına en çok bu kadar Google isteği
 
 
 def _dinlenme_secici(rota: list, tesisler: list, benzinlikler: list, servis_listesi: list) -> Callable:
-    """km -> yakit.tesis_sec sonucu. Sapma ölçümü için plan başına en çok 4 ek rota isteği."""
+    """km listesi -> yakit.tesis_sec sonucu. Sapma ölçümü için plan başına en çok 4 ek rota isteği."""
     noktalar = simplify(rota)
     tesis_yolda, _ = stations_along(rota, tesisler, max_km=KORIDOR_KM)
     benzinlik_yolda, _ = stations_along(rota, benzinlikler, max_km=KORIDOR_KM)
     olcer = sapma.Olcer(servis_listesi)
     olcer.kalan = 4
-    return lambda km: yakit_plani.tesis_sec(km, tesis_yolda, benzinlik_yolda, lambda l: olcer.olc(noktalar, l))
+    return lambda hedefler: yakit_plani.tesis_sec(hedefler, tesis_yolda, benzinlik_yolda, lambda l: olcer.olc(noktalar, l))
 
 
 def yakit_fiyatlari() -> dict:

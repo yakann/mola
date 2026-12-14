@@ -8,6 +8,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+import sapma
 import yol_ustu
 from fiyat import _sade
 
@@ -128,26 +129,36 @@ def kaba_sayi(toplam_km: float, arac: YakitAraci, cikis_yuzde: float) -> int:
     return max(0, math.ceil(kalan / ((100 - PAY_YUZDE) * kpy)))
 
 
-def tesis_sec(hedef_km: float, tesisler: list, istasyonlar: list, olc) -> Optional[tuple[dict, str]]:
-    """(yer, "tesis" | "istasyon"): hedefe en yakın, rota üstündeki tesis; yoksa akaryakıt istasyonu.
+def tesis_sec(hedefler: list, tesisler: list, istasyonlar: list, olc) -> list:
+    """Her hedef km için (yer, "tesis" | "istasyon") ya da None: hedefe en yakın, rota üstündeki
+    tesis; yoksa akaryakıt istasyonu.
 
+    Bütün hedeflerin adayları tek seferde ölçülür (istek sayısı mola sayısıyla artmasın).
     olc(liste) -> {id: (sapma dk, fazladan km)}; ölçülemeyen aday kuş uçuşu tahminle kalır."""
+    secilen: list = [None] * len(hedefler)
     for tur, liste in (("tesis", tesisler), ("istasyon", istasyonlar)):
-        adaylar = sorted((s for s in liste if abs(s["route_km"] - hedef_km) <= DINLENME_PENCERE_KM),
-                         key=lambda s: abs(s["route_km"] - hedef_km))[:DINLENME_ADAY]
-        olculen = olc(adaylar) if adaylar else {}
-        for s in adaylar:
-            if s["id"] not in olculen:
-                return s, tur
-            if olculen[s["id"]][0] <= DINLENME_SAPMA_SINIR_DK:
-                return s | {"sapma_dk": olculen[s["id"]][0]}, tur
-    return None
+        adaylar = {i: sorted((s for s in liste if abs(s["route_km"] - km) <= DINLENME_PENCERE_KM),
+                             key=lambda s: abs(s["route_km"] - km))[:DINLENME_ADAY]
+                   for i, km in enumerate(hedefler) if not secilen[i]}
+        sorulacak = list({s["id"]: s for a in adaylar.values() for s in a}.values())
+        olculen: dict = {}
+        for i in range(0, len(sorulacak), sapma.PARCA):
+            olculen |= olc(sorulacak[i:i + sapma.PARCA])
+        for i, a in adaylar.items():
+            for s in a:
+                if s["id"] not in olculen:
+                    secilen[i] = (s, tur)
+                elif olculen[s["id"]][0] <= DINLENME_SAPMA_SINIR_DK:
+                    secilen[i] = (s | {"sapma_dk": olculen[s["id"]][0]}, tur)
+                if secilen[i]:
+                    break
+    return secilen
 
 
 def dinlenme_ekle(duraklar: list, toplam_km: float, surus_dk: float, yer_sec=None) -> list:
     """Molasız sürüşü EN_UZUN_SURUS_DK'yı geçen aralıklara eşit aralıklı dinlenme molası koyar.
 
-    yer_sec(km) -> tesis_sec sonucu; verilmezse mola adsız bir km noktasıdır."""
+    yer_sec(km listesi) -> tesis_sec sonucu; verilmezse mola adsız bir km noktasıdır."""
     if toplam_km <= 0:
         return duraklar
     noktalar = [0.0] + sorted(d["yolKm"] for d in duraklar) + [toplam_km]
@@ -155,17 +166,16 @@ def dinlenme_ekle(duraklar: list, toplam_km: float, surus_dk: float, yer_sec=Non
     for bas, son in zip(noktalar, noktalar[1:]):
         parca = math.ceil(surus_dk * (son - bas) / toplam_km / EN_UZUN_SURUS_DK)
         for i in range(1, parca):
-            d = {"id": f"dinlenme-{len(yeni) + 1}", "tur": "dinlenme", "ad": "Dinlenme tesisi molası",
-                 "yolKm": round(bas + (son - bas) * i / parca), "dinlenme": {"dakika": DINLENME_DK}}
-            secim = yer_sec(d["yolKm"]) if yer_sec else None
-            if secim:
-                s, tur = secim
-                d |= {"ad": s.get("name") or TESIS_ADI[s.get("tur") or "istasyon"], "yolKm": round(s["route_km"]),
-                      "konum": {"lat": s["lat"], "lon": s["lon"]},
-                      "sapmaDk": s["sapma_dk"] if "sapma_dk" in s else yol_ustu.sapma_dk(s["detour_km"]),
-                      "sapmaTahmini": "sapma_dk" not in s}
-                d["dinlenme"] |= {"yer": tur, "tuvalet": s.get("toilets") == "yes"}
-            elif yer_sec:
-                d["dinlenme"]["yer"] = None
-            yeni.append(d)
+            yeni.append({"id": f"dinlenme-{len(yeni) + 1}", "tur": "dinlenme", "ad": "Dinlenme tesisi molası",
+                         "yolKm": round(bas + (son - bas) * i / parca), "dinlenme": {"dakika": DINLENME_DK}})
+    for d, secim in zip(yeni, yer_sec([d["yolKm"] for d in yeni]) if yer_sec and yeni else []):
+        if not secim:
+            d["dinlenme"]["yer"] = None
+            continue
+        s, tur = secim
+        d |= {"ad": s.get("name") or TESIS_ADI[s.get("tur") or "istasyon"], "yolKm": round(s["route_km"]),
+              "konum": {"lat": s["lat"], "lon": s["lon"]},
+              "sapmaDk": s["sapma_dk"] if "sapma_dk" in s else yol_ustu.sapma_dk(s["detour_km"]),
+              "sapmaTahmini": "sapma_dk" not in s}
+        d["dinlenme"] |= {"yer": tur, "tuvalet": s.get("toilets") == "yes"}
     return sorted(duraklar + yeni, key=lambda d: d["yolKm"])

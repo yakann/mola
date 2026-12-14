@@ -98,20 +98,20 @@ class Tesis(unittest.TestCase):
     BENZINLIK = _ist("pompa", 165)
 
     def sec(self, sapmalar, tesisler=None):
-        return yakit.tesis_sec(167, [self.TESIS] if tesisler is None else tesisler, [self.BENZINLIK],
-                               lambda l: {s["id"]: (sapmalar[s["id"]], 1) for s in l if s["id"] in sapmalar})
+        return yakit.tesis_sec([167], [self.TESIS] if tesisler is None else tesisler, [self.BENZINLIK],
+                               lambda l: {s["id"]: (sapmalar[s["id"]], 1) for s in l if s["id"] in sapmalar})[0]
 
     def test_once_tesis_sonra_istasyon_sonra_yok(self):
         self.assertEqual(self.sec({})[0]["id"], "tesis")
         self.assertEqual(self.sec({"tesis": 25})[1], "istasyon")  # karşı şerit atlanır
         self.assertEqual(self.sec({}, [])[1], "istasyon")
         self.assertIsNone(self.sec({"tesis": 25, "pompa": 25}))
-        self.assertIsNone(yakit.tesis_sec(400, [self.TESIS], [self.BENZINLIK], lambda l: {}))  # pencere dışı
+        self.assertEqual(yakit.tesis_sec([400], [self.TESIS], [self.BENZINLIK], lambda l: {}), [None])  # pencere dışı
 
     def test_mola_gercek_adla_ya_da_notla(self):
-        d = yakit.dinlenme_ekle([], 334, 240, lambda km: (self.TESIS, "tesis"))[0]
+        d = yakit.dinlenme_ekle([], 334, 240, lambda km: [(self.TESIS, "tesis")])[0]
         self.assertEqual((d["ad"], d["yolKm"], d["dinlenme"]["yer"]), ("Dinlenme tesisi", 180, "tesis"))
-        self.assertIsNone(yakit.dinlenme_ekle([], 334, 240, lambda km: None)[0]["dinlenme"]["yer"])
+        self.assertIsNone(yakit.dinlenme_ekle([], 334, 240, lambda km: [None])[0]["dinlenme"]["yer"])
 
 
 class Il(unittest.TestCase):
