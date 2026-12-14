@@ -39,7 +39,8 @@ export type Durak = {
     il?: string | null;
     marka?: string | null;
   };
-  dinlenme?: { dakika: number };
+  // yer: null -> yakında tesis de istasyon da bulunamadı; alan yoksa örnek veri.
+  dinlenme?: { dakika: number; yer?: 'tesis' | 'istasyon' | null; tuvalet?: boolean };
   yedek?: Yedek; // şarj ve yakıt durağında, yetişilebilen bir istasyon varsa
   onIsitmaSaati?: string; // soğukta, ön ısıtması olan araçta
   onIsitmaZamani?: string; // aynı an, ISO

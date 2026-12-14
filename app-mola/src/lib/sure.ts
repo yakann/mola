@@ -13,3 +13,7 @@ export function saatEkle(saat: string, dk: number): string {
 export function sarjSuresi(dakika: number, bitisYuzde: number): string {
   return `${bitisYuzde > 80 ? '~' : ''}${dakika} dk şarj`;
 }
+
+// Dinlenme molasının alt yazısı. Tuvalet yalnızca OSM'de kayıtlıysa yazılır.
+export const dinlenmeMetni = ({ dakika, yer, tuvalet }: { dakika: number; yer?: 'tesis' | 'istasyon' | null; tuvalet?: boolean }) =>
+  `${dakika} dk dinlen${tuvalet ? ' · tuvalet var' : ''}${yer === null ? ' · Yakında dinlenme tesisi bulunamadı' : ''}`;

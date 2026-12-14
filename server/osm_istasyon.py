@@ -1,4 +1,5 @@
-"""OpenStreetMap'ten akaryakıt istasyonları: Geofabrik Türkiye dökümü -> data/yakit_istasyonlari.json.
+"""OpenStreetMap'ten akaryakıt istasyonları ve dinlenme yerleri: Geofabrik Türkiye dökümü ->
+data/yakit_istasyonlari.json ve data/dinlenme_yerleri.json.
 
 Kullanım (server/ klasöründe):
     curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf
@@ -17,6 +18,8 @@ from corridor import STATIONS_PATH
 KLASOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 PBF = os.path.join(KLASOR, "osm", "turkey-latest.osm.pbf")
 CIKTI = os.path.join(KLASOR, "yakit_istasyonlari.json")
+DINLENME_CIKTI = os.path.join(KLASOR, "dinlenme_yerleri.json")
+DINLENME_TURLERI = ("services", "rest_area")  # highway=*
 
 
 def istasyon(kimlik: str, etiketler: dict, lat: float, lon: float) -> dict | None:
@@ -28,6 +31,15 @@ def istasyon(kimlik: str, etiketler: dict, lat: float, lon: float) -> dict | Non
     return {"id": kimlik, "name": etiketler.get("name") or marka, "brand": marka,
             "lat": round(lat, 6), "lon": round(lon, 6),
             "lpg": True if lpg == "yes" else False if lpg == "no" else None}
+
+
+def dinlenme_yeri(kimlik: str, etiketler: dict, lat: float, lon: float) -> dict | None:
+    """Otoyol tesisi ya da dinlenme alanı; değilse None. toilets ve amenity OSM'deki gibi (çoğunda boş)."""
+    tur = etiketler.get("highway")
+    if tur not in DINLENME_TURLERI or etiketler.get("access") in ("private", "no"):
+        return None
+    return {"id": kimlik, "name": etiketler.get("name"), "tur": tur, "lat": round(lat, 6), "lon": round(lon, 6),
+            "toilets": etiketler.get("toilets"), "amenity": etiketler.get("amenity")}
 
 
 def il_ekle(istasyonlar: list, noktalar: list) -> None:
@@ -48,12 +60,15 @@ def il_ekle(istasyonlar: list, noktalar: list) -> None:
                      if yakin else None)
 
 
-def oku(pbf: str) -> list[dict]:
+def oku(pbf: str) -> tuple[list[dict], list[dict]]:
+    """(akaryakıt istasyonları, dinlenme yerleri), dökümden tek geçişte. Alan çizilmişse merkezi.
+
+    ponytail: ilişki (relation) olarak çizilmiş tesisler atlanır; sayıları azsa gerek yok."""
     import osmium  # yalnızca bu betik için gerekli; sunucu çalışırken gerekmez
 
-    sonuc = []
-    okuyucu = osmium.FileProcessor(pbf).with_locations().with_filter(osmium.filter.TagFilter(("amenity", "fuel")))
-    for o in okuyucu:
+    istasyonlar, dinlenme = [], []
+    suzgec = osmium.filter.TagFilter(("amenity", "fuel"), *(("highway", t) for t in DINLENME_TURLERI))
+    for o in osmium.FileProcessor(pbf).with_locations().with_filter(suzgec):
         if o.is_node():
             kimlik, lat, lon = f"osm-n{o.id}", o.location.lat, o.location.lon
         elif o.is_way():
@@ -64,20 +79,28 @@ def oku(pbf: str) -> list[dict]:
             lat, lon = (sum(p[i] for p in noktalar) / len(noktalar) for i in (0, 1))
         else:
             continue
-        s = istasyon(kimlik, {e.k: e.v for e in o.tags}, lat, lon)
-        if s:
-            sonuc.append(s)
-    return sonuc
+        etiketler = {e.k: e.v for e in o.tags}
+        for liste, cevir in ((istasyonlar, istasyon), (dinlenme, dinlenme_yeri)):
+            kayit = cevir(kimlik, etiketler, lat, lon)
+            if kayit:
+                liste.append(kayit)
+    return istasyonlar, dinlenme
+
+
+def _yaz(yol: str, ad: str, kayitlar: list) -> None:
+    with open(yol, "w", encoding="utf-8") as f:
+        json.dump({"generated_at": int(time.time()), "kaynak": "© OpenStreetMap katkıcıları (ODbL)",
+                   "count": len(kayitlar), ad: kayitlar}, f, ensure_ascii=False)
 
 
 def main():
-    istasyonlar = oku(PBF)
+    istasyonlar, dinlenme = oku(PBF)
     with open(STATIONS_PATH, encoding="utf-8") as f:
         il_ekle(istasyonlar, json.load(f)["stations"])
-    with open(CIKTI, "w", encoding="utf-8") as f:
-        json.dump({"generated_at": int(time.time()), "kaynak": "© OpenStreetMap katkıcıları (ODbL)",
-                   "count": len(istasyonlar), "stations": istasyonlar}, f, ensure_ascii=False)
+    _yaz(CIKTI, "stations", istasyonlar)
+    _yaz(DINLENME_CIKTI, "stations", dinlenme)
     print(f"{len(istasyonlar)} istasyon; {sum(s['lpg'] is True for s in istasyonlar)} tanesinde LPG etiketi 'yes'.")
+    print(f"{len(dinlenme)} dinlenme yeri; {sum(bool(d['name']) for d in dinlenme)} tanesinin adı var.")
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ import { ornekYolUyarilari } from '../src/data/ornek';
 import { PlanHatasi, planiCikar, yolUyarilari } from '../src/api';
 import { siradakiUyari } from '../src/lib/yolUyarisi';
 import { yedekMetni } from '../src/lib/yedek';
-import { saatEkle, sureMetni } from '../src/lib/sure';
+import { dinlenmeMetni, saatEkle, sureMetni } from '../src/lib/sure';
 import { onIsitmaZamaniGeldi } from '../src/lib/cikis';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { YolUyarisi } from '../src/data/tipler';
@@ -348,9 +348,20 @@ export default function Yolda() {
             <View style={{ ...kart, padding: 14, gap: 6, ...(plan.uyari ? { borderWidth: 2, borderColor: renk.uyari } : null) }}>
               {plan.uyari ? <Yazi style={{ fontSize: 14 }}>{plan.uyari}</Yazi> : null}
               {dinlenme ? (
-                <Yazi kalinlik="kalin" style={{ fontSize: 14 }}>
-                  Dinlenme molası · {Math.max(0, Math.round(dinlenme.yolKm - (konumKm ?? 0)))} km sonra, {dinlenme.dinlenme!.dakika} dk dinlen
-                </Yazi>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <Rozet tur="dinlenme">
+                    <Ikon ad="tesis" boyut={17} kalinlik={2.4} />
+                  </Rozet>
+                  <View style={{ flex: 1 }}>
+                    <Yazi kalinlik="kalin" style={{ fontSize: 14 }}>
+                      {dinlenme.ad} · {Math.max(0, Math.round(dinlenme.yolKm - (konumKm ?? 0)))} km sonra
+                    </Yazi>
+                    <Yazi style={{ fontSize: 13, color: renk.soluk }}>
+                      {dinlenmeMetni(dinlenme.dinlenme!)}
+                      {dinlenme.dinlenme!.yer ? ' · © OpenStreetMap' : ''}
+                    </Yazi>
+                  </View>
+                </View>
               ) : null}
             </View>
           ) : null}

@@ -602,3 +602,10 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - LPG yanıtının alan adları **hâlâ doğrulanmadı**: `ayristir` ve testleri değişmedi, gerçek örnek eklenemedi.
 - Özet'te gerçek fiyat **görülmedi**; fiyatlar ₺[FİYAT].
 - Sonraki adım: mesai saatinde tek `python yakit_fiyat.py --il 34`. Yine boşsa EPDK'ya yazıyla sorulmalı.
+
+### 2. Dinlenme molası gerçek tesiste
+- `osm_istasyon.py` aynı geçişte `server/data/dinlenme_yerleri.json` yazar (git'e girmez): `highway=services` ve `rest_area`; alansa merkez. 15 Aralık: 804 yer, 345'inin adı var. İlişki (relation) olarak çizilenler atlanır.
+- Seçim (`yakit.tesis_sec`): hedef km'nin ±25 km'sinde, rotaya 2 km'den yakın en yakın 3 tesisin sapması ölçülür; 6 dk'yı geçen (karşı şerit) atlanır. Tesis yoksa akaryakıt istasyonu; o da yoksa adsız km noktası ve "Yakında dinlenme tesisi bulunamadı".
+- **Varsayım:** 6 dk sınırı. Bu kısa sapma batarya ve depo hesabına girmez.
+- Rota servisi sapmayı ölçemezse aday yine seçilir ve "sapma tahmini" yazar; o durumda karşı şeritte olabilir.
+- Plan başına en çok 4 ek ComputeRoutes isteği (ayrı sınır). Elektrikli planda akaryakıt dosyası yoksa yalnız tesis aranır.

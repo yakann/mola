@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { saatEkle, sureMetni, sarjSuresi } from './sure.ts';
+import { saatEkle, sureMetni, sarjSuresi, dinlenmeMetni } from './sure.ts';
 
 test('saate dakika eklenir ve çıkarılır, gece yarısı döner', () => {
   assert.equal(saatEkle('10:40', -48), '09:52');
@@ -17,4 +17,9 @@ test('dakika saat ve dakika olarak yazılır', () => {
 test('%80 üstü hedefte şarj süresi tahmini yazılır', () => {
   assert.equal(sarjSuresi(25, 80), '25 dk şarj');
   assert.equal(sarjSuresi(40, 90), '~40 dk şarj');
+});
+
+test('dinlenme alt yazısı', () => {
+  assert.equal(dinlenmeMetni({ dakika: 15, yer: 'tesis', tuvalet: true }), '15 dk dinlen · tuvalet var');
+  assert.match(dinlenmeMetni({ dakika: 15, yer: null }), /bulunamadı/);
 });

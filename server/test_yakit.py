@@ -82,6 +82,27 @@ class Dinlenme(unittest.TestCase):
         self.assertEqual(yakit.dinlenme_ekle(duraklar, 500, 260), duraklar)
 
 
+class Tesis(unittest.TestCase):
+    TESIS = _ist("tesis", 180) | {"tur": "services", "name": None, "detour_km": 0.1}
+    BENZINLIK = _ist("pompa", 165)
+
+    def sec(self, sapmalar, tesisler=None):
+        return yakit.tesis_sec(167, [self.TESIS] if tesisler is None else tesisler, [self.BENZINLIK],
+                               lambda l: {s["id"]: (sapmalar[s["id"]], 1) for s in l if s["id"] in sapmalar})
+
+    def test_once_tesis_sonra_istasyon_sonra_yok(self):
+        self.assertEqual(self.sec({})[0]["id"], "tesis")
+        self.assertEqual(self.sec({"tesis": 25})[1], "istasyon")  # karşı şerit atlanır
+        self.assertEqual(self.sec({}, [])[1], "istasyon")
+        self.assertIsNone(self.sec({"tesis": 25, "pompa": 25}))
+        self.assertIsNone(yakit.tesis_sec(400, [self.TESIS], [self.BENZINLIK], lambda l: {}))  # pencere dışı
+
+    def test_mola_gercek_adla_ya_da_notla(self):
+        d = yakit.dinlenme_ekle([], 334, 240, lambda km: (self.TESIS, "tesis"))[0]
+        self.assertEqual((d["ad"], d["yolKm"], d["dinlenme"]["yer"]), ("Dinlenme tesisi", 180, "tesis"))
+        self.assertIsNone(yakit.dinlenme_ekle([], 334, 240, lambda km: None)[0]["dinlenme"]["yer"])
+
+
 class Fiyat(unittest.TestCase):
     PETROL = {"statusCode": 200, "data": [
         {"YakitTipi": "Kurşunsuz Benzin 95 Oktan", "Il": "BOLU", "OrtalamaFiyat": 70.0,
@@ -138,6 +159,9 @@ class Osm(unittest.TestCase):
         s = osm_istasyon.istasyon("osm-n1", {"amenity": "fuel", "brand": "Opet", "fuel:lpg": "yes"}, 40.7, 31.6)
         self.assertEqual((s["name"], s["lpg"]), ("Opet", True))
         self.assertIsNone(osm_istasyon.istasyon("x", {"amenity": "fuel", "access": "private"}, 40, 30))
+        d = osm_istasyon.dinlenme_yeri("osm-w1", {"highway": "services", "toilets": "yes"}, 40, 30)
+        self.assertEqual((d["tur"], d["toilets"]), ("services", "yes"))
+        self.assertIsNone(osm_istasyon.dinlenme_yeri("x", {"highway": "primary"}, 40, 30))
         osm_istasyon.il_ekle([s], [{"lat": 40.73, "lon": 31.61, "city": "BOLU"},
                                    {"lat": 41.0, "lon": 29.0, "city": "İSTANBUL"}])
         self.assertEqual(s["city"], "BOLU")
@@ -154,6 +178,7 @@ class Api(unittest.TestCase):
         o[main.istasyonlar] = lambda: ISTASYONLAR
         o[main.yakit_istasyonlari] = lambda: lambda: BENZINLIKLER
         o[main.yakit_fiyatlari] = lambda: {}
+        o[main.dinlenme_yerleri] = lambda: lambda: []
         o[main.rota_servisi] = lambda: lambda *a: (UZUN_ROTA, 6 * 3600)
         o[main.simdi] = lambda: datetime(2026, 12, 14, 8, 0)
         o[main.fiyatlar] = lambda: {}

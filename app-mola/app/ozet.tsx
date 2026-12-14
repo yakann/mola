@@ -14,7 +14,7 @@ import { useTema } from '../src/theme';
 import { yedekMetni } from '../src/lib/yedek';
 import { fiyatMetni, fiyatNotu } from '../src/lib/fiyat';
 import { sapmaMetni } from '../src/lib/sapma';
-import { sarjSuresi } from '../src/lib/sure';
+import { dinlenmeMetni, sarjSuresi } from '../src/lib/sure';
 import { cikisEtiketi } from '../src/lib/cikis';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
@@ -109,9 +109,12 @@ function DurakKarti({ d, ornek }: { d: Durak; ornek: boolean }) {
   const molaKarti = useMolaKarti();
   if (d.tur === 'gezi' && d.gezi) return <GeziKarti d={d} ornek={ornek} />;
   if (d.dinlenme) {
+    const sapmasi = sapmaMetni(d.sapmaDk, d.sapmaTahmini);
     return (
       <View style={molaKarti}>
-        <MolaBasligi tur="dinlenme" ikon="tesis" ad={d.ad} alt={`${d.dinlenme.dakika} dk dinlen`} km={d.yolKm} />
+        <MolaBasligi tur="dinlenme" ikon="tesis" ad={d.ad} alt={dinlenmeMetni(d.dinlenme)} km={d.yolKm} />
+        {sapmasi ? <Yazi kalinlik="kalin" style={{ fontSize: 14 }}>{sapmasi}</Yazi> : null}
+        {d.dinlenme.yer ? <Yazi style={{ fontSize: 13, color: renk.soluk }}>© OpenStreetMap katkıcıları</Yazi> : null}
       </View>
     );
   }

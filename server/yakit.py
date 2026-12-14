@@ -8,6 +8,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+import yol_ustu
+
 PAY_YUZDE = 20            # depo bunun altına inmeden yakıt molası
 YEDEK_PAY_YUZDE = 15      # yedek istasyona bu payla yetişilmeli
 DOLUM_DK = 10             # VARSAYIM: molada depo doldurulur, 10 dk
@@ -15,6 +17,10 @@ BENZIN_DOLULUK = 0.5      # VARSAYIM: LPG araçta benzin deposu (girildiyse) yar
 TERCIH_PENCERESI_KM = 60  # menzilin son bu kadarındaki istasyonlar öncelikli
 EN_UZUN_SURUS_DK = 135    # bundan uzun molasız sürüşe dinlenme molası eklenir
 DINLENME_DK = 15
+DINLENME_PENCERE_KM = 25  # tesis, hedef km'nin bu kadar önünde ya da sonrasında aranır
+DINLENME_SAPMA_SINIR_DK = 6  # karşı şeritteki tesis bundan çok uzun sapar; batarya hesabına da girmez
+DINLENME_ADAY = 3         # sapması ölçülecek en yakın aday sayısı
+TESIS_ADI = {"services": "Dinlenme tesisi", "rest_area": "Dinlenme alanı", "istasyon": "Akaryakıt istasyonu"}
 
 
 class YakitAraci(BaseModel):
@@ -103,8 +109,26 @@ def kaba_sayi(toplam_km: float, arac: YakitAraci, cikis_yuzde: float) -> int:
     return max(0, math.ceil(kalan / ((100 - PAY_YUZDE) * kpy)))
 
 
-def dinlenme_ekle(duraklar: list, toplam_km: float, surus_dk: float) -> list:
-    """Molasız sürüşü EN_UZUN_SURUS_DK'yı geçen aralıklara eşit aralıklı dinlenme molası koyar."""
+def tesis_sec(hedef_km: float, tesisler: list, istasyonlar: list, olc) -> Optional[tuple[dict, str]]:
+    """(yer, "tesis" | "istasyon"): hedefe en yakın, rota üstündeki tesis; yoksa akaryakıt istasyonu.
+
+    olc(liste) -> {id: (sapma dk, fazladan km)}; ölçülemeyen aday kuş uçuşu tahminle kalır."""
+    for tur, liste in (("tesis", tesisler), ("istasyon", istasyonlar)):
+        adaylar = sorted((s for s in liste if abs(s["route_km"] - hedef_km) <= DINLENME_PENCERE_KM),
+                         key=lambda s: abs(s["route_km"] - hedef_km))[:DINLENME_ADAY]
+        olculen = olc(adaylar) if adaylar else {}
+        for s in adaylar:
+            if s["id"] not in olculen:
+                return s, tur
+            if olculen[s["id"]][0] <= DINLENME_SAPMA_SINIR_DK:
+                return s | {"sapma_dk": olculen[s["id"]][0]}, tur
+    return None
+
+
+def dinlenme_ekle(duraklar: list, toplam_km: float, surus_dk: float, yer_sec=None) -> list:
+    """Molasız sürüşü EN_UZUN_SURUS_DK'yı geçen aralıklara eşit aralıklı dinlenme molası koyar.
+
+    yer_sec(km) -> tesis_sec sonucu; verilmezse mola adsız bir km noktasıdır."""
     if toplam_km <= 0:
         return duraklar
     noktalar = [0.0] + sorted(d["yolKm"] for d in duraklar) + [toplam_km]
@@ -112,6 +136,17 @@ def dinlenme_ekle(duraklar: list, toplam_km: float, surus_dk: float) -> list:
     for bas, son in zip(noktalar, noktalar[1:]):
         parca = math.ceil(surus_dk * (son - bas) / toplam_km / EN_UZUN_SURUS_DK)
         for i in range(1, parca):
-            yeni.append({"id": f"dinlenme-{len(yeni) + 1}", "tur": "dinlenme", "ad": "Dinlenme tesisi molası",
-                         "yolKm": round(bas + (son - bas) * i / parca), "dinlenme": {"dakika": DINLENME_DK}})
+            d = {"id": f"dinlenme-{len(yeni) + 1}", "tur": "dinlenme", "ad": "Dinlenme tesisi molası",
+                 "yolKm": round(bas + (son - bas) * i / parca), "dinlenme": {"dakika": DINLENME_DK}}
+            secim = yer_sec(d["yolKm"]) if yer_sec else None
+            if secim:
+                s, tur = secim
+                d |= {"ad": s.get("name") or TESIS_ADI[s.get("tur") or "istasyon"], "yolKm": round(s["route_km"]),
+                      "konum": {"lat": s["lat"], "lon": s["lon"]},
+                      "sapmaDk": s["sapma_dk"] if "sapma_dk" in s else yol_ustu.sapma_dk(s["detour_km"]),
+                      "sapmaTahmini": "sapma_dk" not in s}
+                d["dinlenme"] |= {"yer": tur, "tuvalet": s.get("toilets") == "yes"}
+            elif yer_sec:
+                d["dinlenme"]["yer"] = None
+            yeni.append(d)
     return sorted(duraklar + yeni, key=lambda d: d["yolKm"])

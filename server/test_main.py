@@ -55,6 +55,8 @@ class ApiTestleri(unittest.TestCase):
         main.app.dependency_overrides[main.fiyatlar] = lambda: {}
         main.app.dependency_overrides[main.hava_servisi] = lambda: lambda *a: 20.0  # ılık
         main.app.dependency_overrides[main.sapma_servisi] = lambda: []
+        main.app.dependency_overrides[main.dinlenme_yerleri] = lambda: lambda: []
+        main.app.dependency_overrides[main.yakit_istasyonlari] = lambda: lambda: []
         main.app.dependency_overrides[main.gezi_servisi] = lambda: lambda *a: dict(YER)
         self.addCleanup(main.app.dependency_overrides.clear)
         self.api = TestClient(main.app)
