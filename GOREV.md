@@ -1,44 +1,35 @@
-# Görev: yakıt tipi desteği (benzin, dizel, LPG, hibrit)
+# Görev: yakıt verisini sağlamlaştır (fiyat, dinlenme tesisi, LPG, il)
 
-Önce CLAUDE.md ve NOTLAR.md'yi oku. Tasarım: https://claude.ai/artifact/J97TeJcghNA1rZwoBoym8K ("Gündüz · planla" ekranındaki Elektrik / Benzin, dizel, LPG geçişi; Tasarım dilindeki turuncu akaryakıt rozeti `#B4561C`).
+Önce CLAUDE.md ve NOTLAR.md'yi oku ("Yakıt tipi desteği" bölümü). Kurallar aynı: temkinli dil, uydurma değer yok, kazıma yok, EPDK'ya günde en az istek, Google kotalarına dokunma.
 
-Mola artık yalnızca elektrikli araç için değil. Elektrik akışı **aynen** kalır; diğer yakıtlarda molalar yakıt, yemek ve dinlenme etrafında kurulur.
+## 1. EPDK il fiyat servisi
+14 Aralık gecesi `petrolPiyasasiIllereGoreAkaryakitFiyatlari` ve `lpgPiyasasiIllereGoreFiyatlari` İstanbul için gövde `null` döndü.
+- Önce **tek** istekle dene: `python yakit_fiyat.py --il 34`. Yanıtı (başlıklar dahil) NOTLAR'a özetle.
+- Yine boşsa istek biçimini swagger'a göre tek tek kontrol et: alan adı büyük/küçük harf (`ilPlakaKodu` / `ilPlakakodu`), sayı mı metin mi ("34" / 34 / "034"), tarih alanı gerekiyor mu ve biçimi ("gg.aa.yyyy"), `Content-Type`. Her deneme ayrı gün hakkı yiyebilir: en çok 3 deneme, sonra dur ve NOTLAR'a yaz.
+- LPG yanıtının gerçek alan adlarını ham yanıttan (`yakit_fiyat.json.lpg.ham`) okuyup `ayristir`'ı sabitle, testine gerçek örneği koy.
+- Fiyat satırı geldiğinde gerçek sunucuyla İstanbul → Antalya benzinli planında Özet'te fiyatın göründüğünü doğrula.
 
-## Kurallar (değişmedi)
-Temkinli ("tahmini", "kesin varırsın" yok, her yakıt molasının yedeği), uydurma değer yok (fiyat bilinmiyorsa ₺[FİYAT]), anahtarlar .env'de, kazıma yok, Google kotalarına dokunma. EPDK'ya günde en çok birer istek; sonuçlar önbellekte.
+## 2. Dinlenme molası gerçek tesiste
+Şu an "Dinlenme tesisi molası" yalnızca bir km noktası.
+- OSM dökümünden dinlenme yerlerini çıkar: `highway=services` ve `highway=rest_area` (nokta ya da alan; alansa merkez). `server/osm_istasyon.py` aynı geçişte `data/dinlenme_yerleri.json` da yazsın (adı, konum, tür, varsa `toilets`, `amenity` bilgileri).
+- `yakit.dinlenme_ekle`: hedef km'nin ±25 km'sinde rota üstündeki (gerçek sapma, karşı şerit atlanır) en yakın tesisi seç; yoksa akaryakıt istasyonu; o da yoksa bugünkü gibi adsız km noktası ve "Yakında dinlenme tesisi bulunamadı" notu.
+- Özet ve Yolda'da dinlenme molası gerçek adı ve rozetiyle (mavi tesis rozeti) görünsün.
 
-## 1. Araç ve yakıt tipi
-- Araç profiline `yakitTipi`: `elektrik | benzin | dizel | lpg | hibrit`. Varsayılan bugünkü gibi elektrik.
-- Elektrik dışı araç: depo (litre) ve ortalama tüketim (L/100 km) **kullanıcıdan**. Bilinmiyorsa tahmin uydurma: alanı zorunlu yap, altında "Aracının kitapçığında ya da yol bilgisayarında yazar" notu. LPG'de LPG deposu ayrıca (çoğu araç LPG + benzin; ikinci depo isteğe bağlı).
-- Araç ekranı: önce yakıt tipi (5 büyük seçenek), sonra elektrikte bugünkü liste, diğerlerinde elle giriş.
-- Planla: araç kartında "Benzin · [L] depo"; "Çıkışta" alanı elektrikte "%85 batarya", diğerlerinde depo doluluğu (Dolu, 3/4, 1/2, 1/4 ya da %).
+## 3. LPG kapsamı
+OSM'de 12.181 istasyonun yalnız 1.098'inde `fuel:lpg=yes` var.
+- LPG araç planında önce `fuel:lpg=yes` istasyonlar. Menzil içinde hiç yoksa: etiketsiz ama otogaz satan büyük dağıtıcıların istasyonları (marka listesini NOTLAR'a yaz; uydurma değil, dağıtıcıların otogaz markalarından) "LPG muhtemelen var, doğrulanmadı" etiketiyle aday olsun.
+- Böyle seçilen durak için plan başına **en çok 2** Google isteğiyle doğrula (yer adı/türü otogaz geçiyor mu); doğrulanamazsa etiket kalsın ve bir yedek mutlaka `fuel:lpg=yes` olsun. İstek sayısını NOTLAR "F. Google istek sayısı" tablosuna ekle.
+- Kullanıcı Tuvalet'teki gibi tek dokunuşla "Burada LPG var / yok" bildirebilsin (yalnızca cihazda saklansın; sunucuya gönderme kararı bekliyor).
 
-## 2. Yakıt verisi
-### Fiyat (EPDK, resmi)
-- EPDK web servislerini incele (liste: https://www.epdk.gov.tr/Detay/Icerik/3-0-226/web-servisler): `https://apigateway.epdk.gov.tr/petrolBayiSatisFiyatBulten` (petrol bayi satış fiyat bülteni), `https://apigateway.epdk.gov.tr/lpgBayiSatisFiyatBultenGunluk` (LPG günlük), ayrıca `lisansws.epdk.gov.tr/services/bildirimPetrol8FirmaBulten`. Swagger adreslerini (`?swagger`) oku, gerçek alanları NOTLAR'a yaz (sarjIstasyonlari'da olduğu gibi gövdesiz isteğe 400 dönebilir; dikkat).
-- Sunucu günde bir çeker (`server/yakit_fiyat.py` → `server/data/`, git'e girmez). Hedef: il + dağıtıcı (marka) + ürün (benzin 95, motorin, otogaz) için fiyat ve tarih.
-- Gösterim: "₺[X]/L · [il] [marka] ortalaması, istasyonda farklı olabilir". Bülten bir il/marka için yoksa il ortalaması; o da yoksa ₺[FİYAT].
+## 4. İstasyonun ili
+Şu an en yakın şarj istasyonunun ilinden alınıyor.
+- OSM'den il sınırlarını (`boundary=administrative`, `admin_level=4`) bir kez çıkar, sadeleştir, `data/il_sinirlari.json` (git'e girmez). Nokta-poligon ile il bul; sınır dışı/bulunamazsa bugünkü yöntem yedek.
+- `ilPlakaKodu` eşlemesini il adlarıyla test et (81 il).
 
-### İstasyon konumları
-- Önce `https://apigateway.epdk.gov.tr/petrolBayilikLisansiSorgula` ve LPG bayilik sorgusunu incele: koordinat ya da yeterli adres var mı? Koordinat varsa resmi kaynak olarak bunu kullan (şarjdaki gibi günde bir çekim).
-- Koordinat yoksa: OpenStreetMap (Geofabrik Türkiye dökümü; `amenity=fuel`, `brand`, `fuel:lpg`), git'e girmeyen önbellek. Lisansı (ODbL) ve atıf satırını NOTLAR'a yaz, arayüzde "© OpenStreetMap katkıcıları".
-- Google yalnızca kullanıcı bir istasyonu açınca (`/yer`), mevcut kota içinde.
+## 5. Küçükler
+- Google web anahtarında hangi yerel port gerekiyorsa NOTLAR'a yaz (Mahmut ya da Claude anahtara ekler); denemede kullandığın portu sabitle.
+- `localhost:8000`'deki eski sunucu sorunu: `npm run web` ile birlikte sunucunun da yeniden başladığını ya da sürümünün yanıtta göründüğünü sağla (`/saglik` ucu sürüm/commit döndürsün, uygulama farklıysa geliştirme modunda uyarsın).
 
-## 3. Plan (elektrik dışı)
-- Menzil = depo × doluluk / tüketim. Güvenlik payı: depo **%20**'nin altına inmeden yakıt molası (EV'deki %10–15 kuralının karşılığı).
-- Yakıt molası seçimi: rota üstünde (gerçek sapma `sapma.py` ile, karşı şerit atlanır), menzil içinde, "En ucuz yakıt" açıksa bülten fiyatı en düşük olan, değilse yolun doğal yerindeki. LPG araçta otogaz olan istasyon; LPG bitse bile benzinle devam edilebildiğini hesaba kat ama planı LPG'ye göre kur.
-- Her yakıt molasının yedeği (önce ya da sonra, menzil içinde).
-- Molada dolum: depoyu doldur (varsayım; NOTLAR'a yaz). Süre: 10 dk sabit (varsayım).
-- **Yorgunluk molası (bütün araçlar):** 2 saat 15 dk'dan uzun molasız sürüş kalırsa o aralıkta bir dinlenme tesisi molası öner ("15 dk dinlen"); elektrikte zaten şarj molası varsa ekleme.
-- Hibrit: benzinli gibi, kullanıcının girdiği tüketimle.
-- Hava (soğuk) payı yalnızca elektrikte.
-
-## 4. Ekranlar
-- Özet: yakıt molası kartı turuncu rozetle; "~[L] L · ₺[TUTAR] (il ortalaması)"; toplam tahmini yakıt tutarı.
-- Yolda: "Sonraki yakıt molası"; batarya çubuğu yerine **depo çubuğu** (şimdi / molada); "Şarj" düğmesi "Yakıt" olur; Yakıt bul ekranı (Şarj ekranının karşılığı: yakındaki istasyonlar, marka, bülten fiyatı, oraya kaçla varılır).
-- Acıktım'daki "Şarj da olsun mu?" elektrik dışında "Yakıt da alalım mı?" olur (yanında istasyon olan yerler).
-
-## 5. Deneme ve bitiş
-- Testler: menzil ve %20 payı, LPG istasyonu seçimi, yedek, yorgunluk molası, fiyat bülteni ayrıştırma (taklit veriyle), il/marka eşleştirme.
-- Web'de İstanbul → Antalya: benzinli (50 L, 6,5 L/100 km, çıkış 1/2) ve LPG'li bir araçla.
-- NOTLAR.md (veri kaynakları, alanlar, varsayımlar), önizlemeyi yayınla, commit, push.
+## Bitirince
+- Testler ve typecheck. Gerçek sunucuyla benzinli ve LPG'li İstanbul → Antalya; dinlenme tesislerinin adları, LPG adayları, il eşleşmesi.
+- NOTLAR.md güncelle, her başlık ayrı commit, push.

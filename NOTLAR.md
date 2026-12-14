@@ -583,3 +583,22 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - **Denenmedi:** gerçek EPDK fiyat satırı (bugünkü istek hakkı doldu; her fiyat ₺[FİYAT]), gerçek sunucuyla Yakıt ve Acıktım ekranları, Google haritasında turuncu işaretler (deneme portu anahtarda izinli değil), gerçek telefon, gece teması.
 - `localhost:8000`'de eski kodla açık bir sunucu vardı. Yeni özellik için sunucuyu yeniden başlat.
 - Önizleme aynı adrese yeniden yayınlandı.
+
+## Yakıt verisini sağlamlaştırma (15 Aralık 2026, GOREV.md)
+
+### 1. EPDK il fiyat servisi: hâlâ veri yok
+15 Aralık 00:06'da 3 istek atıldı (görevdeki sınır). İstekler `curl` ile elle gönderildi; yanıt başlıkları böyle görülebildi.
+
+| # | Servis | Gövde | Yanıt |
+|---|---|---|---|
+| 1 | petrol | `{"ilPlakaKodu":34}` | 200, `application/json`, 4 bayt: `null`, 2,9 sn |
+| 2 | LPG | `{"ilPlakakodu":34,"yururlulukTarihi":"19.08.2025"}` | **500**, gövde `null`, 30,2 sn |
+| 3 | petrol | `{"ilPlakakodu":34}` | 400, `ilPlakaKodu alanı zorunludur.`, 0,2 sn |
+
+- Başlıklarda kota ya da hız sınırı bilgisi yok. Yalnız `apinizer-correlation-id` ve güvenlik başlıkları var.
+- 3. istek: petrol servisinde alan adı `ilPlakaKodu` (büyük K), zorunlu ve doğru yazıyoruz. Yani `null`, alan adından değil.
+- **Tahmin (doğrulanmadı):** EPDK'nın arka servisi veri döndüremiyor. 2. istekteki 500 ve 30 sn bekleme zaman aşımına benziyor.
+- Denenmeyenler: metin kodu (`"34"`, `"034"`), petrol isteğine tarih alanı, başka `Content-Type`.
+- LPG yanıtının alan adları **hâlâ doğrulanmadı**: `ayristir` ve testleri değişmedi, gerçek örnek eklenemedi.
+- Özet'te gerçek fiyat **görülmedi**; fiyatlar ₺[FİYAT].
+- Sonraki adım: mesai saatinde tek `python yakit_fiyat.py --il 34`. Yine boşsa EPDK'ya yazıyla sorulmalı.
