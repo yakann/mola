@@ -11,6 +11,7 @@ import { yakindakiYemek } from '../src/api';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
 import { useYolUstu } from '../src/lib/useYolUstu';
 import { fiyatMetni } from '../src/lib/fiyat';
+import { yakitFiyatMetni } from '../src/lib/yakit';
 import type { RotaCizgisi, YemekOnerisi } from '../src/data/tipler';
 import { usePlan } from '../src/state/plan';
 import { geceMi } from '../src/lib/cikis';
@@ -54,6 +55,16 @@ function OneriKarti({ rota, o, gercek, gece, acik, ac, sec }: KartProps) {
           ) : null}
         </View>
       ) : null}
+      {o.yakit ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Rozet tur="yakit" boyut={24}>
+            <Ikon ad="pompa" boyut={13} kalinlik={2.4} />
+          </Rozet>
+          <Yazi kalinlik="orta" style={{ flex: 1, fontSize: 14 }}>
+            {o.yakit.marka ?? 'Yanında istasyon'} · {yakitFiyatMetni(o.yakit)}
+          </Yazi>
+        </View>
+      ) : null}
       {acik ? (
         <View style={{ gap: 10 }}>
           {gercek ? <YerAyrintisi placeId={o.id} konum={o.konum} rota={rota} /> : null}
@@ -77,13 +88,16 @@ export default function Aciktim() {
   const evet = sarjDa === 'evet';
   // Yemeğe tahminen 20 dk sonra varılır: yoldaysan şimdiye, değilsen çıkış saatine göre.
   const [gece] = useState(() => geceMi(new Date((sorguKm == null && plan?.cikis ? Date.parse(plan.cikis) : Date.now()) + 20 * 60_000)));
-  const liste = useYolUstu(() => yakindakiYemek(rota, evet, gece), () => ornekYemekOnerileri(evet), `${sarjDa}:${plan?.rota?.cizgi}`);
+  const liste = useYolUstu(() => yakindakiYemek(rota, evet, gece, plan?.yakitTipi), () => ornekYemekOnerileri(evet, !!plan?.yakitTipi), `${sarjDa}:${plan?.rota?.cizgi}`);
   if (!plan) return <Redirect href="/" />;
 
   const oneriler = liste?.yerler ?? [];
+  const yakitli = !!plan.yakitTipi;
   const ikinciSarjVar = plan.duraklar.filter((d) => d.tur === 'sarj').length > 1;
   const ipucu = !evet
-    ? 'Planındaki şarj molaları aynen kalır.'
+    ? `Planındaki ${yakitli ? 'yakıt' : 'şarj'} molaları aynen kalır.`
+    : yakitli
+      ? 'Yanında akaryakıt istasyonu olan yerleri gösteriyoruz.'
     : ikinciSarjVar && oneriler.some((o) => o.ikinciMolayiAtlatir)
       ? 'Öneririz: yemekteyken şarj edersen planındaki 2. molaya gerek kalmayabilir.'
       : 'Yemek yerken şarj da edersin.';
@@ -91,9 +105,9 @@ export default function Aciktim() {
   return (
     <KoyuEkran baslik="Acıktım" sag="önümüzdeki 40 dk">
       <View style={{ gap: 10 }}>
-        <Yazi kalinlik="kalin" style={{ fontSize: 17 }}>Şarj da olsun mu?</Yazi>
+        <Yazi kalinlik="kalin" style={{ fontSize: 17 }}>{yakitli ? 'Yakıt da alalım mı?' : 'Şarj da olsun mu?'}</Yazi>
         <IkiliSecici<'evet' | 'hayir'>
-          etiket="Şarj seçimi"
+          etiket={yakitli ? 'Yakıt seçimi' : 'Şarj seçimi'}
           deger={sarjDa}
           sec={setSarjDa}
           secenekler={[
@@ -110,7 +124,7 @@ export default function Aciktim() {
       <View style={{ gap: 14 }}>
         {!liste ? <Yazi style={{ color: renk.yazi }}>Yerler aranıyor…</Yazi> : null}
         {liste && !oneriler.length ? (
-          <Yazi style={{ color: renk.yazi }}>{evet ? 'Yanında hızlı şarj olan bir yer bulamadık. "Sadece yemek" ile bak.' : gece ? 'Önümüzde bir tesis ya da istasyon bulamadık.' : 'Önümüzde açık bir yer bulamadık.'}</Yazi>
+          <Yazi style={{ color: renk.yazi }}>{evet ? `Yanında ${yakitli ? 'akaryakıt istasyonu' : 'hızlı şarj'} olan bir yer bulamadık. "Sadece yemek" ile bak.` : gece ? 'Önümüzde bir tesis ya da istasyon bulamadık.' : 'Önümüzde açık bir yer bulamadık.'}</Yazi>
         ) : null}
         {oneriler.map((o) => (
           <OneriKarti

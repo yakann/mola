@@ -1,0 +1,198 @@
+"""Yakıt molaları, dinlenme molası ve fiyat bülteni: internetsiz, sahte veriyle."""
+
+import json
+import os
+import tempfile
+import unittest
+from datetime import date, datetime
+from unittest import mock
+
+from fastapi.testclient import TestClient
+
+import main
+import osm_istasyon
+import sinir
+import yakit
+import yakit_fiyat
+from test_main import ISTASYONLAR, TERCIHLER, UZUN_ROTA
+
+# 40 L, 8 L/100 km: dolu depo 500 km, yüzde başına 5 km.
+ARAC = yakit.YakitAraci(yakitTipi="benzin", depoL=40, tuketimL100=8)
+
+
+def _ist(no, km, lpg=None, marka="Opet", sapma=0.0):
+    return {"id": no, "name": f"İstasyon {no}", "brand": marka, "route_km": km, "detour_km": sapma, "lpg": lpg,
+            "city": "BOLU", "lat": 40.0, "lon": 29.0 + km / 85}
+
+
+def _secilen(sonuc):
+    return [m["istasyon"]["id"] for m in sonuc[0]]
+
+
+class Molalar(unittest.TestCase):
+    def test_depo_yuzde_20nin_altina_inmeden_mola(self):
+        # %50 ile menzil (50-20)*5 = 150 km; 160'taki istasyon seçilemez.
+        sonuc = yakit.molalar([_ist("a", 140), _ist("b", 160), _ist("c", 450)], 500, ARAC, 50)
+        self.assertEqual(_secilen(sonuc), ["a"])
+        self.assertGreaterEqual(sonuc[0][0]["varis"], yakit.PAY_YUZDE)
+        self.assertEqual(sonuc[1], 28)  # dolumdan sonra 360 km: 100 - 72
+
+    def test_yetiyorsa_mola_yok(self):
+        self.assertEqual(yakit.molalar([_ist("a", 100)], 300, ARAC, 100), ([], 40, None))
+
+    def test_yetisilemezse_hata(self):
+        with self.assertRaises(yakit.Yetmiyor) as h:
+            yakit.molalar([_ist("a", 200)], 500, ARAC, 50)
+        self.assertTrue(h.exception.ilk)
+
+    def test_yedek_onde_ya_da_sonra_menzil_icinde(self):
+        m = yakit.molalar([_ist("a", 100), _ist("b", 140), _ist("c", 400)], 500, ARAC, 50)[0][0]
+        self.assertEqual((m["istasyon"]["id"], m["yedek"]["id"]), ("b", "a"))
+
+    def test_en_ucuz_aciksa_penceredeki_ucuz(self):
+        fiyat = {"a": 50.0, "b": 60.0}
+        istasyonlar = [_ist("a", 110), _ist("b", 145)]
+        self.assertEqual(_secilen(yakit.molalar(istasyonlar, 500, ARAC, 50)), ["b"])  # yolun doğal yeri
+        self.assertEqual(_secilen(yakit.molalar(istasyonlar, 500, ARAC, 50, lambda s: fiyat[s["id"]])), ["a"])
+
+    def test_lpg_yalnizca_otogazi_bilinen(self):
+        liste = [_ist("yok", 1, False), _ist("bilinmiyor", 2), _ist("var", 3, True)]
+        self.assertEqual([s["id"] for s in yakit.uygun(liste, "lpg")], ["var"])
+        self.assertEqual(len(yakit.uygun(liste, "benzin")), 3)
+
+    def test_lpg_yetmezse_benzin_deposu_hesaba_katilir(self):
+        lpg = yakit.YakitAraci(yakitTipi="lpg", depoL=40, tuketimL100=8)
+        liste = [_ist("uzak", 250, True)]
+        with self.assertRaises(yakit.Yetmiyor):
+            yakit.molalar(liste, 500, lpg, 50)
+        # Benzin 40 L, yarısı: +250 km.
+        sonuc = yakit.molalar(liste, 500, lpg.model_copy(update={"benzinDepoL": 40}), 50)
+        self.assertEqual(_secilen(sonuc), ["uzak"])
+        self.assertIn("benzine geçmen gerekebilir", sonuc[2])
+
+
+class Dinlenme(unittest.TestCase):
+    def test_135_dakikadan_uzun_aralik_bolunur(self):
+        d = yakit.dinlenme_ekle([], 500, 360)
+        self.assertEqual([m["yolKm"] for m in d], [167, 333])
+        self.assertEqual(d[0]["dinlenme"]["dakika"], 15)
+
+    def test_mola_zaten_varsa_eklenmez(self):
+        duraklar = [{"id": "s", "tur": "sarj", "yolKm": 250}]
+        self.assertEqual(yakit.dinlenme_ekle(duraklar, 500, 260), duraklar)
+
+
+class Fiyat(unittest.TestCase):
+    PETROL = {"statusCode": 200, "data": [
+        {"YakitTipi": "Kurşunsuz Benzin 95 Oktan", "Il": "BOLU", "OrtalamaFiyat": 70.0,
+         "GecerlilikTarihi": "2026-12-13T00:00:00Z", "Marka": "OPET PETROLCÜLÜK"},
+        {"YakitTipi": "Kurşunsuz Benzin 95 Oktan", "Il": "BOLU", "OrtalamaFiyat": 74.0,
+         "GecerlilikTarihi": "2026-12-13T00:00:00Z", "Marka": "SHELL"},
+        {"YakitTipi": "Motorin", "Il": "BOLU", "OrtalamaFiyat": 80.0,
+         "GecerlilikTarihi": "2026-12-13T00:00:00Z", "Marka": "SHELL"},
+        {"YakitTipi": "Gazyağı", "Il": "BOLU", "OrtalamaFiyat": 60.0,
+         "GecerlilikTarihi": "2026-12-13T00:00:00Z", "Marka": "SHELL"},
+    ]}
+
+    def tablo(self, bugun=date(2026, 12, 14)):
+        return yakit_fiyat.tablo({"iller": {"14": {"petrol": yakit_fiyat.ayristir(self.PETROL)}}}, bugun)
+
+    def test_ayristirma(self):
+        satirlar = yakit_fiyat.ayristir(self.PETROL)
+        self.assertEqual([s["urun"] for s in satirlar], ["benzin", "benzin", "dizel"])
+        self.assertEqual(satirlar[0]["tarih"], "2026-12-13")
+        self.assertEqual(yakit_fiyat.ayristir(None), [])
+        self.assertEqual(yakit_fiyat.urun("Otogaz LPG"), "lpg")
+
+    def test_il_marka_sonra_il_ortalamasi_sonra_yok(self):
+        t = self.tablo()
+        self.assertEqual(yakit_fiyat.bul(t, "BOLU", "Opet", "benzin")["fiyatTlL"], 70.0)
+        ort = yakit_fiyat.bul(t, "BOLU", "Bilinmeyen", "hibrit")
+        self.assertEqual((ort["fiyatTlL"], ort["fiyatKaynagi"]), (72.0, "il"))
+        self.assertEqual(yakit_fiyat.bul(t, "DÜZCE", "Opet", "benzin"), {"fiyatTlL": None})
+        self.assertEqual(yakit_fiyat.bul(t, "BOLU", "Opet", "lpg"), {"fiyatTlL": None})
+
+    def test_eski_fiyat_gosterilmez(self):
+        self.assertEqual(self.tablo(date(2027, 1, 14)), {})
+
+    def test_her_servise_gunde_bir_istek(self):
+        istekler = []
+
+        def sahte(servis, govde):
+            istekler.append(servis)
+            return self.PETROL
+
+        with tempfile.TemporaryDirectory() as k, mock.patch.object(yakit_fiyat, "YOL", os.path.join(k, "f.json")):
+            yakit_fiyat.cek(14, date(2026, 12, 14), sahte)
+            yakit_fiyat.cek(34, date(2026, 12, 14), sahte)
+            self.assertEqual(len(istekler), 2)
+            self.assertNotEqual(yakit_fiyat.siradaki_il(yakit_fiyat.oku()), 14)
+
+
+class Osm(unittest.TestCase):
+    def test_istasyon_ve_il(self):
+        s = osm_istasyon.istasyon("osm-n1", {"amenity": "fuel", "brand": "Opet", "fuel:lpg": "yes"}, 40.7, 31.6)
+        self.assertEqual((s["name"], s["lpg"]), ("Opet", True))
+        self.assertIsNone(osm_istasyon.istasyon("x", {"amenity": "fuel", "access": "private"}, 40, 30))
+        osm_istasyon.il_ekle([s], [{"lat": 40.73, "lon": 31.61, "city": "BOLU"},
+                                   {"lat": 41.0, "lon": 29.0, "city": "İSTANBUL"}])
+        self.assertEqual(s["city"], "BOLU")
+
+
+# Rota ~579 km, batıdan doğuya.
+BENZINLIKLER = [_ist(f"y{km}", km, lpg=True) for km in (90, 100, 200, 300, 400, 500)]
+
+
+class Api(unittest.TestCase):
+    def setUp(self):
+        sinir.sifirla()
+        o = main.app.dependency_overrides
+        o[main.istasyonlar] = lambda: ISTASYONLAR
+        o[main.yakit_istasyonlari] = lambda: lambda: BENZINLIKLER
+        o[main.yakit_fiyatlari] = lambda: {}
+        o[main.rota_servisi] = lambda: lambda *a: (UZUN_ROTA, 6 * 3600)
+        o[main.simdi] = lambda: datetime(2026, 12, 14, 8, 0)
+        o[main.fiyatlar] = lambda: {}
+        o[main.hava_servisi] = lambda: lambda *a: 20.0
+        o[main.sapma_servisi] = lambda: []
+        o[main.gezi_servisi] = lambda: lambda *a: None
+        self.addCleanup(o.clear)
+        self.api = TestClient(main.app)
+
+    def plan(self, yakit_araci, **ek):
+        return self.api.post("/plan", json={**TERCIHLER, "yakit": yakit_araci, "cikisYuzde": 50, **ek})
+
+    def test_yakit_plani(self):
+        yanit = self.plan({"yakitTipi": "benzin", "depoL": 50, "tuketimL100": 6.5})
+        self.assertEqual(yanit.status_code, 200, yanit.text)
+        p = yanit.json()
+        molalar = [d for d in p["duraklar"] if d["tur"] == "yakit"]
+        self.assertEqual(len(molalar), 1)
+        d = molalar[0]
+        self.assertGreaterEqual(d["yakit"]["baslangicYuzde"], 20)
+        self.assertIsNone(d["yakit"]["fiyatTlL"])
+        self.assertIn("yedek", d)
+        self.assertIsNone(p["yakitTutariTl"])
+        self.assertIn("dinlenme", [x["tur"] for x in p["duraklar"]])  # 396 dk sürüş
+        self.assertNotIn("sarj", json.dumps(p["duraklar"]))
+
+    def test_depo_yetmiyor(self):
+        yanit = self.plan({"yakitTipi": "dizel", "depoL": 50, "tuketimL100": 6}, cikisYuzde=15)
+        self.assertEqual(yanit.status_code, 422)
+        self.assertEqual(yanit.json()["detail"]["kod"], "yakit-yetmiyor")
+
+    def test_depo_ve_tuketim_zorunlu(self):
+        self.assertEqual(self.plan({"yakitTipi": "benzin"}).status_code, 422)
+
+    def test_onizleme_ve_yakit_bul(self):
+        arac = {"yakitTipi": "benzin", "depoL": 50, "tuketimL100": 6.5}
+        o = self.api.post("/rota-onizleme", json={"nereden": "İstanbul, Kadıköy", "nereye": "Antalya, Kaleiçi",
+                                                  "yakit": arac, "cikisYuzde": 50}).json()
+        self.assertEqual((o["yakitSayisi"], o["sarjSayisi"]), (1, 0))
+        y = self.api.post("/yakindaki-yakit", json={"konum": [40.0, 29.0], "depoYuzde": 40, "yakit": arac}).json()
+        self.assertEqual(y["istasyonlar"][0]["id"], "y90")
+        self.assertTrue(y["istasyonlar"][0]["yeter"])
+
+
+if __name__ == "__main__":
+    unittest.main()

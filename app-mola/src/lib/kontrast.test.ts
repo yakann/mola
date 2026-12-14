@@ -25,6 +25,7 @@ const ciftler: Cift[] = [
   ['koyu', 'beyaz'], // "Uğrayalım"
   ['beyaz', 'sarj'],
   ['beyaz', 'yemek'],
+  ['beyaz', 'yakit'],
   ['beyaz', 'gezi'],
   ['guvenli', 'guvenliZemin'], // "Temkinli plan"
   ['yazi', 'harita'],

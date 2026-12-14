@@ -14,6 +14,10 @@ from test_main import TERCIHLER, UZUN_ROTA
 
 class SinirTestleri(unittest.TestCase):
     def setUp(self):
+        # Dinlenme molası test_yakit.py içinde sınanır; buradaki testler şarj duraklarına bakar.
+        yama = mock.patch.object(main.yakit_plani, "EN_UZUN_SURUS_DK", 10**6)
+        yama.start()
+        self.addCleanup(yama.stop)
         sinir.sifirla()
         self.addCleanup(sinir.sifirla)
         self.addCleanup(main.app.dependency_overrides.clear)

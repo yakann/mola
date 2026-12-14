@@ -4,7 +4,7 @@ import { rozet } from '../theme';
 
 // Gerçek yol tabelası gibi: renkli zemin, içte ince beyaz çerçeve.
 // Büyük tabela yalnızca Yolda ekranındaki görülecek yer kartı; başka yerde aynı dilin küçüğü: Rozet.
-export type TabelaTuru = 'sarj' | 'yemek' | 'gezi';
+export type TabelaTuru = 'sarj' | 'yakit' | 'yemek' | 'dinlenme' | 'gezi';
 
 export function Rozet({ tur, boyut = 34, children }: { tur: TabelaTuru; boyut?: number; children: ReactNode }) {
   const r = boyut > 48 ? 10 : 6;

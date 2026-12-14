@@ -8,9 +8,13 @@ import { Ikon } from '../src/components/Ikon';
 import { Harita } from '../src/components/Harita';
 import { AdresAlani } from '../src/components/AdresAlani';
 import { Yazi } from '../src/components/Ogeler';
-import { istasyonaRota, sunucuVar, yakindakiSarj } from '../src/api';
-import { ORNEK_SARJ_ISTASYONLARI } from '../src/data/ornek';
-import type { Konum, SarjAramasi, SarjIstasyonu, SarjRotasi, Yer } from '../src/data/tipler';
+import { istasyonaRota, sunucuVar, yakindakiSarj, yakindakiYakit } from '../src/api';
+import { ORNEK_SARJ_ISTASYONLARI, ORNEK_YAKIT_ISTASYONLARI } from '../src/data/ornek';
+import { yakitFiyatMetni } from '../src/lib/yakit';
+import type { Konum, SarjIstasyonu, SarjRotasi, YakitIstasyonu, Yer } from '../src/data/tipler';
+
+type Istasyon = SarjIstasyonu | YakitIstasyonu;
+type Sonuc = { konum?: Konum; istasyonlar: Istasyon[] } | { hata: string };
 import { usePlan } from '../src/state/plan';
 import { fiyatMetni } from '../src/lib/fiyat';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
@@ -48,21 +52,21 @@ function useKonum(): Konum | null | undefined {
   return konum;
 }
 
-function IstasyonKarti({ s, sec }: { s: SarjIstasyonu; sec: () => void }) {
+function IstasyonKarti({ s, sec }: { s: Istasyon; sec: () => void }) {
   const { renk, kart, soluk } = useStiller();
   return (
     <Pressable onPress={sec} accessibilityRole="button" style={{ ...kart, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <Rozet tur="sarj">
-        <Ikon ad="simsek" boyut={17} kalinlik={2.6} />
+      <Rozet tur={'kw' in s ? 'sarj' : 'yakit'}>
+        <Ikon ad={'kw' in s ? 'simsek' : 'pompa'} boyut={17} kalinlik={2.6} />
       </Rozet>
       <View style={{ flex: 1, gap: 3 }}>
         <Yazi kalinlik="ekstra" style={{ fontSize: 17, lineHeight: 21 }}>{s.ad}</Yazi>
-        <Yazi style={soluk}>{s.kw} kW · {fiyatMetni(s.fiyatTlKwh, s.fiyatTarihi)}</Yazi>
+        <Yazi style={soluk}>{'kw' in s ? `${s.kw} kW · ${fiyatMetni(s.fiyatTlKwh, s.fiyatTarihi)}` : `${s.marka ?? '[MARKA]'} · ${yakitFiyatMetni(s)}`}</Yazi>
         {s.yeter ? (
-          <Yazi style={soluk}>vardığında tahmini %{s.varisYuzde}</Yazi>
+          <Yazi style={soluk}>vardığında tahmini {'kw' in s ? '' : 'depo '}%{s.varisYuzde}</Yazi>
         ) : (
           <View style={{ alignSelf: 'flex-start', backgroundColor: renk.vurgu, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Yazi kalinlik="ekstra" style={{ fontSize: 13, color: renk.vurguUstu }}>Bu şarjla yetmeyebilir</Yazi>
+            <Yazi kalinlik="ekstra" style={{ fontSize: 13, color: renk.vurguUstu }}>{'kw' in s ? 'Bu şarjla yetmeyebilir' : 'Bu depoyla yetmeyebilir'}</Yazi>
           </View>
         )}
       </View>
@@ -72,9 +76,10 @@ function IstasyonKarti({ s, sec }: { s: SarjIstasyonu; sec: () => void }) {
 }
 
 // Seçilen istasyon: haritada rota, yol tarifi Google Maps'te.
-function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: SarjIstasyonu; baslangic?: Konum; gps: boolean; bataryaYuzde: number; geri: () => void }) {
+function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: Istasyon; baslangic?: Konum; gps: boolean; bataryaYuzde: number; geri: () => void }) {
   const { renk, soluk } = useStiller();
-  const { arac } = usePlan();
+  const { arac, plan, yakit, yakitKaydi } = usePlan();
+  const yakitli = plan ? !!plan.yakitTipi : yakitKaydi.tip !== 'elektrik';
   const [rota, setRota] = useState<SarjRotasi | null | undefined>(undefined);
   useEffect(() => {
     let guncel = true;
@@ -82,7 +87,7 @@ function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: SarjIstasyonu; 
       setRota(null);
       return;
     }
-    istasyonaRota(baslangic, s.konum, bataryaYuzde, arac).then((r) => guncel && setRota(r));
+    istasyonaRota(baslangic, s.konum, bataryaYuzde, arac, yakitli ? yakit : null).then((r) => guncel && setRota(r));
     return () => {
       guncel = false;
     };
@@ -93,16 +98,16 @@ function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: SarjIstasyonu; 
     <View style={{ gap: 14 }}>
       <Yazi kalinlik="ekstra" style={{ fontSize: 22 }}>{s.ad}</Yazi>
       <View style={{ height: 300, borderRadius: 14, overflow: 'hidden' }}>
-        <Harita duraklar={[]} nereden="Buradasın" nereye="Şarj" rota={rota?.cizgi} hedefRengi={rozet.sarj} yukseklik={300} />
+        <Harita duraklar={[]} nereden="Buradasın" nereye={yakitli ? 'Yakıt' : 'Şarj'} rota={rota?.cizgi} hedefRengi={yakitli ? rozet.yakit : rozet.sarj} yukseklik={300} />
       </View>
       <Yazi kalinlik="kalin" style={{ fontSize: 18 }}>
         {rota === undefined
           ? 'Rota çiziliyor…'
           : rota
-            ? `${km(rota.km)} · ~${rota.surusDk} dk · vardığında tahmini %${rota.varisYuzde}`
+            ? `${km(rota.km)} · ~${rota.surusDk} dk · vardığında tahmini ${yakitli ? 'depo ' : ''}%${rota.varisYuzde}`
             : `Yaklaşık ${km(s.km)} · rota şu an çizilemiyor`}
       </Yazi>
-      {!yeter ? <Yazi kalinlik="kalin" style={{ color: renk.hata }}>Bu şarjla güvenle yetişemeyebilirsin. Daha yakın bir istasyon seç.</Yazi> : null}
+      {!yeter ? <Yazi kalinlik="kalin" style={{ color: renk.hata }}>Bu {yakitli ? 'depoyla' : 'şarjla'} güvenle yetişemeyebilirsin. Daha yakın bir istasyon seç.</Yazi> : null}
       {s.konum ? (
         <Pressable
           onPress={() => Linking.openURL(yolTarifiAdresi(s.konum!, gps ? undefined : baslangic))}
@@ -123,18 +128,20 @@ function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: SarjIstasyonu; 
 
 export default function Sarj() {
   const { renk, kart, soluk, girdi } = useStiller();
-  const { arac, batarya: tahmin } = usePlan();
+  const { arac, batarya: tahmin, plan, yakit, yakitKaydi } = usePlan();
+  const yakitli = plan ? !!plan.yakitTipi : yakitKaydi.tip !== 'elektrik';
+  const baslik = yakitli ? 'Yakıt' : 'Şarj';
   const konum = useKonum();
   const [elle, setElle] = useState<{ metin: string; yer?: Yer }>({ metin: '' });
   const [batarya, setBatarya] = useState(String(Math.max(1, tahmin)));
   const [ara, setAra] = useState('');
-  const [sonuc, setSonuc] = useState<SarjAramasi | { hata: string } | null>(null);
-  const [secili, setSecili] = useState<SarjIstasyonu | null>(null);
+  const [sonuc, setSonuc] = useState<Sonuc | null>(null);
+  const [secili, setSecili] = useState<Istasyon | null>(null);
 
   const yuzde = Number(batarya);
   const gecerli = yuzde >= 1 && yuzde <= 100;
   const nereden = konum ? { konum } : { nereden: elle.metin.trim(), neredenYer: elle.yer };
-  const hazir = gecerli && (!sunucuVar || !!konum || elle.metin.trim().length >= 3);
+  const hazir = gecerli && (!yakitli || !!yakit) && (!sunucuVar || !!konum || elle.metin.trim().length >= 3);
 
   useEffect(() => {
     let guncel = true;
@@ -142,32 +149,34 @@ export default function Sarj() {
     if (!hazir) return;
     // Yazma bitince bir kez sorulur.
     const zaman = setTimeout(() => {
-      (sunucuVar
-        ? yakindakiSarj({ ...nereden, bataryaYuzde: yuzde, ara: ara.trim() }, arac)
-        : Promise.resolve({ istasyonlar: ORNEK_SARJ_ISTASYONLARI })
+      ((!sunucuVar
+        ? Promise.resolve({ istasyonlar: yakitli ? ORNEK_YAKIT_ISTASYONLARI : ORNEK_SARJ_ISTASYONLARI })
+        : yakitli
+          ? yakindakiYakit({ ...nereden, depoYuzde: yuzde, ara: ara.trim() }, yakit!)
+          : yakindakiSarj({ ...nereden, bataryaYuzde: yuzde, ara: ara.trim() }, arac)) as Promise<Sonuc>
       ).then((s) => guncel && setSonuc(s));
     }, 600);
     return () => {
       guncel = false;
       clearTimeout(zaman);
     };
-  }, [konum, elle, yuzde, ara, arac, hazir]);
+  }, [konum, elle, yuzde, ara, arac, yakit, yakitli, hazir]);
 
   const liste = sonuc && 'istasyonlar' in sonuc ? sonuc : null;
 
   if (secili) {
     return (
-      <KoyuEkran baslik="Şarj">
+      <KoyuEkran baslik={baslik}>
         <Secilen s={secili} baslangic={konum ?? liste?.konum} gps={!!konum} bataryaYuzde={yuzde} geri={() => setSecili(null)} />
       </KoyuEkran>
     );
   }
 
   return (
-    <KoyuEkran baslik="Şarj" sag="hızlı istasyonlar">
+    <KoyuEkran baslik={baslik} sag={yakitli ? 'yakındaki istasyonlar' : 'hızlı istasyonlar'}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Yazi kalinlik="kalin" style={{ flex: 1, fontSize: 17 }}>Bataryan şu an (%)</Yazi>
-        <TextInput value={batarya} onChangeText={(v) => setBatarya(v.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" accessibilityLabel="Batarya yüzdesi" selectTextOnFocus style={{ ...girdi, width: 96, textAlign: 'center' }} />
+        <Yazi kalinlik="kalin" style={{ flex: 1, fontSize: 17 }}>{yakitli ? 'Deponda şu an (%)' : 'Bataryan şu an (%)'}</Yazi>
+        <TextInput value={batarya} onChangeText={(v) => setBatarya(v.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" accessibilityLabel={yakitli ? 'Depo yüzdesi' : 'Batarya yüzdesi'} selectTextOnFocus style={{ ...girdi, width: 96, textAlign: 'center' }} />
       </View>
 
       {sunucuVar && !konum ? (
@@ -182,10 +191,11 @@ export default function Sarj() {
       <TextInput value={ara} onChangeText={setAra} placeholder="İl, marka ya da ad ara" placeholderTextColor={renk.soluk} accessibilityLabel="İstasyon ara" style={girdi} />
 
       <View style={{ gap: 12 }}>
-        {!gecerli ? <Yazi>Batarya yüzdesini 1 ile 100 arasında yaz.</Yazi> : null}
+        {!gecerli ? <Yazi>Yüzdeyi 1 ile 100 arasında yaz.</Yazi> : null}
+        {yakitli && !yakit ? <Yazi>Önce Aracın ekranında depo ve tüketimi gir.</Yazi> : null}
         {hazir && !sonuc ? <Yazi>İstasyonlar aranıyor…</Yazi> : null}
         {sonuc && 'hata' in sonuc ? <Yazi>{sonuc.hata}</Yazi> : null}
-        {liste && !liste.istasyonlar.length ? <Yazi>Bu aramaya uyan hızlı istasyon bulamadık.</Yazi> : null}
+        {liste && !liste.istasyonlar.length ? <Yazi>Bu aramaya uyan istasyon bulamadık.</Yazi> : null}
         {liste && !ara.trim() && liste.istasyonlar.length && !liste.istasyonlar.some((s) => s.yeter) ? (
           <Yazi kalinlik="kalin" style={{ color: renk.hata }}>Güvenle yetişebileceğin istasyon yok. En yakınları bunlar.</Yazi>
         ) : null}
@@ -193,9 +203,9 @@ export default function Sarj() {
       </View>
 
       <Yazi style={{ ...soluk, fontSize: 13 }}>
-        {sunucuVar ? 'Mesafe ve batarya tahminidir. İstasyonun boş olup olmadığını bilmiyoruz.' : 'Örnek liste: gerçek istasyonlar sunucu bağlanınca gelir.'}
+        {sunucuVar ? `Mesafe ve ${yakitli ? 'depo' : 'batarya'} tahminidir. ${yakitli ? 'İstasyonlar © OpenStreetMap katkıcıları.' : 'İstasyonun boş olup olmadığını bilmiyoruz.'}` : 'Örnek liste: gerçek istasyonlar sunucu bağlanınca gelir.'}
       </Yazi>
-      {arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} /> : null}
+      {!yakitli && arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} /> : null}
     </KoyuEkran>
   );
 }

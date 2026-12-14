@@ -9,6 +9,7 @@ import { usePlan } from '../src/state/plan';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import { EVDB_URL, ORNEK_ARAC, aracAra, elleArac, markayaGore, type Arac, type ElleGirdi } from '../src/lib/arac';
 import { yazi, dokunma, telefonGenisligi, useTema, type GorunumSecimi } from '../src/theme';
+import { YAKIT_ETIKETI, YAKIT_TIPLERI, yakitGirdisi, type YakitGirdisi } from '../src/lib/yakit';
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
 function useKutu() {
@@ -95,7 +96,14 @@ const BOS: ElleGirdi = { ad: '', batarya: '', tuketim: '', guc: '' };
 export default function AracSec() {
   const { renk, kutu } = useKutu();
   const { secim: gorunum, sec: setGorunum } = useTema();
-  const { arac, setArac } = usePlan();
+  const { arac, setArac, yakitKaydi, setYakit } = usePlan();
+  const [tip, setTip] = useState(yakitKaydi.tip);
+  const yaziyla = (n?: number) => (n ? sayi(n) : '');
+  const [depoGirdi, setDepoGirdi] = useState<YakitGirdisi>({ depo: yaziyla(yakitKaydi.depoL), tuketim: yaziyla(yakitKaydi.tuketimL100), benzin: yaziyla(yakitKaydi.benzinDepoL) });
+  const depoYaz = (alan: keyof YakitGirdisi) => (v: string) => {
+    setDepoGirdi((g) => ({ ...g, [alan]: v }));
+    setHata(null);
+  };
   const router = useRouter();
   const [secim, setSecim] = useState<Arac | null>(null); // null: kayıtlı araç
   const secili = secim ?? arac;
@@ -122,6 +130,13 @@ export default function AracSec() {
     setHata(null);
   };
   const kullan = () => {
+    if (tip !== 'elektrik') {
+      const s = yakitGirdisi(tip, depoGirdi);
+      if ('hata' in s) return setHata(s.hata);
+      if (JSON.stringify(s.kayit) !== JSON.stringify({ ...yakitKaydi, sonTip: undefined })) setYakit(s.kayit); // aynıysa plan silinmesin
+      return don();
+    }
+    if (yakitKaydi.tip !== 'elektrik') setYakit({ ...yakitKaydi, tip: 'elektrik', sonTip: yakitKaydi.tip });
     // Elle giriş açık ve bir değer yazılmışsa o geçerli; yoksa listeden seçilen.
     if (elle && (girdi.batarya || girdi.tuketim || girdi.guc)) {
       const s = elleArac(girdi);
@@ -143,6 +158,36 @@ export default function AracSec() {
           <Yazi kalinlik="ekstra" style={{ fontSize: 26 }}>Aracın</Yazi>
         </View>
 
+        <View accessibilityRole="radiogroup" accessibilityLabel="Yakıt tipi" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {YAKIT_TIPLERI.map((y) => {
+            const secildiMi = y === tip;
+            return (
+              <Pressable
+                key={y}
+                onPress={() => {
+                  setTip(y);
+                  setHata(null);
+                }}
+                accessibilityRole="radio"
+                aria-checked={secildiMi}
+                style={{ ...kutu, flexGrow: 1, flexBasis: 130, minHeight: 60, borderWidth: 2, borderColor: secildiMi ? renk.vurgu : renk.cizgi, backgroundColor: secildiMi ? renk.kartSecili : renk.kart, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+              >
+                <Ikon ad={y === 'elektrik' ? 'simsek' : 'pompa'} boyut={18} renk={renk.yazi} />
+                <Yazi kalinlik={secildiMi ? 'ekstra' : 'kalin'}>{YAKIT_ETIKETI[y]}</Yazi>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {tip !== 'elektrik' ? (
+          <View style={{ ...kutu, padding: 14, gap: 10 }}>
+            <Giris etiket={tip === 'lpg' ? 'LPG deposu (litre)' : 'Depo (litre)'} deger={depoGirdi.depo} degistir={depoYaz('depo')} ornek="—" />
+            <Giris etiket="Ortalama tüketim (L/100 km)" deger={depoGirdi.tuketim} degistir={depoYaz('tuketim')} ornek="—" />
+            {tip === 'lpg' ? <Giris etiket="Benzin deposu (litre, isteğe bağlı)" deger={depoGirdi.benzin} degistir={depoYaz('benzin')} ornek="—" /> : null}
+            <Yazi style={{ fontSize: 13, color: renk.soluk }}>Aracının kitapçığında ya da yol bilgisayarında yazar.</Yazi>
+          </View>
+        ) : (
+        <>
         <View style={{ ...kutu, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 }}>
           <Ikon ad="ara" boyut={20} renk={renk.soluk} />
           <TextInput
@@ -205,6 +250,9 @@ export default function AracSec() {
           ) : null}
         </View>
 
+        </>
+        )}
+
         <View style={{ gap: 8 }}>
           <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>Görünüm</Yazi>
           <IkiliSecici<GorunumSecimi>
@@ -224,7 +272,7 @@ export default function AracSec() {
       <View style={{ ...sutun, paddingTop: 8, paddingBottom: 20, gap: 8 }}>
         {hata ? <Yazi style={{ color: renk.hata, fontSize: 15 }}>{hata}</Yazi> : null}
         <Yazi style={{ fontSize: 13, color: renk.soluk }}>Menzil ve tüketim tahmindir.</Yazi>
-        {liste.some((a) => a.evdbUrl) ? <EvdbBaglantisi url={EVDB_URL} /> : null}
+        {tip === 'elektrik' && liste.some((a) => a.evdbUrl) ? <EvdbBaglantisi url={EVDB_URL} /> : null}
         <AnaButon etiket="Bu aracı kullan" onPress={kullan} />
       </View>
     </SafeAreaView>

@@ -19,6 +19,7 @@ import { cikisEtiketi } from '../src/lib/cikis';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { Plan } from '../src/data/tipler';
+import { depoMetni, yakitFiyatMetni } from '../src/lib/yakit';
 
 // Zaman çizelgesinin bir satırı: solda saat, sağda mola.
 function Satir({ saat, ortala = false, saatRengi, children }: { saat: string; ortala?: boolean; saatRengi?: string; children: ReactNode }) {
@@ -70,6 +71,17 @@ function KucukSatir({ ikon, metin }: { ikon: IkonAdi; metin: string }) {
   );
 }
 
+function YemekSatiri({ metin }: { metin: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Rozet tur="yemek" boyut={24}>
+        <Ikon ad="yemek" boyut={13} kalinlik={2.4} />
+      </Rozet>
+      <Yazi kalinlik="orta" style={{ flex: 1, fontSize: 14 }}>{metin}</Yazi>
+    </View>
+  );
+}
+
 function useMolaKarti() {
   return { ...useTema().kart, paddingHorizontal: 16, paddingVertical: 14, gap: 8 };
 }
@@ -96,20 +108,36 @@ function DurakKarti({ d, ornek }: { d: Durak; ornek: boolean }) {
   const { renk } = useTema();
   const molaKarti = useMolaKarti();
   if (d.tur === 'gezi' && d.gezi) return <GeziKarti d={d} ornek={ornek} />;
+  if (d.dinlenme) {
+    return (
+      <View style={molaKarti}>
+        <MolaBasligi tur="dinlenme" ikon="tesis" ad={d.ad} alt={`${d.dinlenme.dakika} dk dinlen`} km={d.yolKm} />
+      </View>
+    );
+  }
+  if (d.yakit) {
+    const y = d.yakit;
+    const sapmasi = sapmaMetni(d.sapmaDk, d.sapmaTahmini);
+    return (
+      <View style={molaKarti}>
+        <MolaBasligi tur="yakit" ikon="pompa" ad={d.ad} alt={`${y.dakika} dk · depo %${y.baslangicYuzde} → %${y.bitisYuzde}`} km={d.yolKm} />
+        <Yazi kalinlik="kalin" style={{ fontSize: 14 }}>
+          ~{y.litre} L · {y.tutarTl != null ? `₺${y.tutarTl.toLocaleString('tr-TR')}${y.fiyatKaynagi === 'il' ? ' (il ortalaması)' : ''}` : '₺[TUTAR]'}
+        </Yazi>
+        {sapmasi ? <Yazi kalinlik="kalin" style={{ fontSize: 14 }}>{sapmasi}</Yazi> : null}
+        {d.yemek ? <YemekSatiri metin={d.yemek} /> : null}
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>{yakitFiyatMetni(y)}</Yazi>
+        <KucukSatir ikon="ileri" metin={d.yedek ? yedekMetni(d.yedek) : 'Menzil içinde yedek istasyon bulamadık.'} />
+      </View>
+    );
+  }
   const s = d.sarj!;
   const sapma = sapmaMetni(d.sapmaDk, d.sapmaTahmini);
   return (
     <View style={molaKarti}>
       <MolaBasligi tur="sarj" ikon="simsek" ad={d.ad} alt={`${sarjSuresi(s.dakika, s.bitisYuzde)} · %${s.baslangicYuzde} → %${s.bitisYuzde}`} km={d.yolKm} />
       {sapma ? <Yazi kalinlik="kalin" style={{ fontSize: 14 }}>{sapma}</Yazi> : null}
-      {d.yemek ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Rozet tur="yemek" boyut={24}>
-            <Ikon ad="yemek" boyut={13} kalinlik={2.4} />
-          </Rozet>
-          <Yazi kalinlik="orta" style={{ flex: 1, fontSize: 14 }}>{d.yemek}</Yazi>
-        </View>
-      ) : null}
+      {d.yemek ? <YemekSatiri metin={d.yemek} /> : null}
       <Yazi style={{ fontSize: 13, color: renk.soluk }}>{fiyatMetni(s.fiyatTlKwh, s.fiyatTarihi)}</Yazi>
       {d.yedek ? <KucukSatir ikon="ileri" metin={yedekMetni(d.yedek)} /> : null}
       {d.onIsitmaSaati ? <KucukSatir ikon="termometre" metin={`Saat ${d.onIsitmaSaati}: batarya ön ısıtmayı açmanı hatırlatırız`} /> : null}
@@ -147,9 +175,14 @@ export default function Ozet() {
   const { plan, tercihler, araMola, arac } = usePlan();
   if (!plan) return <Redirect href="/" />;
 
-  const molaSayisi = plan.duraklar.filter((d) => d.tur === 'sarj').length;
+  const yakitli = !!plan.yakitTipi;
+  const tur = yakitli ? 'yakit' : 'sarj';
+  const ad = yakitli ? 'Yakıt' : 'Şarj';
+  const seviye = (y: number) => (yakitli ? `depo %${y}` : `%${y}`);
+  const molaSayisi = plan.duraklar.filter((d) => d.tur === tur).length;
+  const dinlenmeSayisi = plan.duraklar.filter((d) => d.tur === 'dinlenme').length;
   const geziSayisi = plan.duraklar.filter((d) => d.tur === 'gezi').length;
-  const baslik = [molaSayisi ? `${molaSayisi} şarj molası` : '', geziSayisi ? `${geziSayisi} görülecek yer` : ''].filter(Boolean).join(', ');
+  const baslik = [molaSayisi ? `${molaSayisi} ${ad.toLocaleLowerCase('tr-TR')} molası` : '', dinlenmeSayisi ? `${dinlenmeSayisi} dinlenme` : '', geziSayisi ? `${geziSayisi} görülecek yer` : ''].filter(Boolean).join(', ');
 
   const panel = (
     <>
@@ -158,7 +191,7 @@ export default function Ozet() {
           <Yazi kalinlik="ekstra" style={{ fontSize: 28, lineHeight: 32 }}>
             {kisa(plan.nereden)} → {kisa(plan.nereye)}
           </Yazi>
-          <Yazi style={{ fontSize: 15, color: renk.soluk, marginTop: 6 }}>{tercihOzeti({ ...tercihler, enUcuzSarj: tercihler.enUcuzSarj && !plan.fiyatBilgisi?.tabloBos })}</Yazi>
+          <Yazi style={{ fontSize: 15, color: renk.soluk, marginTop: 6 }}>{tercihOzeti({ ...tercihler, enUcuzSarj: tercihler.enUcuzSarj && !plan.fiyatBilgisi?.tabloBos }, yakitli)}</Yazi>
         </View>
         <Link href="/" asChild>
           <Pressable accessibilityRole="link" style={{ paddingVertical: 10 }}>
@@ -174,6 +207,11 @@ export default function Ozet() {
           <Bilgi etiket="Yol" deger={`${plan.toplamKm ?? '[KM]'} km`} />
         </View>
         <HavaNotu plan={plan} />
+        {plan.uyari ? (
+          <View role="alert" style={{ borderWidth: 2, borderColor: renk.uyari, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 }}>
+            <Yazi style={{ fontSize: 14 }}>{plan.uyari}</Yazi>
+          </View>
+        ) : null}
         {plan.gezi === 'bulunamadi' || plan.gezi === 'yok' ? (
           <Yazi style={{ fontSize: 14, color: renk.soluk }}>
             {plan.gezi === 'yok' ? 'Görülecek yer önerisi şu an yok.' : 'Yol üstünde uygun görülecek yer bulunamadı.'}
@@ -185,26 +223,30 @@ export default function Ozet() {
         {!molaSayisi ? (
           <View style={{ ...kart, padding: 16, gap: 10 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Rozet tur="sarj" boyut={30}>
-                <Ikon ad="simsek" boyut={15} kalinlik={2.6} />
+              <Rozet tur={tur} boyut={30}>
+                <Ikon ad={yakitli ? 'pompa' : 'simsek'} boyut={15} kalinlik={2.6} />
               </Rozet>
-              <Yazi kalinlik="ekstra" style={{ flex: 1, fontSize: 18 }}>Şarj molası gerekmiyor</Yazi>
+              <Yazi kalinlik="ekstra" style={{ flex: 1, fontSize: 18 }}>{ad} molası gerekmiyor</Yazi>
             </View>
             <Yazi style={{ fontSize: 14, color: renk.soluk }}>
               {kisa(plan.nereden)} → {kisa(plan.nereye)}, {plan.toplamKm ?? '[KM]'} km.
-              {plan.varisYuzde != null ? ` Varışta tahmini %${plan.varisYuzde}.` : ''} İstersen yolda "Acıktım" ile yemek molası ekleyebilirsin.
+              {plan.varisYuzde != null ? ` Varışta tahmini ${seviye(plan.varisYuzde)}.` : ''} İstersen yolda "Acıktım" ile yemek molası ekleyebilirsin.
             </Yazi>
           </View>
         ) : null}
         {baslik ? (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: 8 }}>
             <Yazi kalinlik="ekstra" style={{ fontSize: 18 }}>{baslik}</Yazi>
-            {molaSayisi ? <Yazi style={{ fontSize: 14, color: renk.soluk }}>şarj {plan.sarjTutariTl != null ? `tahminen ₺${plan.sarjTutariTl}` : '₺[TUTAR]'}</Yazi> : null}
+            {molaSayisi ? (
+              <Yazi style={{ fontSize: 14, color: renk.soluk }}>
+                {ad.toLocaleLowerCase('tr-TR')} {(yakitli ? plan.yakitTutariTl : plan.sarjTutariTl) != null ? `tahminen ₺${(yakitli ? plan.yakitTutariTl : plan.sarjTutariTl)!.toLocaleString('tr-TR')}` : '₺[TUTAR]'}
+              </Yazi>
+            ) : null}
           </View>
         ) : null}
         <View accessibilityLabel="Molalar" style={{ gap: 12 }}>
           <Satir saat={plan.cikisSaati} saatRengi={renk.soluk} ortala>
-            <Yazi style={{ fontSize: 15 }}>{kisa(plan.nereden)} · çıkışta %{plan.cikisYuzde}</Yazi>
+            <Yazi style={{ fontSize: 15 }}>{kisa(plan.nereden)} · çıkışta {yakitli ? depoMetni(plan.cikisYuzde).toLocaleLowerCase('tr-TR') : `%${plan.cikisYuzde}`}</Yazi>
           </Satir>
           {plan.duraklar.map((d) => (
             <Satir key={d.id} saat={d.varisSaati}>
@@ -213,19 +255,19 @@ export default function Ozet() {
           ))}
           <Satir saat={plan.varisSaati} saatRengi={renk.baglanti} ortala>
             <Yazi style={{ fontSize: 15 }}>
-              {kisa(plan.nereye)} · {plan.varisYuzde != null ? `varışta tahmini %${plan.varisYuzde}` : 'tahmini varış'}
+              {kisa(plan.nereye)} · {plan.varisYuzde != null ? `varışta tahmini ${seviye(plan.varisYuzde)}` : 'tahmini varış'}
             </Yazi>
           </Satir>
         </View>
-        <Yazi style={{ fontSize: 13, color: renk.soluk }}>Saatler trafik ve şarj hızına göre değişebilir; yolda güncellenir.</Yazi>
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>Saatler {yakitli ? 'trafiğe' : 'trafik ve şarj hızına'} göre değişebilir; yolda güncellenir.</Yazi>
         {tercihler.yemek && tercihler.yemekYeri === 'iyi-bir-yer' ? (
           <Yazi style={{ fontSize: 14, color: renk.soluk }}>
             Ayrı bir yemek yeri bu örnek planda henüz yok; yolda "Acıktım" ile bakabilirsin.
           </Yazi>
         ) : null}
-        {arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} ek=" · menzil ve tüketim tahmindir" /> : null}
+        {!yakitli && arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} ek=" · menzil ve tüketim tahmindir" /> : null}
         {plan.ornekVeri ? (
-          <Yazi style={{ fontSize: 13, color: renk.soluk }}>Örnek plan: batarya, saat ve yemek bilgisi gerçek hesap değil. Yola çıkmadan istasyonları kontrol et.</Yazi>
+          <Yazi style={{ fontSize: 13, color: renk.soluk }}>Örnek plan: {yakitli ? 'depo' : 'batarya'}, saat ve yemek bilgisi gerçek hesap değil. Yola çıkmadan istasyonları kontrol et.</Yazi>
         ) : null}
       </View>
 

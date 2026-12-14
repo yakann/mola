@@ -3,6 +3,7 @@
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { View } from 'react-native';
 import type { Durak } from '../data/tipler';
+import type { TabelaTuru } from './Tabela';
 import { rozet, yazi, useTema } from '../theme';
 import { kisaAd } from '../lib/kisaAd';
 
@@ -16,7 +17,7 @@ const NOKTALAR = [
   { x: 410, y: 560 },
 ];
 
-type Props = { duraklar: Durak[] | null; nereden: string; nereye: string; serit?: boolean; hedef?: 'sarj' | 'yemek' | 'gezi' };
+type Props = { duraklar: Durak[] | null; nereden: string; nereye: string; serit?: boolean; hedef?: TabelaTuru };
 
 export function RotaHaritasi({ duraklar, nereden, nereye, serit = false, hedef }: Props) {
   const { renk } = useTema();
@@ -67,7 +68,7 @@ export function RotaHaritasi({ duraklar, nereden, nereye, serit = false, hedef }
             <G key={d.id}>
               <Rect x={n.x - 13} y={n.y - 13} width={26} height={26} rx={6} fill={rozet[d.tur]} stroke={rozet.beyaz} strokeWidth={3} />
               <SvgText x={n.x + 24} y={n.y + 5} fontSize={15} fontFamily={yazi.kalin} fill={renk.yazi}>
-                {d.tur === 'gezi' ? 'Görülecek yer' : `Mola ${duraklar!.slice(0, i + 1).filter((x) => x.tur === 'sarj').length}`}
+                {d.tur === 'gezi' ? 'Görülecek yer' : d.tur === 'dinlenme' ? 'Dinlenme' : `Mola ${duraklar!.slice(0, i + 1).filter((x) => x.tur === 'sarj' || x.tur === 'yakit').length}`}
               </SvgText>
             </G>
           );

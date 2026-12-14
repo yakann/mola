@@ -1,11 +1,12 @@
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
-import type { AdresOnerisi, Konum, Plan, RotaCizgisi, SarjAramasi, SarjRotasi, Yer, RotaOnizlemesi, TuvaletYeri, YakinIstasyon, YemekOnerisi, YerBilgisi, YolUstuYaniti, YolUyarisi } from './data/tipler';
+import type { AdresOnerisi, Konum, Plan, RotaCizgisi, SarjAramasi, SarjRotasi, Yer, RotaOnizlemesi, TuvaletYeri, YakinIstasyon, YemekOnerisi, YerBilgisi, YolUstuYaniti, YolUyarisi, YakitAramasi } from './data/tipler';
 import type { Tercihler } from './state/plan';
-import { ORNEK_ONIZLEME, ornekPlan } from './data/ornek';
+import { ORNEK_ONIZLEME, ornekOnizleme, ornekPlan } from './data/ornek';
 import type { Arac } from './lib/arac';
 import { cikisCoz } from './lib/cikis';
 import { sunucuAdresi } from './lib/sunucuAdresi';
+import type { YakitAraci } from './lib/yakit';
 
 // .env dosyasına EXPO_PUBLIC_API_URL=http://localhost:8000 yazınca sunucuya bağlanır.
 // Yoksa örnek veriyle çalışır.
@@ -17,7 +18,7 @@ export const sunucuVar = !!API_URL;
 export class PlanHatasi extends Error {
   constructor(
     mesaj: string,
-    public tur: 'sunucu' | 'sarj-yetmiyor' | 'guc-yetmiyor' | 'diger',
+    public tur: 'sunucu' | 'sarj-yetmiyor' | 'yakit-yetmiyor' | 'guc-yetmiyor' | 'diger',
     public yakin: YakinIstasyon[] = [],
     public oneri?: Tercihler['guc'], // "guc-yetmiyor": yolun tamamlandığı güç seçeneği
   ) {
@@ -76,8 +77,8 @@ export const adresAra = async (metin: string, oturum: string): Promise<AdresOner
   (await sor<{ oneriler: AdresOnerisi[] }>('/adres-ara', { metin, oturum }))?.oneriler ?? [];
 
 // Önizleme süs değil ama şart da değil: alınamazsa kart gösterilmez.
-export const yakindakiYemek = async (rota: (RotaCizgisi & { konumKm?: number }) | undefined, sarjDa: boolean, gece: boolean) =>
-  rota ? sor<YolUstuYaniti<YemekOnerisi>>('/yakindaki-yemek', { ...rota, sarjDa, gece }) : null;
+export const yakindakiYemek = async (rota: (RotaCizgisi & { konumKm?: number }) | undefined, sarjDa: boolean, gece: boolean, yakit?: string) =>
+  rota ? sor<YolUstuYaniti<YemekOnerisi>>('/yakindaki-yemek', { ...rota, sarjDa, gece, yakit }) : null;
 
 export const yakindakiTuvaletler = async (rota: (RotaCizgisi & { konumKm?: number }) | undefined) =>
   rota ? sor<YolUstuYaniti<TuvaletYeri>>('/tuvaletler', rota) : null;
@@ -100,8 +101,20 @@ export async function yakindakiSarj(s: SarjSorgusu, a: Arac): Promise<SarjAramas
   }
 }
 
-export const istasyonaRota = (baslangic: Konum, bitis: Konum, bataryaYuzde: number, a: Arac) =>
-  sor<SarjRotasi>('/istasyona-rota', { baslangic: cift(baslangic), bitis: cift(bitis), bataryaYuzde, arac: aracBilgisi(a) });
+export async function yakindakiYakit(s: { konum?: Konum; nereden?: string; neredenYer?: Yer; depoYuzde: number; ara: string }, yakit: YakitAraci): Promise<YakitAramasi | { hata: string }> {
+  try {
+    const yanit = await gonder('/yakindaki-yakit', { ...s, konum: s.konum && cift(s.konum), yakit });
+    if (yanit.ok) return (await yanit.json()) as YakitAramasi;
+    const d = (await yanit.json().catch(() => null))?.detail;
+    return { hata: typeof d === 'string' ? d : 'İstasyonlar alınamadı. Biraz sonra tekrar dene.' };
+  } catch {
+    return { hata: 'Sunucuya ulaşılamadı.' };
+  }
+}
+
+// yuzde: batarya; yakıtlı araçta depo.
+export const istasyonaRota = (baslangic: Konum, bitis: Konum, yuzde: number, a: Arac, yakit?: YakitAraci | null) =>
+  sor<SarjRotasi>('/istasyona-rota', { baslangic: cift(baslangic), bitis: cift(bitis), bataryaYuzde: yuzde, arac: aracBilgisi(a), yakit: yakit ?? undefined });
 
 // konum ve rota verilirse sunucu gerçek sapmayı da hesaplar.
 export const yerAyrintisi = (placeId: string, konum?: Konum, rota?: RotaCizgisi) =>
@@ -111,13 +124,20 @@ export async function rotayiOnizle(
   yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde' | 'guc' | 'sarjHedefYuzde'>,
   a: Arac,
   cikis: string | undefined,
+  yakit?: YakitAraci | null,
 ): Promise<RotaOnizlemesi | null> {
-  if (!API_URL) return ORNEK_ONIZLEME;
-  return sor<RotaOnizlemesi>('/rota-onizleme', { ...yolculuk, cikis, arac: aracBilgisi(a) });
+  if (!API_URL) return yakit ? ornekOnizleme(yakit) : ORNEK_ONIZLEME;
+  return sor<RotaOnizlemesi>('/rota-onizleme', { ...yolculuk, cikis, ...(yakit ? { yakit } : { arac: aracBilgisi(a) }) });
 }
 
-export async function planiCikar(t: Tercihler, a: Arac): Promise<Plan> {
+export async function planiCikar(t: Tercihler, a: Arac, yakit?: YakitAraci | null): Promise<Plan> {
   const cikis = cikisAni(t);
+  if (!API_URL && yakit) {
+    if (t.cikisYuzde <= 20) {
+      throw new PlanHatasi(`%${t.cikisYuzde} depo ile rotadaki ilk istasyona güvenli payla ulaşamayabilirsin. Çıkmadan önce yakıt al ya da rotayı değiştir.`, 'yakit-yetmiyor', [{ ad: '[İSTASYON ADI]', km: 3 }]);
+    }
+    return ornekPlan(t, yakit);
+  }
   if (!API_URL) {
     // Örnek modda da düşük şarj ekranı görülebilsin.
     if (t.cikisYuzde <= 20) {
@@ -127,13 +147,13 @@ export async function planiCikar(t: Tercihler, a: Arac): Promise<Plan> {
     }
     return ornekPlan(t);
   }
-  const yanit = await gonder('/plan', { ...t, neredenKonum: t.neredenKonum && cift(t.neredenKonum), cikis, arac: aracBilgisi(a) }).catch(() => {
+  const yanit = await gonder('/plan', { ...t, neredenKonum: t.neredenKonum && cift(t.neredenKonum), cikis, ...(yakit ? { yakit } : { arac: aracBilgisi(a) }) }).catch(() => {
     throw new PlanHatasi('Bağlantı kurulamadı.', 'sunucu');
   });
   if (!yanit.ok) {
     // Sunucu nedeni Türkçe yazar ("detail"); yoksa durum kodunu göster.
     const d = (await yanit.json().catch(() => null))?.detail;
-    if (d?.kod === 'sarj-yetmiyor') throw new PlanHatasi(d.mesaj, 'sarj-yetmiyor', d.yakinIstasyonlar);
+    if (d?.kod === 'sarj-yetmiyor' || d?.kod === 'yakit-yetmiyor') throw new PlanHatasi(d.mesaj, d.kod, d.yakinIstasyonlar);
     if (d?.kod === 'guc-yetmiyor') throw new PlanHatasi(d.mesaj, 'guc-yetmiyor', [], d.oneri);
     throw new PlanHatasi(typeof d === 'string' ? d : `Plan çıkarılamadı (${yanit.status}).`, yanit.status >= 500 ? 'sunucu' : 'diger');
   }

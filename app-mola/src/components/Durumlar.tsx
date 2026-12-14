@@ -63,29 +63,29 @@ function Dugme({ etiket, ana = false, onPress }: { etiket: string; ana?: boolean
   );
 }
 
-export function SarjYetmiyor({ mesaj, yakin, sarjiGuncelle }: { mesaj: string; yakin: YakinIstasyon[]; sarjiGuncelle: () => void }) {
+export function SarjYetmiyor({ mesaj, yakin, sarjiGuncelle, yakit = false }: { mesaj: string; yakin: YakinIstasyon[]; sarjiGuncelle: () => void; yakit?: boolean }) {
   const { renk, durumKarti, aciklama } = useDurum();
   const [acik, setAcik] = useState(false);
   return (
     <View role="alert" style={{ ...durumKarti, borderWidth: 2, borderColor: renk.uyari }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <Ikon ad="uyari" renk={renk.uyari} />
-        <Yazi kalinlik="ekstra" style={{ flex: 1, fontSize: 18 }}>Bu şarjla ilk molaya yetmiyor</Yazi>
+        <Yazi kalinlik="ekstra" style={{ flex: 1, fontSize: 18 }}>{yakit ? 'Bu depoyla ilk molaya yetmiyor' : 'Bu şarjla ilk molaya yetmiyor'}</Yazi>
       </View>
       <Yazi style={aciklama}>{mesaj}</Yazi>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Dugme ana etiket="Şarjı güncelle" onPress={sarjiGuncelle} />
+        <Dugme ana etiket={yakit ? 'Depoyu güncelle' : 'Şarjı güncelle'} onPress={sarjiGuncelle} />
         <Dugme etiket="Yakın istasyonlar" onPress={() => setAcik(!acik)} />
       </View>
       {acik ? (
         <View style={{ gap: 6 }}>
           {yakin.map((y, i) => (
             <Yazi key={i} style={{ fontSize: 14 }}>
-              {y.ad} · {y.km} km · {y.kw} kW
+              {y.ad} · {y.km} km{y.kw ? ` · ${y.kw} kW` : ''}
             </Yazi>
           ))}
           <Yazi style={{ fontSize: 13, color: renk.soluk }}>
-            {yakin.length ? 'Uzaklıklar çıkış noktasından kuş uçuşu; yol daha uzun olabilir.' : 'Yakında bildiğimiz hızlı şarj istasyonu yok.'}
+            {yakin.length ? 'Uzaklıklar çıkış noktasından kuş uçuşu; yol daha uzun olabilir.' : yakit ? 'Yakında bildiğimiz akaryakıt istasyonu yok.' : 'Yakında bildiğimiz hızlı şarj istasyonu yok.'}
           </Yazi>
         </View>
       ) : null}

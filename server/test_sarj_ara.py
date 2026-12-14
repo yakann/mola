@@ -1,6 +1,7 @@
 """Yolda şarj arama: internete çıkılmaz."""
 
 import unittest
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
@@ -20,6 +21,10 @@ ISTASYONLAR = [
 
 class SarjAramaTestleri(unittest.TestCase):
     def setUp(self):
+        # Dinlenme molası test_yakit.py içinde sınanır; buradaki testler şarj duraklarına bakar.
+        yama = mock.patch.object(main.yakit_plani, "EN_UZUN_SURUS_DK", 10**6)
+        yama.start()
+        self.addCleanup(yama.stop)
         sinir.sifirla()
         main.app.dependency_overrides[main.istasyonlar] = lambda: ISTASYONLAR
         main.app.dependency_overrides[main.fiyatlar] = lambda: {}

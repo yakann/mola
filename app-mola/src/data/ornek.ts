@@ -4,8 +4,11 @@ import type { Plan, RotaOnizlemesi, SarjIstasyonu, TuvaletYeri, YemekOnerisi, Yo
 import type { Tercihler } from '../state/plan';
 import { saatEkle } from '../lib/sure';
 import { cikisCoz } from '../lib/cikis';
+import type { YakitAraci } from '../lib/yakit';
+import type { YakitIstasyonu } from './tipler';
 
-export function ornekPlan(t: Tercihler): Plan {
+export function ornekPlan(t: Tercihler, yakit?: YakitAraci): Plan {
+  if (yakit) return ornekYakitPlani(t, yakit);
   const duraklar: Plan['duraklar'] = [
     {
       id: 'd1',
@@ -61,7 +64,10 @@ export const ORNEK_SARJ_ISTASYONLARI: SarjIstasyonu[] = [
 
 export const ORNEK_ONIZLEME: RotaOnizlemesi = { toplamKm: 664, surusDk: 460, sarjSayisi: 2, varisSaati: '17:05' };
 
-export function ornekYemekOnerileri(sarjDa: boolean): YemekOnerisi[] {
+export function ornekYemekOnerileri(sarjDa: boolean, yakitli = false): YemekOnerisi[] {
+  if (sarjDa && yakitli) {
+    return ornekYemekOnerileri(true).map(({ sarj, ikinciMolayiAtlatir, ...o }) => ({ ...o, yakit: { fiyatTlL: null } }));
+  }
   if (sarjDa) {
     return [
       { id: 'y1', ad: '[TESİS ADI]', tur: 'Yöresel ev yemekleri', ileriKm: 18, sapma: '+3 dk', sarj: { kw: 150, fiyatTlKwh: null }, ikinciMolayiAtlatir: true },
@@ -88,3 +94,42 @@ export function ornekTuvaletler(): TuvaletYeri[] {
     { id: 't4', ad: '[AVM ADI]', tur: 'avm', dakika: 34, sapma: '+7 dk sapma' },
   ];
 }
+
+// Yakıtlı araç örneği: litre depodan hesaplanır, fiyat ve tesis adı yer tutucu.
+function ornekYakitPlani(t: Tercihler, yakit: YakitAraci): Plan {
+  const taban = ornekPlan({ ...t, gorulecekYerler: false });
+  const kayma = Number(taban.cikisSaati.slice(0, 2)) * 60 + Number(taban.cikisSaati.slice(3)) - 8 * 60;
+  const saat = (s: string) => saatEkle(s, kayma);
+  const duraklar: Plan['duraklar'] = [
+    { id: 'd1', tur: 'dinlenme', ad: 'Dinlenme tesisi molası', yolKm: 165, varisSaati: saat('10:00'), dinlenme: { dakika: 15 } },
+    {
+      id: 'b1',
+      tur: 'yakit',
+      ad: '[İSTASYON ADI]',
+      yolKm: 330,
+      varisSaati: saat('12:10'),
+      yakit: { dakika: 10, baslangicYuzde: 24, bitisYuzde: 100, litre: Math.round(0.76 * yakit.depoL), tutarTl: null, fiyatTlL: null },
+      yemek: t.yemek && t.yemekYeri === 'sarjla-ayni' ? 'Yöresel yemek, yakıt molasında' : undefined,
+      yedek: { ad: '[İSTASYON ADI]', farkKm: -12 },
+    },
+    { id: 'd2', tur: 'dinlenme', ad: 'Dinlenme tesisi molası', yolKm: 500, varisSaati: saat('14:25'), dinlenme: { dakika: 15 } },
+  ];
+  return {
+    ...taban,
+    hava: undefined,
+    yakitTipi: yakit.yakitTipi,
+    cikisYuzde: t.cikisYuzde,
+    toplamDk: 500,
+    varisSaati: saat('16:20'),
+    varisYuzde: 58,
+    yakitTutariTl: null,
+    duraklar,
+  };
+}
+
+export const ornekOnizleme = (yakit: YakitAraci): RotaOnizlemesi => ({ toplamKm: 664, surusDk: 460, sarjSayisi: 0, yakitSayisi: yakit ? 1 : 0, varisSaati: '16:20' });
+
+export const ORNEK_YAKIT_ISTASYONLARI: YakitIstasyonu[] = [
+  { id: 'b1', ad: '[İSTASYON ADI]', km: 3, varisYuzde: 22, yeter: true, fiyatTlL: null },
+  { id: 'b2', ad: '[İSTASYON ADI]', km: 9, varisYuzde: 21, yeter: true, fiyatTlL: null },
+];

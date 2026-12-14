@@ -24,6 +24,7 @@ import { dokunma, rozet, telefonGenisligi, yazi, useTema } from '../src/theme';
 const beyaz = { color: rozet.beyaz }; // renkli zemin üstündeki yazı
 const GEZI_YAKIN_KM = 50; // canlı konumda görülecek yer kartı bu kadar kala çıkar (varsayım)
 const EN_AZ_MOLA_YUZDE = 15; // altı: sarı uyarı
+const EN_AZ_DEPO_YUZDE = 20; // yakıtlı araçta aynı uyarı (server/yakit.py PAY_YUZDE)
 const ON_ISITMA_DK = 20;
 const YEDEK_EN_AZ_YUZDE = 10; // sunucunun "yeter" payı (ACIL_VARIS_YUZDE)
 // Türkiye saati (UTC+3).
@@ -80,10 +81,10 @@ function Uzaklik({ km, yan, varis }: { km: number; yan: string; varis?: string }
 }
 
 // Tek çubuk: dolu kısım şimdiki yüzde, ince dikey çizgi hedefte tahmini yüzde.
-function BataryaCubugu({ yuzde, hedef }: { yuzde: number; hedef: number | null }) {
+function BataryaCubugu({ yuzde, hedef, ne }: { yuzde: number; hedef: number | null; ne: string }) {
   const { renk } = useTema();
   return (
-    <View accessibilityRole="progressbar" accessibilityLabel={`Batarya şimdi yüzde ${yuzde}${hedef == null ? '' : `, hedefte tahmini yüzde ${hedef}`}`} style={{ height: 10, borderRadius: 5, backgroundColor: renk.kartSecili, marginVertical: 3 }}>
+    <View accessibilityRole="progressbar" accessibilityLabel={`${ne} şimdi yüzde ${yuzde}${hedef == null ? '' : `, hedefte tahmini yüzde ${hedef}`}`} style={{ height: 10, borderRadius: 5, backgroundColor: renk.kartSecili, marginVertical: 3 }}>
       <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.min(100, yuzde)}%`, borderRadius: 5, backgroundColor: renk.vurgu }} />
       {hedef == null ? null : <View style={{ position: 'absolute', left: `${Math.min(99, hedef)}%`, top: -3, width: 2, height: 16, backgroundColor: renk.yazi }} />}
     </View>
@@ -108,7 +109,7 @@ function UyariSatiri({ u, ornek }: { u: YolUyarisi; ornek: boolean }) {
 
 export default function Yolda() {
   const { renk, kart, baglanti } = useTema();
-  const { plan, setPlan, tercihler, araMola, setAraMola, arac, yol, batarya, menzilKm, setElleYuzde, elleGirildi } = usePlan();
+  const { plan, setPlan, tercihler, araMola, setAraMola, arac, yakit, yol, batarya, menzilKm, setElleYuzde, elleGirildi } = usePlan();
   useKonumTakibi();
   const [yuzdeMetni, setYuzdeMetni] = useState(''); // yolda elle güncellenen batarya
   const [yuzdeAcik, setYuzdeAcik] = useState(false);
@@ -142,7 +143,15 @@ export default function Yolda() {
   const gidilen = canliKonum ? Math.round(konumKm - canli.km) : 0;
   const uyari = siradakiUyari(rota ? canli.liste.map((u) => ({ ...u, ileriKm: u.ileriKm - gidilen })) : ornekYolUyarilari());
 
-  const sonraki = plan?.duraklar.find((d) => d.tur === 'sarj' && !gecildi(d.yolKm, konumKm));
+  const yakitli = !!plan?.yakitTipi;
+  const ne = yakitli ? 'Depo' : 'Batarya';
+  const molaTuru = yakitli ? 'yakit' : 'sarj';
+  const molaIkonu = yakitli ? 'pompa' : 'simsek';
+  const molaAdi = yakitli ? 'yakıt' : 'şarj';
+  const enAz = yakitli ? EN_AZ_DEPO_YUZDE : EN_AZ_MOLA_YUZDE;
+  const sonraki = plan?.duraklar.find((d) => d.tur === molaTuru && !gecildi(d.yolKm, konumKm));
+  // Sıradaki yakıt ya da şarj molasından önceki dinlenme.
+  const dinlenme = plan?.duraklar.find((d) => d.tur === 'dinlenme' && !gecildi(d.yolKm, konumKm) && (!sonraki || d.yolKm < sonraki.yolKm));
   const gezi = plan?.duraklar.find((d) => d.tur === 'gezi' && !gecildi(d.yolKm, konumKm));
   const secilen = araMola && !gecildi(araMola.yolKm, konumKm) ? araMola : null;
 
@@ -166,10 +175,10 @@ export default function Yolda() {
     ? hedefKm != null
       ? yuzdeSonra(batarya, hedefKm - konumKm, menzilKm)
       : null
-    : sonraki?.sarj
-      ? sonraki.sarj.baslangicYuzde
+    : (sonraki?.sarj ?? sonraki?.yakit)
+      ? (sonraki!.sarj ?? sonraki!.yakit)!.baslangicYuzde
       : (plan?.varisYuzde ?? null);
-  const dusuk = canliKonum && hedefYuzde != null && hedefYuzde < EN_AZ_MOLA_YUZDE;
+  const dusuk = canliKonum && hedefYuzde != null && hedefYuzde < enAz;
   // Yedek yalnızca önümüzde, moladan uzak değilse ve oraya payla yetişiliyorsa önerilir.
   const yedekKm = sonraki?.yedek && sonraki.yedek.farkKm <= 0 ? Math.round(sonraki.yolKm + sonraki.yedek.farkKm - (konumKm ?? 0)) : 0;
 
@@ -189,6 +198,7 @@ export default function Yolda() {
         await planiCikar(
           { ...tercihler, nereden: 'Bulunduğun konum', neredenYer: undefined, neredenKonum: yol.nokta, cikisGunu: 'simdi', cikisYuzde: Math.max(1, batarya) },
           arac,
+          yakitli ? yakit : null,
         ),
       );
       setGeziDurumu('sor');
@@ -196,8 +206,8 @@ export default function Yolda() {
       setPlanHatasi(
         !(e instanceof PlanHatasi)
           ? 'Plan çıkarılamadı. Tekrar dene.'
-          : e.tur === 'sarj-yetmiyor' // sunucunun metni yola çıkmamış sürücü için
-            ? `%${batarya} ile yeni rotadaki ilk istasyona güvenle yetişemiyorsun. Önce yakındaki bir istasyonda şarj et.`
+          : e.tur === 'sarj-yetmiyor' || e.tur === 'yakit-yetmiyor' // sunucunun metni yola çıkmamış sürücü için
+            ? `%${batarya} ile yeni rotadaki ilk istasyona güvenle yetişemiyorsun. Önce yakındaki bir istasyonda ${yakitli ? 'yakıt al' : 'şarj et'}.`
             : e.message,
       );
     } finally {
@@ -219,6 +229,7 @@ export default function Yolda() {
   const tahminEski = elleGirildi && !canliKonum;
   const hedef = secilen || tahminEski || disarida ? null : hedefYuzde;
   const hedefEtiketi = sonraki ? 'Molada' : 'Varışta';
+  const gerekliMi = plan.duraklar.some((d) => d.tur === molaTuru);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: renk.zemin }}>
@@ -240,29 +251,29 @@ export default function Yolda() {
           <View accessibilityLabel="Sonraki mola" style={{ ...kart, borderRadius: 18, padding: 16, gap: 12, boxShadow: '0 8px 24px rgba(0,0,0,.14)' }}>
             {secilen ? (
               <>
-                <MolaBasligi tur={secilen.sarj ? 'sarj' : 'yemek'} ikon={secilen.sarj ? 'simsek' : 'yemek'} ust="Sonraki mola · senin seçtiğin" ad={secilen.ad} />
+                <MolaBasligi tur={secilen.sarj ? 'sarj' : secilen.yakit ? 'yakit' : 'yemek'} ikon={secilen.sarj ? 'simsek' : secilen.yakit ? 'pompa' : 'yemek'} ust="Sonraki mola · senin seçtiğin" ad={secilen.ad} />
                 <Uzaklik km={canliKonum ? Math.max(0, Math.round(secilen.yolKm - konumKm)) : secilen.ileriKm} yan={secilen.sapma} />
-                <Yazi kalinlik="orta" style={{ fontSize: 14 }}>{secilen.sarj ? `Şarj + ${secilen.tur.toLocaleLowerCase('tr-TR')}` : secilen.tur}</Yazi>
+                <Yazi kalinlik="orta" style={{ fontSize: 14 }}>{secilen.sarj || secilen.yakit ? `${secilen.sarj ? 'Şarj' : 'Yakıt'} + ${secilen.tur.toLocaleLowerCase('tr-TR')}` : secilen.tur}</Yazi>
               </>
             ) : sonraki ? (
               <>
-                <MolaBasligi tur="sarj" ikon="simsek" ust="Sonraki mola · tahmini" ad={sonraki.ad} />
+                <MolaBasligi tur={molaTuru} ikon={molaIkonu} ust={`Sonraki ${molaAdi} molası · tahmini`} ad={sonraki.ad} />
                 <Uzaklik km={canliKonum ? sonrakiKm : sonraki.yolKm} yan={sonrakiDk != null ? sureMetni(sonrakiDk) : 'çıkıştan'} varis={sonrakiSaat} />
-                {sonraki.yemek ? <Yazi kalinlik="orta" style={{ fontSize: 14 }}>Şarj + yemek</Yazi> : null}
+                {sonraki.yemek ? <Yazi kalinlik="orta" style={{ fontSize: 14 }}>{yakitli ? 'Yakıt' : 'Şarj'} + yemek</Yazi> : null}
               </>
             ) : (
               <>
-                <MolaBasligi tur="sarj" ikon="simsek" ust="Tahmini varış" ad={plan.duraklar.some((d) => d.tur === 'sarj') ? 'Sırada şarj molası yok' : 'Şarj molası gerekmiyor'} />
+                <MolaBasligi tur={molaTuru} ikon={molaIkonu} ust="Tahmini varış" ad={gerekliMi ? `Sırada ${molaAdi} molası yok` : `${yakitli ? 'Yakıt' : 'Şarj'} molası gerekmiyor`} />
                 <Uzaklik km={Math.max(0, Math.round((plan.toplamKm ?? 0) - (konumKm ?? 0)))} yan="kaldı" varis={varisSaati} />
               </>
             )}
 
             <View style={{ gap: 4 }}>
-              <BataryaCubugu yuzde={batarya} hedef={hedef} />
+              <BataryaCubugu yuzde={batarya} hedef={hedef} ne={ne} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                <Pressable onPress={() => setYuzdeAcik(!yuzdeAcik)} accessibilityRole="button" accessibilityLabel={`Batarya yüzde ${batarya}, güncelle`} style={{ minHeight: dokunma, justifyContent: 'center' }}>
+                <Pressable onPress={() => setYuzdeAcik(!yuzdeAcik)} accessibilityRole="button" accessibilityLabel={`${ne} yüzde ${batarya}, güncelle`} style={{ minHeight: dokunma, justifyContent: 'center' }}>
                   <Yazi style={{ fontSize: 14 }}>
-                    Şimdi <Yazi kalinlik="ekstra" style={{ fontSize: 14, ...baglanti }}>%{batarya}</Yazi>
+                    {yakitli ? 'Depo şimdi' : 'Şimdi'} <Yazi kalinlik="ekstra" style={{ fontSize: 14, ...baglanti }}>%{batarya}</Yazi>
                   </Yazi>
                 </Pressable>
                 {hedef == null ? null : (
@@ -283,8 +294,8 @@ export default function Yolda() {
                   onSubmitEditing={() => setYuzdeAcik(false)}
                   inputMode="numeric"
                   autoFocus
-                  accessibilityLabel="Şu anki batarya yüzdesi"
-                  placeholder="Şu anki batarya (%)"
+                  accessibilityLabel={`Şu anki ${ne.toLocaleLowerCase('tr-TR')} yüzdesi`}
+                  placeholder={`Şu anki ${ne.toLocaleLowerCase('tr-TR')} (%)`}
                   placeholderTextColor={renk.soluk}
                   style={{ minHeight: 48, borderWidth: 2, borderColor: renk.cizgiKoyu, borderRadius: 10, paddingHorizontal: 12, color: renk.yazi, fontFamily: yazi.orta, fontSize: 17 }}
                 />
@@ -296,27 +307,27 @@ export default function Yolda() {
               ) : !yol.nokta ? (
                 <Yazi style={{ fontSize: 13, color: renk.soluk }}>Konum kapalı: değerler plana göre.</Yazi>
               ) : canliKonum ? (
-                <Yazi style={{ fontSize: 13, color: renk.soluk }}>Tahmini değer; planlı molalarda şarj ettiğin varsayılır.</Yazi>
+                <Yazi style={{ fontSize: 13, color: renk.soluk }}>Tahmini değer; planlı molalarda {yakitli ? 'depoyu doldurduğun' : 'şarj ettiğin'} varsayılır.</Yazi>
               ) : null}
             </View>
 
-            {dusuk || (hedef != null && hedef >= EN_AZ_MOLA_YUZDE) || (!secilen && sonraki?.yedek) ? (
+            {dusuk || (hedef != null && hedef >= enAz) || (!secilen && sonraki?.yedek) ? (
               <View style={{ borderTopWidth: 1, borderColor: renk.cizgi, paddingTop: 10, gap: 4 }}>
                 {dusuk ? (
                   <View role="alert" style={{ borderWidth: 2, borderColor: renk.uyari, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
                     <Yazi kalinlik="ekstra" style={{ fontSize: 14 }}>
-                      Tahmine göre {sonraki ? 'şarj molasına' : 'varışa'} %{hedefYuzde} ile varırsın.
+                      Tahmine göre {sonraki ? `${molaAdi} molasına` : 'varışa'} %{hedefYuzde} ile varırsın.
                       {yedekVar ? ` Yedek: ${sonraki!.yedek!.ad}, ${yedekKm} km.` : ''}
                     </Yazi>
                     {yedekVar ? null : (
                       <Link href="/sarj" asChild>
                         <Pressable accessibilityRole="link" style={{ minHeight: dokunma, justifyContent: 'center' }}>
-                          <Yazi kalinlik="kalin" style={{ fontSize: 14, ...baglanti }}>En yakın hızlı istasyonu bul</Yazi>
+                          <Yazi kalinlik="kalin" style={{ fontSize: 14, ...baglanti }}>{yakitli ? 'En yakın akaryakıt istasyonunu bul' : 'En yakın hızlı istasyonu bul'}</Yazi>
                         </Pressable>
                       </Link>
                     )}
                   </View>
-                ) : hedef != null && hedef >= EN_AZ_MOLA_YUZDE ? (
+                ) : hedef != null && hedef >= enAz ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                     <Ikon ad="kalkan" boyut={14} renk={renk.guvenli} kalinlik={2.4} />
                     <Yazi kalinlik="kalin" style={{ flex: 1, fontSize: 13, color: renk.guvenli }}>Güvenli payla varman bekleniyor</Yazi>
@@ -332,6 +343,17 @@ export default function Yolda() {
               </Pressable>
             ) : null}
           </View>
+
+          {dinlenme || plan.uyari ? (
+            <View style={{ ...kart, padding: 14, gap: 6, ...(plan.uyari ? { borderWidth: 2, borderColor: renk.uyari } : null) }}>
+              {plan.uyari ? <Yazi style={{ fontSize: 14 }}>{plan.uyari}</Yazi> : null}
+              {dinlenme ? (
+                <Yazi kalinlik="kalin" style={{ fontSize: 14 }}>
+                  Dinlenme molası · {Math.max(0, Math.round(dinlenme.yolKm - (konumKm ?? 0)))} km sonra, {dinlenme.dinlenme!.dakika} dk dinlen
+                </Yazi>
+              ) : null}
+            </View>
+          ) : null}
 
           {disarida ? (
             <View role="alert" style={{ ...kart, borderWidth: 2, borderColor: renk.uyari, padding: 14, gap: 10 }}>
@@ -391,7 +413,7 @@ export default function Yolda() {
                 <KucukButon ikon="tuvalet" etiket="Tuvalet" />
               </Link>
               <Link href="/sarj" asChild>
-                <KucukButon ikon="simsek" etiket="Şarj" />
+                <KucukButon ikon={molaIkonu} etiket={yakitli ? 'Yakıt' : 'Şarj'} />
               </Link>
             </View>
             <Pressable onPress={yakinda('Sesli sorma')} accessibilityRole="button" accessibilityLabel="Sesli sor" style={{ height: 52, borderRadius: 26, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
@@ -399,7 +421,7 @@ export default function Yolda() {
               <Yazi kalinlik="ekstra" style={{ color: renk.vurguUstu }}>Sesli sor</Yazi>
             </Pressable>
             <Bildirim metin={bildirim} />
-            {arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} /> : null}
+            {!yakitli && arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} /> : null}
           </View>
         </View>
       </ScrollView>

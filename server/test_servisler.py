@@ -21,6 +21,10 @@ class ServisTesti(unittest.TestCase):
     """Sahte anahtar, geçici sayaç dosyası, boş bellek."""
 
     def setUp(self):
+        # Dinlenme molası test_yakit.py içinde sınanır; buradaki testler şarj duraklarına bakar.
+        yama = mock.patch.object(main.yakit_plani, "EN_UZUN_SURUS_DK", 10**6)
+        yama.start()
+        self.addCleanup(yama.stop)
         sinir.sifirla()
         gecici = tempfile.TemporaryDirectory()
         self.addCleanup(gecici.cleanup)
@@ -130,6 +134,10 @@ class YolUstuTestleri(ServisTesti):
     GOVDE = {"cizgi": ortak.cizgi_yap(UZUN_ROTA), "surusDk": 360}
 
     def setUp(self):
+        # Dinlenme molası test_yakit.py içinde sınanır; buradaki testler şarj duraklarına bakar.
+        yama = mock.patch.object(main.yakit_plani, "EN_UZUN_SURUS_DK", 10**6)
+        yama.start()
+        self.addCleanup(yama.stop)
         sinir.sifirla()
         super().setUp()
         self.yerler = [_yer("sarjli", 29.4), _yer("sarjsiz", 29.2), _yer("uzakta", 29.3, enlem=40.2),
@@ -249,6 +257,10 @@ class FiyatTestleri(unittest.TestCase):
 
 class PlanFiyatTestleri(ServisTesti):
     def setUp(self):
+        # Dinlenme molası test_yakit.py içinde sınanır; buradaki testler şarj duraklarına bakar.
+        yama = mock.patch.object(main.yakit_plani, "EN_UZUN_SURUS_DK", 10**6)
+        yama.start()
+        self.addCleanup(yama.stop)
         sinir.sifirla()
         super().setUp()
         os.environ["GOOGLE_SERVER_KEY"] = ""

@@ -59,7 +59,8 @@ export function bataryaTahmini(plan: Plan, elle: ElleYuzde | null, konumKm: numb
   if (konumKm == null) return elle?.yuzde ?? plan.cikisYuzde;
   let bas = elle ? { yuzde: elle.yuzde, km: elle.km ?? konumKm } : { yuzde: plan.cikisYuzde, km: 0 };
   for (const d of plan.duraklar) {
-    if (d.sarj && gecildi(d.yolKm, konumKm) && bas.km < d.yolKm - GECILDI_KM) bas = { yuzde: d.sarj.bitisYuzde, km: d.yolKm };
+    const dolum = d.sarj ?? d.yakit; // planlı molada şarj edildi ya da depo dolduruldu sayılır
+    if (dolum && gecildi(d.yolKm, konumKm) && bas.km < d.yolKm - GECILDI_KM) bas = { yuzde: dolum.bitisYuzde, km: d.yolKm };
   }
   return yuzdeSonra(bas.yuzde, konumKm - bas.km, menzilKm);
 }

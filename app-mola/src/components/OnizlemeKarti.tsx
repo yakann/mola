@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { rotayiOnizle, sunucuVar } from '../api';
 import type { RotaOnizlemesi } from '../data/tipler';
 import type { Arac } from '../lib/arac';
+import type { YakitAraci } from '../lib/yakit';
 import type { Tercihler } from '../state/plan';
 import { sureMetni } from '../lib/sure';
 import { cikisCoz, cikisEtiketi } from '../lib/cikis';
@@ -27,11 +28,12 @@ function Deger({ deger, birim }: { deger: string; birim: string }) {
 type Props = {
   yolculuk: Pick<Tercihler, 'nereden' | 'nereye' | 'neredenYer' | 'nereyeYer' | 'cikisYuzde' | 'guc' | 'sarjHedefYuzde' | 'cikisGunu' | 'cikisSaati' | 'cikisTarihi'>;
   arac: Arac;
+  yakit?: YakitAraci | null; // doluysa yakıtlı araç
   rotaBulundu: (cizgi: string | undefined) => void; // harita aynı rotayı çizer
   onizlemeBulundu: (o: RotaOnizlemesi) => void; // anahtarların alt yazıları buna göre
 };
 
-export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, onizlemeBulundu }: Props) {
+export function OnizlemeKarti({ yolculuk, arac, yakit, rotaBulundu, onizlemeBulundu }: Props) {
   const { renk, kart } = useTema();
   const { nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde } = yolculuk;
   const secim = cikisCoz({ gun: yolculuk.cikisGunu, saat: yolculuk.cikisSaati, tarih: yolculuk.cikisTarihi });
@@ -45,7 +47,7 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, onizlemeBulundu }: 
     if (!nereden.trim() || !nereye.trim() || !gecerli) return;
     // Her tuşta rota sorulmasın: yazma bitince bir kez.
     const zaman = setTimeout(() => {
-      rotayiOnizle({ nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde }, arac, cikis)
+      rotayiOnizle({ nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde }, arac, cikis, yakit)
         .then((s) => {
           if (!guncel) return;
           setO(s);
@@ -58,7 +60,7 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, onizlemeBulundu }: 
       guncel = false;
       clearTimeout(zaman);
     };
-  }, [nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde, cikis, gecerli, arac, rotaBulundu, onizlemeBulundu]);
+  }, [nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde, cikis, gecerli, arac, yakit, rotaBulundu, onizlemeBulundu]);
 
   if (!o) return null;
   return (
@@ -81,11 +83,19 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, onizlemeBulundu }: 
         </Yazi>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Rozet tur="sarj" boyut={26}>
-          <Ikon ad="simsek" boyut={13} kalinlik={2.8} />
+        <Rozet tur={yakit ? 'yakit' : 'sarj'} boyut={26}>
+          <Ikon ad={yakit ? 'pompa' : 'simsek'} boyut={13} kalinlik={2.8} />
         </Rozet>
         <Yazi style={{ flex: 1, fontSize: 15, lineHeight: 21 }}>
-          {o.sarjSayisi ? (
+          {yakit ? (
+            o.yakitSayisi ? (
+              <>
+                Bu araçla tahminen <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>{o.yakitSayisi} yakıt molası</Yazi>
+              </>
+            ) : (
+              'Bu depoyla yakıt molası gerekmeyebilir.'
+            )
+          ) : o.sarjSayisi ? (
             <>
               Bu araçla tahminen <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>{o.sarjSayisi} şarj molası</Yazi>
             </>
@@ -94,7 +104,7 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, onizlemeBulundu }: 
           )}
         </Yazi>
       </View>
-      {o.sarjSayisi ? <Yazi style={{ fontSize: 13, color: renk.soluk }}>"Planla"ya basınca molalar seçimlerine göre yerleşir.</Yazi> : null}
+      {o.sarjSayisi || o.yakitSayisi ? <Yazi style={{ fontSize: 13, color: renk.soluk }}>"Planla"ya basınca molalar seçimlerine göre yerleşir.</Yazi> : null}
     </View>
   );
 }

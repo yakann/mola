@@ -10,6 +10,7 @@ import math
 import fiyat
 import google_api
 import sapma
+import yakit_fiyat
 from corridor import cumulative_km, haversine, point_to_route
 from ortak import cizgi_yap
 
@@ -56,6 +57,13 @@ def _yakin_dc(yer: dict, istasyonlar: list, en_uzak_km: float) -> dict | None:
     return max(yakin, key=lambda s: s["max_dc_kw"], default=None)
 
 
+def _yakin_benzinlik(yer: dict, istasyonlar: list) -> dict | None:
+    """Yere yürüme mesafesindeki en yakın akaryakıt istasyonu."""
+    yakin = [(haversine((yer["lat"], yer["lon"]), (s["lat"], s["lon"])), s) for s in istasyonlar
+             if abs(s["lat"] - yer["lat"]) < 0.01 and abs(s["lon"] - yer["lon"]) < 0.015]
+    return min(((d, s) for d, s in yakin if d <= SARJ_YAKIN_KM), key=lambda x: x[0], default=(0, None))[1]
+
+
 def _yerlestir(yerler: list, parca: list, en_uzak_km: float):
     """(yer, ileri km, rotaya uzaklık) — uzak olanlar elenir."""
     toplamlar = cumulative_km(parca)
@@ -67,7 +75,7 @@ def _yerlestir(yerler: list, parca: list, en_uzak_km: float):
 
 
 def yemek(noktalar, surus_dk, konum_km, sarj_da: bool, istasyonlar: list, fiyatlar: dict,
-          gece: bool = False) -> list[dict]:
+          gece: bool = False, yakit: tuple | None = None) -> list[dict]:
     """Gece: 24 saat açık olabilecek tesisler aranır; açık oldukları doğrulanmaz (yer açılınca /yer)."""
     parca, _ = kesit(noktalar, surus_dk, konum_km, YEMEK_DK)
     cizgi = cizgi_yap(parca)
@@ -79,13 +87,17 @@ def yemek(noktalar, surus_dk, konum_km, sarj_da: bool, istasyonlar: list, fiyatl
         yerler = google_api.rota_boyunca_ara("restoran", cizgi, tur="restaurant", yalniz_acik=True)
     sonuc = []
     for y, km, uzaklik in _yerlestir(yerler, parca, YEMEK_EN_UZAK_KM):
-        istasyon = _yakin_dc(y, istasyonlar, SARJ_YAKIN_KM)
-        if sarj_da and istasyon is None:
+        benzinlik = _yakin_benzinlik(y, yakit[0]) if yakit else None
+        istasyon = None if yakit else _yakin_dc(y, istasyonlar, SARJ_YAKIN_KM)
+        if sarj_da and istasyon is None and benzinlik is None:
             continue
         dk = sapma_dk(uzaklik)
         oneri = {"id": y["placeId"], "ad": y["ad"], "tur": y["tur"] or ("Tesis" if gece else "Restoran"), "ileriKm": round(km),
                  "sapma": f"~+{dk} dk" if dk else "rota üstünde", "konum": {"lat": y["lat"], "lon": y["lon"]}}
-        if sarj_da:
+        if benzinlik:
+            oneri["yakit"] = {"marka": benzinlik.get("brand"),
+                              **yakit_fiyat.bul(yakit[1], benzinlik.get("city"), benzinlik.get("brand"), yakit[2])}
+        elif sarj_da:
             oneri["sarj"] = {"kw": round(istasyon["max_dc_kw"]), **fiyat.bul(fiyatlar, istasyon.get("brand"))}
         sonuc.append(oneri)
     # Google'ın alaka sırasındaki ilk 5; en yakın 5'i almak hepsini çıkışın dibine yığıyor.

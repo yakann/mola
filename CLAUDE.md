@@ -36,6 +36,7 @@ Mac'te Python komutu `python3` (Windows'ta `python`). Sunucu paketleri `server/.
   - Tek dosyalık web önizlemesi: `npm --prefix app-mola run onizleme` → `app-mola/onizleme/index.html`
   - `.env` dosyası `app-mola/` içinde (örnek: `app-mola/.env.example`).
 - `server/`: EPDK çekme, rota koridoru, Google ve TomTom istekleri. Anahtarlar `server/.env` (örnek: `server/.env.example`); fiyatlar elle `server/data/fiyatlar.json`. Testler: `cd server` içinde `.venv/bin/python -m unittest`.
+  - Yakıt (benzin, dizel, LPG, hibrit): `python osm_istasyon.py` istasyonları OSM dökümünden çıkarır (© OpenStreetMap katkıcıları, ODbL); `python yakit_fiyat.py` günde bir EPDK il fiyatı çeker. Ayrıntı: NOTLAR.md.
 - Önizleme adresi (yalnızca sahibine açık): https://claude.ai/artifact/Dk2sM7QLe7yprrqrewoEQL
 - Yapılanlar, bilinen sınırlar ve "Karar bekleyenler": NOTLAR.md.
 

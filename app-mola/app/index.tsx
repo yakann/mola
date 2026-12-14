@@ -16,6 +16,7 @@ import { cikisAlani, type CikisGunu } from '../src/lib/cikis';
 import { fiyatNotu } from '../src/lib/fiyat';
 import type { RotaOnizlemesi } from '../src/data/tipler';
 import { dokunma, yazi, useTema } from '../src/theme';
+import { DEPO_SECENEKLERI, YAKIT_ETIKETI, depoMetni } from '../src/lib/yakit';
 
 function Ayrac() {
   const { renk } = useTema();
@@ -73,6 +74,24 @@ function SecimAlani({ etiket, ikon, deger, okunan, acik, onPress }: { etiket: st
   );
 }
 
+// "Elektrik / Benzin, dizel, LPG" geçişi: seçili olan koyu dolgulu.
+function TurGecisi({ yakitli, sec }: { yakitli: boolean; sec: (yakitli: boolean) => void }) {
+  const { renk } = useTema();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel="Yakıt tipi" style={{ flexDirection: 'row', alignSelf: 'flex-start', gap: 4, padding: 4, borderRadius: 10, backgroundColor: renk.kartSecili, borderWidth: 1, borderColor: renk.cizgi, marginTop: -12 }}>
+      {([[false, 'simsek', 'Elektrik'], [true, 'pompa', 'Benzin, dizel, LPG']] as const).map(([deger, ikon, etiket]) => {
+        const secili = deger === yakitli;
+        return (
+          <Pressable key={etiket} onPress={() => sec(deger)} accessibilityRole="radio" aria-checked={secili} style={{ minHeight: dokunma, paddingHorizontal: 14, borderRadius: 7, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: secili ? renk.yazi : 'transparent' }}>
+            <Ikon ad={ikon} boyut={14} renk={secili ? renk.zemin : renk.solukAcik} kalinlik={2.4} />
+            <Yazi kalinlik={secili ? 'ekstra' : 'kalin'} style={{ fontSize: 14, color: secili ? renk.zemin : renk.solukAcik }}>{etiket}</Yazi>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 // Ekranda zayıftan güçlüye.
 const SIRA: SarjGucu[] = ['ac', 'dc', '120', '180'];
 const GUC_ACIKLAMASI: Record<SarjGucu, string> = {
@@ -85,7 +104,7 @@ const GUC_ACIKLAMASI: Record<SarjGucu, string> = {
 export default function Planla() {
   const { renk, kart } = useTema();
   const [zamanAcik, setZamanAcik] = useState(false);
-  const { tercihler: t, guncelle, arac, plan, setPlan, kayitli, kayitliPlaniAc } = usePlan();
+  const { tercihler: t, guncelle, arac, yakitKaydi, yakit, setYakit, plan, setPlan, kayitli, kayitliPlaniAc } = usePlan();
   const router = useRouter();
   const [hata, setHata] = useState<PlanHatasi | null>(null);
   const [bekliyor, setBekliyor] = useState(false);
@@ -93,6 +112,19 @@ export default function Planla() {
   const [onizlemeRotasi, setOnizlemeRotasi] = useState<string>();
   const [onizleme, setOnizleme] = useState<RotaOnizlemesi>(); // bilinmiyorsa anahtarlar olduğu gibi
   const fiyatBilgisi = onizleme?.fiyatBilgisi;
+  const yakitli = yakitKaydi.tip !== 'elektrik';
+  const cikisYuzde = yakitli ? t.depoYuzde : t.cikisYuzde; // batarya ya da depo
+  const cikisDegistir = (n: number) => guncelle(yakitli ? { depoYuzde: n } : { cikisYuzde: n });
+  const turSec = (fuel: boolean) => {
+    if (fuel === yakitli) return;
+    setHata(null);
+    setSarjMetni(null);
+    setOnizleme(undefined);
+    if (!fuel) return setYakit({ ...yakitKaydi, tip: 'elektrik', sonTip: yakitKaydi.tip });
+    const yeni = { ...yakitKaydi, tip: yakitKaydi.sonTip ?? 'benzin' } as const;
+    setYakit(yeni);
+    if (!yeni.depoL || !yeni.tuketimL100) router.push('/arac'); // depo ve tüketim uydurulmaz
+  };
   const geziYok = onizleme?.geziOnerisi === false || plan?.gezi === 'yok';
 
   const sarjYaz = (v: string) => {
@@ -100,7 +132,7 @@ export default function Planla() {
     setSarjMetni(rakam);
     const n = Number(rakam);
     if (n >= 1 && n <= 100) {
-      guncelle({ cikisYuzde: n });
+      cikisDegistir(n);
       setHata(null);
     }
   };
@@ -111,10 +143,14 @@ export default function Planla() {
       setHata(new PlanHatasi('Nereden ve nereye alanlarını doldur.', 'diger'));
       return;
     }
+    if (yakitli && !yakit) {
+      setHata(new PlanHatasi('Aracının depo ve tüketim bilgisini gir.', 'diger'));
+      return;
+    }
     setHata(null);
     setBekliyor(true);
     try {
-      setPlan(await planiCikar({ ...t, ...ek }, arac));
+      setPlan(await planiCikar({ ...t, ...ek, cikisYuzde }, arac, yakit));
       router.push('/ozet');
     } catch (e) {
       setHata(e instanceof PlanHatasi ? e : new PlanHatasi('Plan çıkarılamadı. Tekrar dene.', 'sunucu'));
@@ -154,12 +190,12 @@ export default function Planla() {
         />
         <SecimAlani
           etiket="Çıkışta"
-          ikon="batarya"
-          deger={`%${t.cikisYuzde} batarya`}
-          okunan={`Çıkışta şarj yüzde ${t.cikisYuzde}, değiştir`}
+          ikon={yakitli ? 'pompa' : 'batarya'}
+          deger={yakitli ? depoMetni(t.depoYuzde) : `%${t.cikisYuzde} batarya`}
+          okunan={`Çıkışta ${yakitli ? 'depo' : 'şarj'} yüzde ${cikisYuzde}, değiştir`}
           acik={sarjMetni !== null}
           onPress={() => {
-            setSarjMetni(sarjMetni === null ? String(t.cikisYuzde) : null);
+            setSarjMetni(sarjMetni === null ? String(cikisYuzde) : null);
             setZamanAcik(false);
           }}
         />
@@ -192,46 +228,70 @@ export default function Planla() {
           ) : null}
           <Yazi style={{ fontSize: 14, color: renk.soluk }}>
             {t.cikisGunu === 'simdi'
-              ? 'Hemen çıkıyorsun. Bataryayı aracından okuyamadığımız için "Çıkışta" yüzdesini kontrol et.'
+              ? `Hemen çıkıyorsun. ${yakitli ? 'Depoyu' : 'Bataryayı'} aracından okuyamadığımız için "Çıkışta" alanını kontrol et.`
               : 'Mola saatlerini ve yoldaki hava durumunu bu saate göre hesaplarız.'}
           </Yazi>
         </View>
       ) : null}
 
+      {sarjMetni !== null && yakitli ? (
+        <View style={{ marginTop: -12 }}>
+          <IkiliSecici<string>
+            etiket="Depo doluluğu"
+            deger={String(t.depoYuzde)}
+            sec={(y) => {
+              guncelle({ depoYuzde: Number(y) });
+              setSarjMetni(y);
+              setHata(null);
+            }}
+            secenekler={DEPO_SECENEKLERI.map((s) => ({ deger: String(s.yuzde), etiket: s.etiket }))}
+          />
+        </View>
+      ) : null}
       {sarjMetni !== null ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -12 }}>
-          <Yazi style={{ flex: 1, fontSize: 15 }}>Çıkışta şarj (%)</Yazi>
+          <Yazi style={{ flex: 1, fontSize: 15 }}>Çıkışta {yakitli ? 'depo' : 'şarj'} (%)</Yazi>
           <TextInput
             value={sarjMetni}
             onChangeText={sarjYaz}
             autoFocus
             inputMode="numeric"
-            accessibilityLabel="Çıkışta şarj yüzdesi"
+            accessibilityLabel={`Çıkışta ${yakitli ? 'depo' : 'şarj'} yüzdesi`}
             style={{ width: 96, minHeight: dokunma, backgroundColor: renk.kart, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 8, paddingHorizontal: 12, fontFamily: yazi.orta, fontSize: 17, color: renk.yazi }}
           />
         </View>
       ) : null}
 
+      <TurGecisi yakitli={yakitli} sec={turSec} />
+
       <Link href="/arac" asChild>
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={`Aracı değiştir: ${arac.ad}`}
+          accessibilityLabel={`Aracı değiştir: ${yakitli ? YAKIT_ETIKETI[yakitKaydi.tip] : arac.ad}`}
           style={{ ...kart, borderRadius: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -8 }}
         >
           <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: renk.kartSecili, alignItems: 'center', justifyContent: 'center' }}>
             <Ikon ad="araba" boyut={22} renk={renk.yazi} />
           </View>
           <View style={{ flex: 1 }}>
-            <Yazi kalinlik="ekstra">{arac.ad}</Yazi>
-            <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>Elektrik · {arac.bataryaKwh.toLocaleString('tr-TR')} kWh batarya</Yazi>
+            <Yazi kalinlik="ekstra">{yakitli ? 'Aracın' : arac.ad}</Yazi>
+            <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>
+              {!yakitli
+                ? `Elektrik · ${arac.bataryaKwh.toLocaleString('tr-TR')} kWh batarya`
+                : yakit
+                  ? `${YAKIT_ETIKETI[yakit.yakitTipi]} · ${yakit.depoL.toLocaleString('tr-TR')} L depo · ${yakit.tuketimL100.toLocaleString('tr-TR')} L/100 km`
+                  : `${YAKIT_ETIKETI[yakitKaydi.tip]} · depo ve tüketimi gir`}
+            </Yazi>
           </View>
           <Yazi kalinlik="kalin" style={{ fontSize: 14, color: renk.soluk }}>Değiştir</Yazi>
           <Ikon ad="sag" boyut={16} renk={renk.soluk} kalinlik={2.4} />
         </Pressable>
       </Link>
 
-      {arac.evdbUrl ? <View style={{ marginTop: -16 }}><EvdbBaglantisi url={arac.evdbUrl} /></View> : null}
+      {!yakitli && arac.evdbUrl ? <View style={{ marginTop: -16 }}><EvdbBaglantisi url={arac.evdbUrl} /></View> : null}
 
+      {yakitli ? null : (
+      <>
       <View style={{ gap: 8 }}>
         <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>Hangi güçte şarj edelim?</Yazi>
         <IkiliSecici<SarjGucu>
@@ -259,6 +319,8 @@ export default function Planla() {
         />
         <Yazi style={{ fontSize: 14, color: renk.soluk }}>Yüksek hedef: daha az mola, ama her mola daha uzun. %80'den sonra şarj yavaşlar.</Yazi>
       </View>
+      </>
+      )}
 
       <View style={{ gap: 10 }}>
         <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>Yolda neler olsun?</Yazi>
@@ -273,14 +335,14 @@ export default function Planla() {
                 deger={t.yemekYeri}
                 sec={(d) => guncelle({ yemekYeri: d })}
                 secenekler={[
-                  { deger: 'sarjla-ayni', etiket: 'Şarjla aynı yerde' },
+                  { deger: 'sarjla-ayni', etiket: yakitli ? 'Yakıtla aynı yerde' : 'Şarjla aynı yerde' },
                   { deger: 'iyi-bir-yer', etiket: 'İyi bir yer olsun' },
                 ]}
               />
               <Yazi style={{ fontSize: 14, color: renk.soluk }}>
                 {t.yemekYeri === 'sarjla-ayni'
-                  ? 'Şarj ederken yemek yersin, ayrıca durmazsın.'
-                  : 'Meşhur bir yer için rotadan biraz sapabiliriz; şarj ayrı yerde olabilir.'}
+                  ? `${yakitli ? 'Yakıt molasında' : 'Şarj ederken'} yemek yersin, ayrıca durmazsın.`
+                  : `Meşhur bir yer için rotadan biraz sapabiliriz; ${yakitli ? 'yakıt' : 'şarj'} ayrı yerde olabilir.`}
               </Yazi>
             </View>
           ) : null}
@@ -289,7 +351,7 @@ export default function Planla() {
           <Ayrac />
           {fiyatBilgisi?.tabloBos ? null : ( // hiç fiyat yoksa anahtar gizli; seçim saklı kalır
             <>
-              <AnahtarSatiri tur="sarj" ikon="simsek" baslik="En ucuz şarj" aciklama={fiyatNotu(fiyatBilgisi) ?? 'Yol biraz uzasa da ucuz istasyonları seçeriz'} acik={t.enUcuzSarj} degistir={() => guncelle({ enUcuzSarj: !t.enUcuzSarj })} />
+              <AnahtarSatiri tur={yakitli ? 'yakit' : 'sarj'} ikon={yakitli ? 'pompa' : 'simsek'} baslik={yakitli ? 'En ucuz yakıt' : 'En ucuz şarj'} aciklama={fiyatNotu(fiyatBilgisi) ?? (yakitli ? 'Bülten fiyatı en düşük istasyonu seçeriz' : 'Yol biraz uzasa da ucuz istasyonları seçeriz')} acik={t.enUcuzSarj} degistir={() => guncelle({ enUcuzSarj: !t.enUcuzSarj })} />
               <Ayrac />
             </>
           )}
@@ -300,9 +362,9 @@ export default function Planla() {
       <View style={{ marginTop: 'auto', gap: 8 }}>
         {bekliyor ? (
           <Hesaplaniyor />
-        ) : hata?.tur === 'sarj-yetmiyor' ? (
-          <SarjYetmiyor mesaj={hata.message} yakin={hata.yakin} sarjiGuncelle={() => {
-              setSarjMetni(String(t.cikisYuzde));
+        ) : hata?.tur === 'sarj-yetmiyor' || hata?.tur === 'yakit-yetmiyor' ? (
+          <SarjYetmiyor yakit={hata.tur === 'yakit-yetmiyor'} mesaj={hata.message} yakin={hata.yakin} sarjiGuncelle={() => {
+              setSarjMetni(String(cikisYuzde));
               setZamanAcik(false);
             }} />
         ) : hata?.tur === 'guc-yetmiyor' && hata.oneri ? (
@@ -338,7 +400,7 @@ export default function Planla() {
   const harita = (
     <View style={{ flex: 1 }}>
       <Harita duraklar={null} nereden={t.nereden} nereye={t.nereye} rota={onizlemeRotasi} />
-      <OnizlemeKarti yolculuk={t} arac={arac} rotaBulundu={setOnizlemeRotasi} onizlemeBulundu={setOnizleme} />
+      {yakitli && !yakit ? null : <OnizlemeKarti yolculuk={{ ...t, cikisYuzde }} arac={arac} yakit={yakit} rotaBulundu={setOnizlemeRotasi} onizlemeBulundu={setOnizleme} />}
     </View>
   );
 

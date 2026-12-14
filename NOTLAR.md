@@ -153,6 +153,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 9. ~~IP sınırı dışında kalan Google uçları~~ 12 Aralık 2026'da kapatıldı: Google'a giden bütün uçlar IP sınırında (bkz. "Sınırlar").
 10. **Google Console kotaları yeterli mi?** En dar olan SearchText günde 100: bir Tuvalet listesi 4 istek, yani günde yaklaşık 25 liste (bütün kullanıcılar). Tek IP bunu tek başına bitirebilir. ComputeRoutes 300, gerçek sapmayla yaklaşık 33–60 plana yeter. Kotalara dokunmadım; artırılsın mı?
 11. ~~Map ID~~ 12 Aralık 2026: Google Cloud'da "Mola" projesinde `mola-web` oluşturuldu (JavaScript, Vector): `1eadaadfa08213db23aa59d8`. `app-mola/.env` içine yazıldı; sunucuyla denendi, harita koyu açıldı. Yayın ortamında da `EXPO_PUBLIC_GOOGLE_MAP_ID` verilmeli. Özel stil bağlanmadı, koyu görünüm Google'ın varsayılanı.
+12. **EPDK fiyat isteği sayısı:** il servisleri il başına 1 istek istiyor (81 il × 2). "Günde birer istek" kuralıyla günde 1 il yenileniyor ve çoğu ilde ₺[FİYAT] görünüyor. Günde kaç isteğe izin var?
 
 ## Diğer
 - `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
@@ -525,3 +526,60 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - Otomatik seçim yalnızca testlerle denetlendi. Telefon haritası ve telefonda görünüm **denenmedi**.
 - Denemede Terminal'de çalışan sunucunun planında görülecek yer adı `[GÖRÜLECEK YER]` geldi; sunucu eski kodla açık kalmış olabilir, yeniden başlatıp bak.
 - Önizleme aynı adrese yeniden yayınlandı (sunucusuz örnek veri). claude.ai çerçevesi içinde açılışı görülmedi.
+
+## Yakıt tipi desteği: benzin, dizel, LPG, hibrit (14 Aralık 2026, GOREV.md)
+
+### EPDK servislerinin gerçek alanları
+Swagger: `https://apigateway.epdk.gov.tr/<ad>?swagger`. Hepsi JSON gövdeli GET. Her veri servisine bu gün en çok 1 istek gitti.
+
+| Servis | Gövde | Yanıt alanları | Denenen istek |
+|---|---|---|---|
+| `petrolPiyasasiIllereGoreAkaryakitFiyatlari` | `{"ilPlakaKodu":6}` | `GecerlilikTarihi, YakitTipi, Il, Marka, OrtalamaFiyat` (swagger) | `{}` → 200, gövde `null` |
+| `lpgPiyasasiIllereGoreFiyatlari` | `{"ilPlakakodu":60,"yururlulukTarihi":"19.08.2025"}` | swagger'da **örnek yanıt yok** | yalnız tarih → 400 (iki alan da zorunlu) |
+| `petrol8FirmaBulten` | `{"yururlulukTarihi":"13.12.2026"}` | `YakitTipi, Birim, ortalamaFiyat` (yalnız ülke geneli) | 200 |
+| `petrolBayiSatisFiyatBulten` | `{"raporTarihi":"..."}` | `Tarih, Yakıt, Ölçü Birimi, Fiyat` (il ve marka yok) | yalnız swagger |
+| `lpgBayiSatisFiyatBultenGunluk` | `{"raporTarihi":"..."}` | aynı sütunlar (il ve marka yok) | yalnız swagger |
+| `petrolBayilikLisansiSorgula`, `lpgBayilikLisansiSorgula` | `bayiLisansNo, dagiticiLisansNo, lisansDurumu[], vergiNo, unvan, tarih aralıkları` | örnek yanıt yok; koordinat **doğrulanmadı** | 400 "dagiticiLisansNo Alanı Zorunludur." |
+
+- `lisansws.epdk.gov.tr/services/bildirimPetrol8FirmaBulten` vb. SOAP: WSDL'de yalnız `genelSorgu` var, parametreleri belgesiz. Kullanılmadı.
+- **LPG il yanıtının alan adları doğrulanmadı.** `yakit_fiyat.ayristir` olası adları dener; hiçbir satır çıkmazsa ham yanıt `data/yakit_fiyat.json.lpg.ham` dosyasına yazılır. İlk gerçek çalıştırmadan sonra bakılmalı.
+
+### Veri kaynakları
+- **Fiyat:** yukarıdaki iki "illere göre" servisi. `server/yakit_fiyat.py` her çalışmada bir il için 1 petrol + 1 LPG isteği gönderir; aynı gün ikinci istek gitmez. İller sırayla döner (önce İstanbul–Antalya, Ankara, İzmir gibi yoğun olanlar).
+- **İstasyon:** lisans servisleri tek istekte liste vermiyor ve koordinat doğrulanamadı. Kaynak OpenStreetMap (Geofabrik Türkiye dökümü, `amenity=fuel`; `brand`, `fuel:lpg`). Lisans **ODbL 1.0**; atıf "© OpenStreetMap katkıcıları" (Şarj/Yakıt ekranında yazıyor).
+- **Google:** yeni istek türü yok; yalnız kullanıcı bir istasyonu açınca mevcut rota isteği gider.
+
+### Komutlar
+```
+cd server
+.venv/bin/pip install -r requirements.txt        # osmium eklendi
+curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf
+.venv/bin/python osm_istasyon.py                 # → data/yakit_istasyonlari.json (git'e girmez)
+.venv/bin/python yakit_fiyat.py                  # günde bir; --il 34 ile il seçilir
+```
+- Günlük çalıştırma henüz zamanlanmadı (cron yok).
+
+### Varsayımlar (ölçülmedi)
+- Yakıt molasında depo tam doldurulur; mola sabit 10 dakika.
+- Depo %20'nin altına inmeden mola; yedek istasyon için alt sınır %15 (`server/yakit.py`).
+- 2 sa 15 dk'dan uzun molasız sürüşe 15 dakikalık dinlenme eklenir (elektrikli dahil). Molanın yeri adlandırılmaz.
+- LPG araçta benzin deposu yarı dolu sayılır; plan yine LPG'ye göre kurulur, uyarı yazar.
+- Hibrit benzin gibi hesaplanır. Soğuk hava katsayısı yalnız elektrikli araçta.
+- 7 günden eski fiyat gösterilmez. Markanın ili yoksa il ortalaması; o da yoksa ₺[FİYAT].
+- İstasyonun ili, en yakın EPDK şarj istasyonunun ilinden alınır (sınıra yakın yerde yanlış olabilir).
+
+### Sınırlar
+- Günde 1 il yenilendiği ve 7 gün sınırı olduğu için illerin çoğunda ₺[FİYAT] görünür. Bkz. "Karar bekleyenler".
+- `fuel:lpg` etiketi olmayan istasyon LPG araca önerilmez; OSM kapsamı eksikse LPG rotasında boşluk çıkabilir.
+- Uygulamadaki sunucusuz örnek veri yer tutucudur.
+
+### Kontrol (14 Aralık 2026)
+- `server`: 148 test. `app-mola`: 58 test ve typecheck. Hepsi geçiyor.
+- OSM dökümü: 12.181 istasyon; 1.098'inde `fuel:lpg=yes`, 4'ünde "no", 11.079'unda etiket yok. 6.791'inde marka yok. Adı olmayan istasyon "Akaryakıt istasyonu" yazar.
+- Gerçek sunucuyla İstanbul → Antalya (690 km, yarım depo):
+  - Benzin 50 L, 6,5: 230. km'de 1 yakıt molası (depo %20), 3 dinlenme, varışta depo %40. Web'de de denendi.
+  - LPG 40 L, 8,5: 113. ve 455. km'de 2 yakıt molası, 2 dinlenme. Yalnız API ile denendi.
+- Sunucusuz önizlemede Planla, Aracım, Özet, Yolda, Yakıt ve Acıktım yakıtlı akışla açıldı.
+- **Denenmedi:** gerçek EPDK fiyat satırı (bugünkü istek hakkı doldu; her fiyat ₺[FİYAT]), gerçek sunucuyla Yakıt ve Acıktım ekranları, Google haritasında turuncu işaretler (deneme portu anahtarda izinli değil), gerçek telefon, gece teması.
+- `localhost:8000`'de eski kodla açık bir sunucu vardı. Yeni özellik için sunucuyu yeniden başlat.
+- Önizleme aynı adrese yeniden yayınlandı.

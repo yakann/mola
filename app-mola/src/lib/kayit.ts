@@ -1,7 +1,8 @@
 import type { Plan } from '../data/tipler';
 import type { Tercihler } from '../state/plan';
+import type { YakitKaydi } from './yakit';
 
-export type KayitliPlan = { plan: Plan; tercihler: Tercihler };
+export type KayitliPlan = { plan: Plan; tercihler: Tercihler; yakit?: YakitKaydi }; // yakit yoksa elektrik
 
 // Cihaza yazılacak hali. Google koşulu: görülecek yerden yalnızca place_id (id) saklanır,
 // adı ve konumu yalnızca oturumda durur. Rota çizgisi de Google'dan gelmiş olabilir.

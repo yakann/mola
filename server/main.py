@@ -38,6 +38,8 @@ import hesap
 import sapma
 import sinir
 import tomtom_api
+import yakit as yakit_plani
+import yakit_fiyat
 import yol_ustu
 from corridor import (STATIONS_PATH, cumulative_km, fetch_route, haversine, point_to_route, simplify,
                       stations_along)
@@ -52,6 +54,7 @@ TR = timezone(timedelta(hours=3))  # Türkiye saati; yaz saati yok
 YEDEK_EN_AZ_YUZDE = 15     # yedeğe bu payın altında varılacaksa yedek gösterilmez
 
 KORIDOR_KM = 2.0
+YAKIT_PATH = os.path.join(os.path.dirname(STATIONS_PATH), "yakit_istasyonlari.json")
 ZIYARET_SAATLERI = ("09:00", "18:00")  # VARSAYIM: müze ve tarihi yere bu saatler dışında varılmaz
 SAPMA_SINIR_DK = 12         # gerçek sapması bundan uzun istasyon atlanır
 EN_AZ_DC_KW = 100.0
@@ -114,6 +117,7 @@ class Yolculuk(BaseModel):
     sarjHedefYuzde: int = Field(default=SARJ_HEDEF_YUZDE, ge=50, le=100)  # molada kaça kadar
     cikis: Optional[datetime] = None  # ISO 8601; dilimsizse Türkiye saati. Yoksa "şimdi".
     guc: Literal["ac", "dc", "120", "180"] = "dc"  # kabul edilen istasyon gücü
+    yakit: Optional[yakit_plani.YakitAraci] = None  # doluysa elektrik dışı araç; cikisYuzde depo doluluğu
 
 
 class Tercihler(Yolculuk):
@@ -133,7 +137,7 @@ class KoridorIstegi(BaseModel):
     minKw: float = Field(default=0.0, ge=0, le=1000)
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def _oku(yol: str, degisme: float) -> list[dict]:
     with open(yol, encoding="utf-8") as f:
         return json.load(f)["stations"]
@@ -145,6 +149,21 @@ def istasyonlar() -> list[dict]:
     except (OSError, ValueError, KeyError):
         print("İstasyon verisi yok ya da okunamadı: server/data/stations.json")
         raise HTTPException(503, "İstasyon verisi şu an okunamıyor. Biraz sonra tekrar dene.")
+
+
+def yakit_istasyonlari() -> Callable:
+    """Yalnızca yakıtlı araç isteklerinde okunur: dosya yoksa elektrik akışı etkilenmez."""
+    def yukle() -> list[dict]:
+        try:
+            return _oku(YAKIT_PATH, os.path.getmtime(YAKIT_PATH))
+        except (OSError, ValueError, KeyError):
+            print("Akaryakıt istasyonu verisi yok ya da okunamadı: server/data/yakit_istasyonlari.json")
+            raise HTTPException(503, "Akaryakıt istasyonu verisi şu an okunamıyor. Biraz sonra tekrar dene.")
+    return yukle
+
+
+def yakit_fiyatlari() -> dict:
+    return yakit_fiyat.tablo(yakit_fiyat.oku(), simdi().date())
 
 
 def _rota(bas, son) -> tuple[list, float]:
@@ -345,7 +364,8 @@ def _saatleri_ekle(duraklar: list[dict], toplam_km: float, surus_dk: float, ciki
         sapma_dk = d.get("sapmaDk", 0)
         d["varisDk"] = round(yolda) + molada + sapma_dk
         d["varisSaati"] = _saat(cikis, d["varisDk"])
-        molada += d["sarj"]["dakika"] + sapma_dk if "sarj" in d else d["gezi"]["sapmaDk"] + d["gezi"]["geziDk"]
+        mola = d.get("sarj") or d.get("yakit") or d.get("dinlenme")
+        molada += mola["dakika"] + sapma_dk if mola else d["gezi"]["sapmaDk"] + d["gezi"]["geziDk"]
     return round(surus_dk) + molada
 
 
@@ -357,6 +377,91 @@ def _ziyaret_disi(p: dict, gezi: dict) -> bool:
 
 def _saat(cikis: datetime, dk: int) -> str:
     return (cikis + timedelta(minutes=dk)).strftime("%H:%M")
+
+
+GECE_YEMEGI = "Gece: otoyol tesisi ya da akaryakıt istasyonunda yemek. Açık olduğu doğrulanmadı."
+
+
+def _yakit_secimi(arac: yakit_plani.YakitAraci, adaylar: list, toplam_km: float, cikis_yuzde: int,
+                  fiyat_al: Optional[Callable], olcer: sapma.Olcer, rota: list, gezi: Optional[dict]) -> tuple:
+    """Molaları seçer, gerçek sapmalarını ölçer; uzun sapanı atlayıp yeniden seçer (şarjdaki gibi)."""
+    bilinen: dict = {}
+    while True:
+        isaretli = [s | {"sapma_dk": bilinen[s["id"]][0], "ek_km": bilinen[s["id"]][1]}
+                    if s["id"] in bilinen else s for s in adaylar]
+        sec = lambda liste: yakit_plani.molalar(liste, toplam_km, arac, cikis_yuzde, fiyat_al, gezi)
+        try:
+            sonuc = sec([s for s in isaretli if _yakin_sapma(s)])
+        except yakit_plani.Yetmiyor:
+            if all(map(_yakin_sapma, isaretli)):
+                raise
+            sonuc = sec(isaretli)  # başka aday yok: uzun sapmalı kalır, süresi yazılır
+        secilen = [m["istasyon"] for m in sonuc[0]] + [m["yedek"] for m in sonuc[0] if m["yedek"]]
+        kimlikle = {s["id"]: s for s in adaylar}
+        yeni = [kimlikle[i] for i in dict.fromkeys(s["id"] for s in secilen) if i not in bilinen]
+        olculen = olcer.olc(simplify(rota), yeni) if yeni else {}
+        if not olculen:
+            return sonuc
+        bilinen |= olculen
+
+
+def yakit_duragi(m: dict, arac: yakit_plani.YakitAraci, fiyatlar: dict) -> dict:
+    s = m["istasyon"]
+    fiyat_bilgisi = yakit_fiyat.bul(fiyatlar, s.get("city"), s.get("brand"), arac.yakitTipi)
+    litre = round((100 - m["varis"]) / 100 * arac.depoL)
+    f = fiyat_bilgisi["fiyatTlL"]
+    d = {"id": s["id"], "tur": "yakit", "ad": s.get("name") or "Akaryakıt istasyonu", "yolKm": round(s["route_km"]),
+         "sapmaDk": s["sapma_dk"] if "sapma_dk" in s else yol_ustu.sapma_dk(s["detour_km"]),
+         "sapmaTahmini": "sapma_dk" not in s, "konum": {"lat": s["lat"], "lon": s["lon"]},
+         "yakit": {"dakika": yakit_plani.DOLUM_DK, "baslangicYuzde": m["varis"], "bitisYuzde": 100, "litre": litre,
+                   "marka": s.get("brand"), "il": s.get("city"), "tutarTl": None if f is None else round(litre * f),
+                   **fiyat_bilgisi}}
+    y = m["yedek"]
+    if y:
+        d["yedek"] = {"ad": y.get("name") or "Akaryakıt istasyonu", "farkKm": round(y["route_km"] - s["route_km"]),
+                      "sapmaTahmini": "sapma_dk" not in y}
+    return d
+
+
+def yakit_plan(t: Tercihler, rota: list, surus_dk: float, cikis: datetime, istasyon_listesi: list, fiyatlar: dict,
+               olcer: sapma.Olcer, gezi: Optional[dict]) -> dict:
+    arac = t.yakit
+    adaylar, toplam_km = stations_along(rota, yakit_plani.uygun(istasyon_listesi, arac.yakitTipi), max_km=KORIDOR_KM)
+    ucuz = (lambda s: yakit_fiyat.bul(fiyatlar, s.get("city"), s.get("brand"), arac.yakitTipi)["fiyatTlL"]) \
+        if t.enUcuzSarj else None
+    # Görülecek yere sapmak yolu imkânsız kılıyorsa ya da saati uygun değilse o yer plandan çıkar.
+    for g in ([gezi, None] if gezi else [None]):
+        try:
+            secilen, varis, uyari = _yakit_secimi(arac, adaylar, toplam_km, t.cikisYuzde, ucuz, olcer, rota, g)
+        except yakit_plani.Yetmiyor:
+            if g:
+                continue
+            raise
+        duraklar = [yakit_duragi(m, arac, fiyatlar) for m in secilen]
+        if g:
+            duraklar.append({"id": g["id"], "tur": "gezi", "ad": g["ad"], "yolKm": round(g["route_km"]),
+                             "konum": {"lat": g["lat"], "lon": g["lon"]},
+                             "gezi": {"sapmaDk": g["sapmaDk"], "geziDk": g["geziDk"]}})
+        duraklar = yakit_plani.dinlenme_ekle(sorted(duraklar, key=lambda d: d["yolKm"]), toplam_km, surus_dk)
+        toplam_dk = _saatleri_ekle(duraklar, toplam_km, surus_dk, cikis)
+        if not (g and _ziyaret_disi({"duraklar": duraklar}, g)):
+            break
+    yakitlar = [d for d in duraklar if "yakit" in d]
+    if yakitlar and t.yemek and t.yemekYeri == "sarjla-ayni":
+        gece = not 6 <= int(yakitlar[0]["varisSaati"][:2]) < 22
+        yakitlar[0]["yemek"] = GECE_YEMEGI if gece else "[YEMEK YERİ], yakıt molasında"
+    for d in duraklar:
+        del d["varisDk"]
+    tutarlar = [d["yakit"]["tutarTl"] for d in yakitlar]
+    return {"nereden": t.nereden, "nereye": t.nereye, "toplamKm": round(toplam_km), "toplamDk": toplam_dk,
+            "cikis": cikis.isoformat(timespec="seconds"), "cikisYuzde": t.cikisYuzde, "cikisSaati": _saat(cikis, 0),
+            "varisSaati": _saat(cikis, toplam_dk), "sarjTutariTl": None, "varisYuzde": varis, "duraklar": duraklar,
+            "yakitTipi": arac.yakitTipi, "uyari": uyari,
+            "yakitTutariTl": sum(tutarlar) if tutarlar and None not in tutarlar else None,
+            "fiyatBilgisi": {"tabloBos": not fiyatlar, "toplam": len(adaylar),
+                             "bilinen": sum(yakit_fiyat.bul(fiyatlar, s.get("city"), s.get("brand"), arac.yakitTipi)
+                                            ["fiyatTlL"] is not None for s in adaylar)},
+            "ornekVeri": True}
 
 
 def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float, surus_dk: float, cikis: datetime,
@@ -380,14 +485,14 @@ def ornek_plan(t: Tercihler, adaylar: list[dict], toplam_km: float, surus_dk: fl
                          "konum": {"lat": gezi["lat"], "lon": gezi["lon"]},
                          "gezi": {"sapmaDk": gezi["sapmaDk"], "geziDk": gezi["geziDk"]}})
         duraklar.sort(key=lambda d: d["yolKm"])
+    duraklar = yakit_plani.dinlenme_ekle(duraklar, toplam_km, surus_dk)
     toplam_dk = _saatleri_ekle(duraklar, toplam_km, surus_dk, cikis)
     sarjlar = [d for d in duraklar if "sarj" in d]
     if sarjlar and t.yemek and t.yemekYeri == "sarjla-ayni":
         # İstasyonda yemek olup olmadığını bilmiyoruz: yer tutucu. Gece varılıyorsa 24 saat açık
         # olabilecek tesislere yönlendirilir; açılış saati burada sorulmaz (pahalı).
         gece = not 6 <= int(sarjlar[0]["varisSaati"][:2]) < 22
-        sarjlar[0]["yemek"] = ("Gece: otoyol tesisi ya da akaryakıt istasyonunda yemek. Açık olduğu doğrulanmadı."
-                               if gece else "[YEMEK YERİ], şarjla aynı sürede")
+        sarjlar[0]["yemek"] = GECE_YEMEGI if gece else "[YEMEK YERİ], şarjla aynı sürede"
     if arac.onIsitma and soguk:
         for d in sarjlar:
             an = cikis + timedelta(minutes=d["varisDk"] - ON_ISITMA_DK)
@@ -437,6 +542,11 @@ def _yakin_istasyonlar(konum: tuple[float, float], liste: list[dict], adet: int 
                      key=lambda x: x[0])
     return [{"ad": s.get("name") or "[TESİS ADI]", "km": round(km), "kw": round(s["max_dc_kw"])}
             for km, s in uzaklik[:adet]]
+
+
+def _yakin_yakit(konum: tuple[float, float], liste: list[dict], adet: int = 3) -> list[dict]:
+    uzaklik = sorted(((haversine(konum, (s["lat"], s["lon"])), s) for s in liste), key=lambda x: x[0])
+    return [{"ad": s.get("name") or "Akaryakıt istasyonu", "km": round(km)} for km, s in uzaklik[:adet]]
 
 
 def _guce_gore(liste: list, arac: Arac, guc: str) -> tuple[Arac, list, tuple]:
@@ -538,7 +648,8 @@ async def gecersiz_istek(_: Request, hata: RequestValidationError):
 def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
          simdiki: datetime = Depends(simdi), tablo: dict = Depends(fiyatlar),
          sicaklik_al: Callable = Depends(hava_servisi), sapma_listesi: list = Depends(sapma_servisi),
-         gezi_bul: Callable = Depends(gezi_servisi)):
+         gezi_bul: Callable = Depends(gezi_servisi), yakit_yukle: Callable = Depends(yakit_istasyonlari),
+         yakit_tablosu: dict = Depends(yakit_fiyatlari)):
     cikis = _cikis_ani(t, simdiki)
     arac = t.arac or ORNEK_ARAC
     uclar = _uclar(t, liste)
@@ -554,6 +665,32 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
             gezi_durumu = "var" if gezi else "bulunamadi"
         except ServisYok:
             gezi_durumu = "yok"
+
+    def bitir(p: dict) -> dict:
+        p["rota"] = _rota_cizgisi(rota, surus_sn)
+        p["surusDk"] = round(surus_dk)  # trafik payı dahil: uygulama canlı kalan süreyi bundan hesaplar
+        for d in p["duraklar"]:
+            d.setdefault("konum", _rotada(rota, d["yolKm"]))
+        return p
+
+    if t.yakit:
+        yakitli = yakit_yukle()
+        try:
+            p = yakit_plan(t, rota, surus_dk, cikis, yakitli, yakit_tablosu, olcer, gezi)
+        except yakit_plani.Yetmiyor as e:
+            if not e.ilk:
+                raise HTTPException(422, f"Yolun {e.bas}. ve {e.son}. km'leri arasında uygun akaryakıt istasyonu "
+                                         "bulunamadı; bu rota için plan çıkaramıyoruz.")
+            raise HTTPException(422, {
+                "kod": "yakit-yetmiyor",
+                "mesaj": f"%{t.cikisYuzde} depo ile rotadaki ilk istasyona güvenli payla ulaşamayabilirsin. "
+                         "Çıkmadan önce yakıt al ya da rotayı değiştir.",
+                "yakinIstasyonlar": _yakin_yakit(uclar[0], yakit_plani.uygun(yakitli, t.yakit.yakitTipi)),
+            })
+        if gezi_durumu:
+            p["gezi"] = ("bulunamadi" if gezi and not any(d["tur"] == "gezi" for d in p["duraklar"])
+                         else gezi_durumu)
+        return bitir(p)
 
     def dene(guc: str, olc: Optional[sapma.Olcer] = None) -> dict:
         ayar, secilenler, esikler = _guce_gore(liste, arac, guc)
@@ -591,11 +728,7 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
                      "ulaşamazsın. Çıkmadan önce şarj et ya da rotayı değiştir.",
             "yakinIstasyonlar": _yakin_istasyonlar(uclar[0], hesap.uygun_soketli(liste, arac.soket)),
         })
-    p["rota"] = _rota_cizgisi(rota, surus_sn)
-    p["surusDk"] = round(surus_dk)  # trafik payı dahil: uygulama canlı kalan süreyi bundan hesaplar
-    for d in p["duraklar"]:
-        d.setdefault("konum", _rotada(rota, d["yolKm"]))
-    return p
+    return bitir(p)
 
 
 def _alt_secenek_oner(t: Tercihler, neden: Exception, dene: Callable) -> None:
@@ -623,8 +756,21 @@ def _alt_secenek_oner(t: Tercihler, neden: Exception, dene: Callable) -> None:
 @app.post("/rota-onizleme")
 def rota_onizleme(t: Yolculuk, liste: list = Depends(istasyonlar), servis: Callable = Depends(rota_servisi),
                   simdiki: datetime = Depends(simdi), sicaklik_al: Callable = Depends(hava_servisi),
-                  tablo: dict = Depends(fiyatlar)):
+                  tablo: dict = Depends(fiyatlar), yakit_yukle: Callable = Depends(yakit_istasyonlari),
+                  yakit_tablosu: dict = Depends(yakit_fiyatlari)):
     cikis = _cikis_ani(t, simdiki)
+    if t.yakit:
+        rota, surus_sn = _rota_al(servis, *_uclar(t, liste))
+        toplam_km = cumulative_km(simplify(rota))[-1]
+        sayi = yakit_plani.kaba_sayi(toplam_km, t.yakit, t.cikisYuzde)
+        surus_dk = round(surus_sn / 60 * TRAFIK_PAYI)
+        # Yakıt molası da dinlenmedir: kalan uzun aralıklar kadar dinlenme eklenir (kaba).
+        dinlenme = max(math.ceil(surus_dk / yakit_plani.EN_UZUN_SURUS_DK) - 1 - sayi, 0)
+        return {"toplamKm": round(toplam_km), "surusDk": round(surus_sn / 60), "sarjSayisi": 0, "yakitSayisi": sayi,
+                "fiyatBilgisi": {"tabloBos": not yakit_tablosu, "toplam": 0, "bilinen": 0},
+                "geziOnerisi": google_api.kullanilabilir(),
+                "varisSaati": _saat(cikis, surus_dk + sayi * yakit_plani.DOLUM_DK + dinlenme * yakit_plani.DINLENME_DK),
+                "rota": _rota_cizgisi(rota, surus_sn)}
     # AC seçiliyse süre AC gücüyle
     arac, secilenler, esikler = _guce_gore(liste, t.arac or ORNEK_ARAC, t.guc)
     rota, surus_sn = _rota_al(servis, *_uclar(t, liste))
@@ -663,6 +809,7 @@ class YolUstuIstegi(BaseModel):
 class YemekIstegi(YolUstuIstegi):
     sarjDa: bool
     gece: bool = False  # molaya 22:00–06:00 arasında varılacak
+    yakit: Optional[Literal["benzin", "dizel", "lpg", "hibrit"]] = None  # doluysa "sarjDa": yakıt da alınacak
 
 
 def _noktalar(cizgi: str) -> list:
@@ -682,10 +829,14 @@ def _noktalar(cizgi: str) -> list:
 
 # "ornek": anahtar yok, günlük sınır doldu ya da Google cevap vermedi; uygulama örnek listeyi gösterir.
 @app.post("/yakindaki-yemek")
-def yakindaki_yemek(i: YemekIstegi, liste: list = Depends(istasyonlar), tablo: dict = Depends(fiyatlar)):
+def yakindaki_yemek(i: YemekIstegi, liste: list = Depends(istasyonlar), tablo: dict = Depends(fiyatlar),
+                    yakit_yukle: Callable = Depends(yakit_istasyonlari),
+                    yakit_tablosu: dict = Depends(yakit_fiyatlari)):
+    yakit_ayari = (yakit_plani.uygun(yakit_yukle(), i.yakit), yakit_tablosu, i.yakit) if i.yakit and i.sarjDa else None
     try:
         return {"kaynak": "google",
-                "yerler": yol_ustu.yemek(_noktalar(i.cizgi), i.surusDk, i.konumKm, i.sarjDa, liste, tablo, i.gece)}
+                "yerler": yol_ustu.yemek(_noktalar(i.cizgi), i.surusDk, i.konumKm, i.sarjDa, liste, tablo, i.gece,
+                                         yakit_ayari)}
     except ServisYok:
         return {"kaynak": "ornek", "yerler": []}
 
@@ -778,11 +929,48 @@ def yakindaki_sarj(i: SarjAramaIstegi, liste: list = Depends(istasyonlar), tablo
         for km, s, varis in secilen]}
 
 
+class YakitAramaIstegi(BaseModel):
+    konum: Optional[Nokta] = None
+    nereden: str = Field(default="", max_length=200)
+    neredenYer: Optional[Yer] = None
+    depoYuzde: int = Field(ge=1, le=100)
+    yakit: yakit_plani.YakitAraci
+    ara: str = Field(default="", max_length=80)
+
+
+def _depo_varis(yol_km: float, yuzde: int, arac: yakit_plani.YakitAraci) -> dict:
+    kalan = math.floor(yuzde - yol_km / yakit_plani.km_per_yuzde(arac))
+    return {"varisYuzde": max(kalan, 0), "yeter": kalan >= ACIL_VARIS_YUZDE}
+
+
+@app.post("/yakindaki-yakit")
+def yakindaki_yakit(i: YakitAramaIstegi, liste: list = Depends(istasyonlar),
+                    yakit_yukle: Callable = Depends(yakit_istasyonlari),
+                    yakit_tablosu: dict = Depends(yakit_fiyatlari)):
+    konum = i.konum or _yer_konumu(i.neredenYer) or konum_bul(i.nereden, liste)
+    if konum is None:
+        raise HTTPException(422, "Konumunu bulamadık. İl ya da \"il, ilçe\" olarak yaz.")
+    adaylar = yakit_plani.uygun(yakit_yukle(), i.yakit.yakitTipi)
+    kelimeler = _sade(i.ara).split()
+    if kelimeler:
+        adaylar = [s for s in adaylar
+                   if all(k in _sade(" ".join(str(s.get(a) or "") for a in ("name", "brand", "city")))
+                          for k in kelimeler)]
+    sirali = sorted(((haversine(konum, (s["lat"], s["lon"])) * YOL_KATSAYISI, s) for s in adaylar),
+                    key=lambda x: x[0])[:10]
+    return {"konum": {"lat": konum[0], "lon": konum[1]}, "istasyonlar": [
+        {"id": s["id"], "ad": s.get("name") or "Akaryakıt istasyonu", "marka": s.get("brand"), "km": round(km, 1),
+         "konum": {"lat": s["lat"], "lon": s["lon"]}, **_depo_varis(km, i.depoYuzde, i.yakit),
+         **yakit_fiyat.bul(yakit_tablosu, s.get("city"), s.get("brand"), i.yakit.yakitTipi)}
+        for km, s in sirali]}
+
+
 class IstasyonaRotaIstegi(BaseModel):
     baslangic: Nokta
     bitis: Nokta
-    bataryaYuzde: int = Field(ge=1, le=100)
+    bataryaYuzde: int = Field(ge=1, le=100)  # yakıtlı araçta depo yüzdesi
     arac: Optional[Arac] = None
+    yakit: Optional[yakit_plani.YakitAraci] = None
 
 
 @app.post("/istasyona-rota")
@@ -792,7 +980,8 @@ def istasyona_rota(i: IstasyonaRotaIstegi, servis: Callable = Depends(rota_servi
     noktalar = simplify(rota, 0.02)
     km = cumulative_km(noktalar)[-1]
     return {"km": round(km, 1), "cizgi": cizgi_yap(noktalar), "surusDk": round(surus_sn / 60),
-            **_varis(km, i.bataryaYuzde, i.arac or ORNEK_ARAC)}
+            **(_depo_varis(km, i.bataryaYuzde, i.yakit) if i.yakit
+               else _varis(km, i.bataryaYuzde, i.arac or ORNEK_ARAC))}
 
 
 @app.post("/stations/corridor")

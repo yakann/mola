@@ -20,15 +20,16 @@ export type Isaret = { id: string; konum: Konum; renk: string; etiket: string };
 export const SERIT_BINME = 28;
 
 // Yolda şeridindeki sıradaki hedefin rozeti: seçilen yer, yoksa plandaki mola.
-export const seritHedefi = ({ duraklar, araMola }: HaritaProps) => (araMola ? (araMola.sarj ? ('sarj' as const) : ('yemek' as const)) : duraklar?.[0]?.tur);
+export const seritHedefi = ({ duraklar, araMola }: HaritaProps) =>
+  araMola ? (araMola.sarj ? ('sarj' as const) : araMola.yakit ? ('yakit' as const) : ('yemek' as const)) : duraklar?.[0]?.tur;
 
-// Molalar tabela renginde: yeşil şarj, mavi yemek, kahverengi görülecek yer.
+// Molalar tabela renginde: yeşil şarj, turuncu yakıt, mavi yemek ve dinlenme, kahverengi görülecek yer.
 export function isaretler({ duraklar, araMola }: HaritaProps): Isaret[] {
   let mola = 0;
   const liste: Isaret[] = (duraklar ?? []).flatMap((d) => {
-    if (d.tur === 'sarj') mola++;
+    if (d.tur === 'sarj' || d.tur === 'yakit') mola++;
     if (!d.konum) return [];
-    const etiket = d.tur === 'gezi' ? 'Görülecek yer' : `Mola ${mola}${d.yemek ? ' · yemek' : ''}`;
+    const etiket = d.tur === 'gezi' ? 'Görülecek yer' : d.tur === 'dinlenme' ? 'Dinlenme' : `Mola ${mola}${d.yemek ? ' · yemek' : ''}`;
     return [{ id: d.id, konum: d.konum, renk: rozet[d.tur], etiket }];
   });
   if (araMola?.konum) liste.push({ id: araMola.id, konum: araMola.konum, renk: rozet.yemek, etiket: 'Yemek' });

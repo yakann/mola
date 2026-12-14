@@ -71,6 +71,10 @@ class HesapTestleri(unittest.TestCase):
 
 class PlanKurulumu(unittest.TestCase):
     def setUp(self):
+        # Dinlenme molası test_yakit.py içinde sınanır; buradaki testler şarj duraklarına bakar.
+        yama = mock.patch.object(main.yakit_plani, "EN_UZUN_SURUS_DK", 10**6)
+        yama.start()
+        self.addCleanup(yama.stop)
         sinir.sifirla()
         self.sicaklik = 20.0
         self.liste = ISTASYONLAR
@@ -224,6 +228,10 @@ class GucTestleri(PlanKurulumu):
 
 class HavaTestleri(unittest.TestCase):
     def setUp(self):
+        # Dinlenme molası test_yakit.py içinde sınanır; buradaki testler şarj duraklarına bakar.
+        yama = mock.patch.object(main.yakit_plani, "EN_UZUN_SURUS_DK", 10**6)
+        yama.start()
+        self.addCleanup(yama.stop)
         sinir.sifirla()
         ortak.bellegi_bosalt()
         yama = mock.patch.object(ortak, "SAYAC_YOLU", os.path.join(self._tmp(), "sayac.json"))

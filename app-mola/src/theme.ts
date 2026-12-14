@@ -2,12 +2,13 @@
 // Kontrast (4.5:1) src/lib/kontrast.test.ts ile denetlenir. Bu dosya testte Node ile de okunur: yalnızca React.
 import { createContext, useContext } from 'react';
 
-// Mola rozetleri iki temada aynı: yeşil şarj, mavi yemek ve tesis, kahverengi görülecek yer.
+// Mola rozetleri iki temada aynı: yeşil şarj, turuncu akaryakıt, mavi yemek ve tesis, kahverengi görülecek yer.
 export const rozet = {
   sarj: '#00704A',
   yemek: '#1F5AA6',
   gezi: '#6B3E26',
-  akaryakit: '#B4561C', // şimdilik kullanılmıyor
+  dinlenme: '#1F5AA6',
+  yakit: '#B4561C',
   beyaz: '#FFFFFF',
   koyu: '#1B1F22', // beyaz düğme üstünde yazı
 } as const;

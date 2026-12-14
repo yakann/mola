@@ -1,37 +1,44 @@
-# Görev: gündüz ve gece teması, yeni Planla alanları, Yolda düzeni
+# Görev: yakıt tipi desteği (benzin, dizel, LPG, hibrit)
 
-Önce CLAUDE.md ve NOTLAR.md'yi oku. Tasarım: https://claude.ai/artifact/J97TeJcghNA1rZwoBoym8K
-- Üst sıra: gece teması (7 ekran). Alt sıra: "Gündüz · planla", "Gündüz · yolda" ve "Tasarım dili · gündüz ve gece".
-- Tasarım dili kartındaki renkler ve kurallar esastır. Davranış değişmiyor; yalnızca görünüm ve aşağıdaki alanlar.
+Önce CLAUDE.md ve NOTLAR.md'yi oku. Tasarım: https://claude.ai/artifact/J97TeJcghNA1rZwoBoym8K ("Gündüz · planla" ekranındaki Elektrik / Benzin, dizel, LPG geçişi; Tasarım dilindeki turuncu akaryakıt rozeti `#B4561C`).
 
-## 1. İki tema
-- `theme.ts`: aynı anahtarlarla iki renk takımı (`gunduz`, `gece`) ve bir `useTema()` kancası. Bileşenler renkleri yalnızca buradan alsın.
-  - Gündüz: zemin `#F5F1E8`, kart `#FFFDF8`, seçili `#EFEADF`, çizgi `#DCD8CF`, koyu çizgi `#CFCAC0`, yazı `#101B2D`, soluk `#5B6678`, ikinci yazı `#3E4A5C`, vurgu `#F5C84C` (üstünde yazı `#101B2D`), başlık vurgusu `#C8472B`, güvenli `#1F5C49` (zemin `#E3F2EC`), harita zemini `#E8E3D6`, su `#BFDCDF`, yol `#101B2D` + sarı kesik çizgi.
-  - Gece: bugünkü gece yolu değerleri (`#1B1F22`, `#23282C`, ...), vurgu `#F2C230`, uyarı kenarı `#F46E52`.
-  - Mola rozetleri iki temada aynı: şarj `#00704A`, yemek/tesis/tuvalet `#1F5AA6`, görülecek yer `#6B3E26`, akaryakıt `#B4561C` (şimdilik kullanılmıyor).
-  - Linkler gündüzde sarı değil: lacivert yazı, sarı alt çizgi (kontrast).
-  - `kontrast.test.ts` iki takımı da denetlesin.
-- **Seçim:** Otomatik (varsayılan) / Gündüz / Gece. Otomatik: güneş doğuşu ve batışına göre; konum izni varsa bulunulan yer, yoksa Ankara. Hesap cihazda (küçük bir güneş hesabı fonksiyonu ya da hafif bir paket; ağ isteği yok). Seçim cihazda saklansın. Ayar yeri: Aracım ekranının altında "Görünüm".
-- Tema geçişi Yolda ekranında aniden yanıp sönmesin: en çok dakikada bir kontrol.
-- Google haritası: `colorScheme` (LIGHT/DARK) ile temaya göre; mevcut Map ID ile çalışmıyorsa NOTLAR'a yaz, ikinci bir Map ID gerekiyorsa Mahmut'a sor. Şematik harita da iki temada.
-- `app.json` `userInterfaceStyle`: `automatic`.
+Mola artık yalnızca elektrikli araç için değil. Elektrik akışı **aynen** kalır; diğer yakıtlarda molalar yakıt, yemek ve dinlenme etrafında kurulur.
 
-## 2. Yazı tipi
-- Overpass yerine **Manrope** (400–800) bütün arayüzde. Büyük başlıklarda tek kelime vurgusu için **Source Serif 4** eğik 600 (yalnızca Planla başlığı: "Nereye *gidiyoruz?*"). `@expo-google-fonts/manrope` ve `@expo-google-fonts/source-serif-4` (`npx expo install`).
+## Kurallar (değişmedi)
+Temkinli ("tahmini", "kesin varırsın" yok, her yakıt molasının yedeği), uydurma değer yok (fiyat bilinmiyorsa ₺[FİYAT]), anahtarlar .env'de, kazıma yok, Google kotalarına dokunma. EPDK'ya günde en çok birer istek; sonuçlar önbellekte.
 
-## 3. Planla
-- **"Ne zaman?" ve "Çıkışta"** yan yana iki alan (dar ekranda alt alta). Ne zaman: takvim simgesi + "Yarın, 08:00" + ok; dokununca altında panel: Şimdi / Bugün / Yarın / Başka gün + saat (+ Başka günde tarih). Çıkışta: batarya simgesi + "%85 batarya" + ok; dokununca yüzde seçimi (bugünkü giriş). Eski alt alta seçim düzeni kalkar.
-- **Araç kartı:** solda araç simgesi kutusu, model adı, altında "Elektrik · [kWh] batarya", sağda "Değiştir" ve ok; kartın tamamı Araç ekranını açar. Araç satırındaki yüzde yazısı kalkar.
-- Rota önizleme kartında "Temkinli plan" rozeti (kalkan simgesi, güvenli rengi).
-- Yakıt tipi geçişi (Elektrik / Benzin, dizel, LPG) tasarımda var ama **bu görevde ekleme**: yakıt tipi desteği ayrı görev olacak.
+## 1. Araç ve yakıt tipi
+- Araç profiline `yakitTipi`: `elektrik | benzin | dizel | lpg | hibrit`. Varsayılan bugünkü gibi elektrik.
+- Elektrik dışı araç: depo (litre) ve ortalama tüketim (L/100 km) **kullanıcıdan**. Bilinmiyorsa tahmin uydurma: alanı zorunlu yap, altında "Aracının kitapçığında ya da yol bilgisayarında yazar" notu. LPG'de LPG deposu ayrıca (çoğu araç LPG + benzin; ikinci depo isteğe bağlı).
+- Araç ekranı: önce yakıt tipi (5 büyük seçenek), sonra elektrikte bugünkü liste, diğerlerinde elle giriş.
+- Planla: araç kartında "Benzin · [L] depo"; "Çıkışta" alanı elektrikte "%85 batarya", diğerlerinde depo doluluğu (Dolu, 3/4, 1/2, 1/4 ya da %).
 
-## 4. Yolda (iki temada aynı düzen: "Gündüz · yolda" ekranı)
-- Üstte harita şeridi (~210 px; rota, bulunduğun nokta, sonraki durak), altında haritaya hafifçe binen "Sonraki mola" kartı: rozet + "Sonraki mola · tahmini" + tesis adı; büyük km, dakika, varış saati; **tek batarya çubuğu** (dolu kısım şimdiki yüzde, ince dikey çizgi molada tahmini yüzde) ve altında "Şimdi %X / Molada %Y"; ayırıcı çizgi altında "Güvenli payla varman bekleniyor" (ya da düşük batarya uyarısı) ve yedek satırı.
-- Yol uyarısı kartın altında tek satır (uyarı simgesi + metin).
-- Altta: Acıktım (mavi, büyük), Kahve / Tuvalet / Şarj (kart), Sesli sor (sarı).
-- Görülecek yer kartı ("Uğrayalım / Bu sefer geç") yaklaşınca kartla düğmeler arasında görünür.
-- Gece temasında aynı düzen gece renkleriyle; bugünkü büyük yeşil tabela bu kartla değişir.
+## 2. Yakıt verisi
+### Fiyat (EPDK, resmi)
+- EPDK web servislerini incele (liste: https://www.epdk.gov.tr/Detay/Icerik/3-0-226/web-servisler): `https://apigateway.epdk.gov.tr/petrolBayiSatisFiyatBulten` (petrol bayi satış fiyat bülteni), `https://apigateway.epdk.gov.tr/lpgBayiSatisFiyatBultenGunluk` (LPG günlük), ayrıca `lisansws.epdk.gov.tr/services/bildirimPetrol8FirmaBulten`. Swagger adreslerini (`?swagger`) oku, gerçek alanları NOTLAR'a yaz (sarjIstasyonlari'da olduğu gibi gövdesiz isteğe 400 dönebilir; dikkat).
+- Sunucu günde bir çeker (`server/yakit_fiyat.py` → `server/data/`, git'e girmez). Hedef: il + dağıtıcı (marka) + ürün (benzin 95, motorin, otogaz) için fiyat ve tarih.
+- Gösterim: "₺[X]/L · [il] [marka] ortalaması, istasyonda farklı olabilir". Bülten bir il/marka için yoksa il ortalaması; o da yoksa ₺[FİYAT].
 
-## Bitirince
-- Testler ve typecheck; web'de 390 ve 1280 genişlikte iki temada her ekrana bak.
-- Önizlemeyi yeniden yayınla, NOTLAR.md güncelle, commit at, push et.
+### İstasyon konumları
+- Önce `https://apigateway.epdk.gov.tr/petrolBayilikLisansiSorgula` ve LPG bayilik sorgusunu incele: koordinat ya da yeterli adres var mı? Koordinat varsa resmi kaynak olarak bunu kullan (şarjdaki gibi günde bir çekim).
+- Koordinat yoksa: OpenStreetMap (Geofabrik Türkiye dökümü; `amenity=fuel`, `brand`, `fuel:lpg`), git'e girmeyen önbellek. Lisansı (ODbL) ve atıf satırını NOTLAR'a yaz, arayüzde "© OpenStreetMap katkıcıları".
+- Google yalnızca kullanıcı bir istasyonu açınca (`/yer`), mevcut kota içinde.
+
+## 3. Plan (elektrik dışı)
+- Menzil = depo × doluluk / tüketim. Güvenlik payı: depo **%20**'nin altına inmeden yakıt molası (EV'deki %10–15 kuralının karşılığı).
+- Yakıt molası seçimi: rota üstünde (gerçek sapma `sapma.py` ile, karşı şerit atlanır), menzil içinde, "En ucuz yakıt" açıksa bülten fiyatı en düşük olan, değilse yolun doğal yerindeki. LPG araçta otogaz olan istasyon; LPG bitse bile benzinle devam edilebildiğini hesaba kat ama planı LPG'ye göre kur.
+- Her yakıt molasının yedeği (önce ya da sonra, menzil içinde).
+- Molada dolum: depoyu doldur (varsayım; NOTLAR'a yaz). Süre: 10 dk sabit (varsayım).
+- **Yorgunluk molası (bütün araçlar):** 2 saat 15 dk'dan uzun molasız sürüş kalırsa o aralıkta bir dinlenme tesisi molası öner ("15 dk dinlen"); elektrikte zaten şarj molası varsa ekleme.
+- Hibrit: benzinli gibi, kullanıcının girdiği tüketimle.
+- Hava (soğuk) payı yalnızca elektrikte.
+
+## 4. Ekranlar
+- Özet: yakıt molası kartı turuncu rozetle; "~[L] L · ₺[TUTAR] (il ortalaması)"; toplam tahmini yakıt tutarı.
+- Yolda: "Sonraki yakıt molası"; batarya çubuğu yerine **depo çubuğu** (şimdi / molada); "Şarj" düğmesi "Yakıt" olur; Yakıt bul ekranı (Şarj ekranının karşılığı: yakındaki istasyonlar, marka, bülten fiyatı, oraya kaçla varılır).
+- Acıktım'daki "Şarj da olsun mu?" elektrik dışında "Yakıt da alalım mı?" olur (yanında istasyon olan yerler).
+
+## 5. Deneme ve bitiş
+- Testler: menzil ve %20 payı, LPG istasyonu seçimi, yedek, yorgunluk molası, fiyat bülteni ayrıştırma (taklit veriyle), il/marka eşleştirme.
+- Web'de İstanbul → Antalya: benzinli (50 L, 6,5 L/100 km, çıkış 1/2) ve LPG'li bir araçla.
+- NOTLAR.md (veri kaynakları, alanlar, varsayımlar), önizlemeyi yayınla, commit, push.
