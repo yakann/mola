@@ -115,18 +115,22 @@ class Fiyat(unittest.TestCase):
     def test_eski_fiyat_gosterilmez(self):
         self.assertEqual(self.tablo(date(2027, 1, 14)), {})
 
-    def test_her_servise_gunde_bir_istek(self):
+    def test_il_gunde_bir_kez_sorulur_hatada_servis_durur(self):
         istekler = []
 
         def sahte(servis, govde):
             istekler.append(servis)
+            if servis.startswith("lpg"):
+                raise OSError("429")
             return self.PETROL
 
         with tempfile.TemporaryDirectory() as k, mock.patch.object(yakit_fiyat, "YOL", os.path.join(k, "f.json")):
-            yakit_fiyat.cek(14, date(2026, 12, 14), sahte)
-            yakit_fiyat.cek(34, date(2026, 12, 14), sahte)
-            self.assertEqual(len(istekler), 2)
-            self.assertNotEqual(yakit_fiyat.siradaki_il(yakit_fiyat.oku()), 14)
+            yakit_fiyat.cek([14, 34], date(2026, 12, 14), sahte)
+            yakit_fiyat.cek([14, 34], date(2026, 12, 14), sahte)
+            self.assertEqual(len(istekler), 3)  # iki petrol, bir lpg
+            sirada = yakit_fiyat.siradaki_iller(yakit_fiyat.oku(), 81)
+            self.assertEqual(sirada[-2:], [34, 14])
+        self.assertGreaterEqual(yakit_fiyat.GUNLUK_IL * yakit_fiyat.ESKI_GUN, 81)
 
 
 class Osm(unittest.TestCase):

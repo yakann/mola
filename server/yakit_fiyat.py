@@ -1,12 +1,12 @@
 """EPDK akaryakıt ve otogaz fiyatları: il + dağıtıcı (marka) + ürün.
 
 Kullanım (server/ klasöründe, günde bir):
-    python yakit_fiyat.py              # sıradaki il: bir petrol ve bir LPG isteği
-    python yakit_fiyat.py --il 7       # belirli il (plaka kodu), yine günde birer istek
+    python yakit_fiyat.py              # sıradaki 12 il: il başına bir petrol ve bir LPG isteği
+    python yakit_fiyat.py --il 7       # yalnız bu il (plaka kodu)
 
-İl servisleri il kodu istiyor ve EPDK'ya her servise günde en çok BİR istek atılıyor:
-bu yüzden her çalıştırma bir ilin fiyatını yeniler, iller sırayla döner.
-Sonuç data/yakit_fiyat.json (git'e girmez). Ayrıntı: NOTLAR.md.
+İl servisleri il kodu istiyor. Günde 12 il çekilince 81 il, ESKI_GUN süresi içinde yenilenir.
+Aynı il aynı gün ikinci kez sorulmaz. Bir serviste hata ya da boş yanıt gelirse o servise
+o gün başka istek gitmez. Sonuç data/yakit_fiyat.json (git'e girmez). Ayrıntı: NOTLAR.md.
 """
 
 import argparse
@@ -20,6 +20,7 @@ from fiyat import _sade
 
 YOL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "yakit_fiyat.json")
 KAPI = "https://apigateway.epdk.gov.tr/"
+GUNLUK_IL = 12  # günde bu kadar il; ceil(81 / ESKI_GUN)
 ESKI_GUN = 7  # VARSAYIM: bundan eski bülten fiyatı gösterilmez
 # Önce büyük şehirler ve İstanbul–Antalya / İstanbul–Ankara yolları; kalanı plaka sırasıyla.
 ILK_ILLER = [34, 7, 6, 41, 16, 3, 43, 26, 15, 11, 54, 35]
@@ -107,10 +108,10 @@ def bul(fiyatlar: dict, il, marka, yakit: str) -> dict:
             "fiyatTarihi": min(v[1] for v in markalar.values()), "fiyatKaynagi": "il"}
 
 
-def siradaki_il(onbellek: dict) -> int:
-    """Hiç çekilmemiş il; hepsi çekildiyse en eskisi."""
+def siradaki_iller(onbellek: dict, adet: int) -> list[int]:
+    """Hiç sorulmamış iller önce; sonra en eski sorulanlar."""
     iller = onbellek.get("iller") or {}
-    return min(SIRA, key=lambda k: (iller.get(str(k), {}).get("gun", ""), SIRA.index(k)))
+    return sorted(SIRA, key=lambda k: (max(iller.get(str(k), {}).get("soruldu", {}).values(), default=""), SIRA.index(k)))[:adet]
 
 
 def _istek(servis: str, govde: dict):
@@ -121,34 +122,37 @@ def _istek(servis: str, govde: dict):
         return json.loads(y.read().decode("utf-8-sig"))
 
 
-def cek(plaka: int, bugun: date, istek=_istek) -> dict:
-    """Her servise günde en çok bir istek; hata alınsa da o günün hakkı harcanmış sayılır."""
+def cek(plakalar: list[int], bugun: date, istek=_istek) -> dict:
     onbellek = oku()
-    sorulan = onbellek.setdefault("sorulan", {})
-    govdeler = {"petrol": ("petrolPiyasasiIllereGoreAkaryakitFiyatlari", {"ilPlakaKodu": plaka}),
-                "lpg": ("lpgPiyasasiIllereGoreFiyatlari",
-                        {"ilPlakakodu": plaka, "yururlulukTarihi": bugun.strftime("%d.%m.%Y")})}
-    for ad, (servis, govde) in govdeler.items():
-        if sorulan.get(ad) == bugun.isoformat():
-            print(f"{ad}: bugün zaten soruldu, atlanıyor.")
-            continue
-        sorulan[ad] = bugun.isoformat()
-        _yaz(onbellek)
-        try:
-            yanit = istek(servis, govde)
-        except (OSError, ValueError) as e:
-            print(f"{ad}: alınamadı ({getattr(e, 'code', type(e).__name__)})")
-            continue
-        satirlar = ayristir(yanit)
-        print(f"{ad}: {len(satirlar)} fiyat satırı")
-        if satirlar:
+    durdu = onbellek.setdefault("durdu", {})  # servis -> hata gününde bir daha sorma
+    gun = bugun.isoformat()
+    for plaka in plakalar:
+        govdeler = {"petrol": ("petrolPiyasasiIllereGoreAkaryakitFiyatlari", {"ilPlakaKodu": plaka}),
+                    "lpg": ("lpgPiyasasiIllereGoreFiyatlari",
+                            {"ilPlakakodu": plaka, "yururlulukTarihi": bugun.strftime("%d.%m.%Y")})}
+        for ad, (servis, govde) in govdeler.items():
             il = onbellek.setdefault("iller", {}).setdefault(str(plaka), {})
-            il[ad], il["gun"] = satirlar, bugun.isoformat()
-        else:
-            # Alan adları tutmadıysa ham yanıt kaybolmasın: istek hakkı değerli.
-            with open(YOL + f".{ad}.ham", "w", encoding="utf-8") as f:
-                json.dump(yanit, f, ensure_ascii=False)
-        _yaz(onbellek)
+            if durdu.get(ad) == gun or il.setdefault("soruldu", {}).get(ad) == gun:
+                continue
+            il["soruldu"][ad] = gun
+            _yaz(onbellek)
+            try:
+                yanit = istek(servis, govde)
+            except (OSError, ValueError) as e:
+                print(f"{plaka} {ad}: alınamadı ({getattr(e, 'code', type(e).__name__)})")
+                durdu[ad] = gun
+                _yaz(onbellek)
+                continue
+            satirlar = ayristir(yanit)
+            print(f"{plaka} {ad}: {len(satirlar)} fiyat satırı")
+            if satirlar:
+                il[ad] = satirlar
+            else:
+                # Kota dolmuş ya da alan adları tutmamış olabilir: ham yanıtı sakla, devam etme.
+                durdu[ad] = gun
+                with open(YOL + f".{ad}.ham", "w", encoding="utf-8") as f:
+                    json.dump(yanit, f, ensure_ascii=False)
+            _yaz(onbellek)
     return onbellek
 
 
@@ -162,6 +166,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--il", type=int, choices=range(1, 82), metavar="PLAKA")
     args = ap.parse_args()
-    plaka = args.il or siradaki_il(oku())
-    print(f"İl plaka kodu: {plaka}")
-    cek(plaka, date.today())
+    plakalar = [args.il] if args.il else siradaki_iller(oku(), GUNLUK_IL)
+    print(f"İl plaka kodları: {plakalar}")
+    cek(plakalar, date.today())

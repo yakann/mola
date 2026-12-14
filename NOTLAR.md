@@ -153,7 +153,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 9. ~~IP sınırı dışında kalan Google uçları~~ 12 Aralık 2026'da kapatıldı: Google'a giden bütün uçlar IP sınırında (bkz. "Sınırlar").
 10. **Google Console kotaları yeterli mi?** En dar olan SearchText günde 100: bir Tuvalet listesi 4 istek, yani günde yaklaşık 25 liste (bütün kullanıcılar). Tek IP bunu tek başına bitirebilir. ComputeRoutes 300, gerçek sapmayla yaklaşık 33–60 plana yeter. Kotalara dokunmadım; artırılsın mı?
 11. ~~Map ID~~ 12 Aralık 2026: Google Cloud'da "Mola" projesinde `mola-web` oluşturuldu (JavaScript, Vector): `1eadaadfa08213db23aa59d8`. `app-mola/.env` içine yazıldı; sunucuyla denendi, harita koyu açıldı. Yayın ortamında da `EXPO_PUBLIC_GOOGLE_MAP_ID` verilmeli. Özel stil bağlanmadı, koyu görünüm Google'ın varsayılanı.
-12. **EPDK fiyat isteği sayısı:** il servisleri il başına 1 istek istiyor (81 il × 2). "Günde birer istek" kuralıyla günde 1 il yenileniyor ve çoğu ilde ₺[FİYAT] görünüyor. Günde kaç isteğe izin var?
+12. ~~EPDK fiyat isteği sayısı~~ 14 Aralık 2026: günde birden fazla isteğe izin verildi (Mahmut). Günde 12 il çekiliyor; 81 il 7 günde yenileniyor.
 
 ## Diğer
 - `npm audit` şablon bağımlılıklarında 3 "moderate" uyarı veriyor; `--force` ile düzeltme sürümleri bozabileceği için çalıştırılmadı.
@@ -530,7 +530,7 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 ## Yakıt tipi desteği: benzin, dizel, LPG, hibrit (14 Aralık 2026, GOREV.md)
 
 ### EPDK servislerinin gerçek alanları
-Swagger: `https://apigateway.epdk.gov.tr/<ad>?swagger`. Hepsi JSON gövdeli GET. Her veri servisine bu gün en çok 1 istek gitti.
+Swagger: `https://apigateway.epdk.gov.tr/<ad>?swagger`. Hepsi JSON gövdeli GET. İlk incelemede her veri servisine 1 istek gitti.
 
 | Servis | Gövde | Yanıt alanları | Denenen istek |
 |---|---|---|---|
@@ -545,7 +545,7 @@ Swagger: `https://apigateway.epdk.gov.tr/<ad>?swagger`. Hepsi JSON gövdeli GET.
 - **LPG il yanıtının alan adları doğrulanmadı.** `yakit_fiyat.ayristir` olası adları dener; hiçbir satır çıkmazsa ham yanıt `data/yakit_fiyat.json.lpg.ham` dosyasına yazılır. İlk gerçek çalıştırmadan sonra bakılmalı.
 
 ### Veri kaynakları
-- **Fiyat:** yukarıdaki iki "illere göre" servisi. `server/yakit_fiyat.py` her çalışmada bir il için 1 petrol + 1 LPG isteği gönderir; aynı gün ikinci istek gitmez. İller sırayla döner (önce İstanbul–Antalya, Ankara, İzmir gibi yoğun olanlar).
+- **Fiyat:** yukarıdaki iki "illere göre" servisi. `server/yakit_fiyat.py` her çalışmada sıradaki 12 il için il başına 1 petrol + 1 LPG isteği gönderir. Aynı il aynı gün ikinci kez sorulmaz. Bir serviste hata ya da boş yanıt gelirse o servis o gün durur.
 - **İstasyon:** lisans servisleri tek istekte liste vermiyor ve koordinat doğrulanamadı. Kaynak OpenStreetMap (Geofabrik Türkiye dökümü, `amenity=fuel`; `brand`, `fuel:lpg`). Lisans **ODbL 1.0**; atıf "© OpenStreetMap katkıcıları" (Şarj/Yakıt ekranında yazıyor).
 - **Google:** yeni istek türü yok; yalnız kullanıcı bir istasyonu açınca mevcut rota isteği gider.
 
@@ -555,7 +555,7 @@ cd server
 .venv/bin/pip install -r requirements.txt        # osmium eklendi
 curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/turkey-latest.osm.pbf
 .venv/bin/python osm_istasyon.py                 # → data/yakit_istasyonlari.json (git'e girmez)
-.venv/bin/python yakit_fiyat.py                  # günde bir; --il 34 ile il seçilir
+.venv/bin/python yakit_fiyat.py                  # günde bir (12 il); --il 34 ile tek il
 ```
 - Günlük çalıştırma henüz zamanlanmadı (cron yok).
 
@@ -569,7 +569,7 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - İstasyonun ili, en yakın EPDK şarj istasyonunun ilinden alınır (sınıra yakın yerde yanlış olabilir).
 
 ### Sınırlar
-- Günde 1 il yenilendiği ve 7 gün sınırı olduğu için illerin çoğunda ₺[FİYAT] görünür. Bkz. "Karar bekleyenler".
+- EPDK kotası bilinmiyor. 14 Aralık 2026 23:30'da iki il servisi de (İstanbul) gövde olarak `null` döndürdü; günün kotası dolmuş ya da istek biçimi yanlış olabilir. Ertesi gün yeniden denenmeli. O zamana kadar ₺[FİYAT] görünür.
 - `fuel:lpg` etiketi olmayan istasyon LPG araca önerilmez; OSM kapsamı eksikse LPG rotasında boşluk çıkabilir.
 - Uygulamadaki sunucusuz örnek veri yer tutucudur.
 
