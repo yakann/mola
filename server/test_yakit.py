@@ -70,6 +70,22 @@ class Molalar(unittest.TestCase):
                          ["kayitli"])
         m = yakit.molalar([_ist("aday", 140), _ist("aday2", 120), _ist("kayitli", 170, True)], 400, lpg, 50)[0][0]
         self.assertEqual((m["istasyon"]["id"], m["yedek"]["id"]), ("aday", "kayitli"))
+        self.assertFalse(m["yedek_benzinle"])
+        # Kayıtlı yedek LPG menzilinin dışında: ancak benzin deposu girildiyse gösterilir.
+        liste = [_ist("aday", 140), _ist("uzak", 300, True)]
+        self.assertIsNone(yakit.molalar(liste, 400, lpg, 50)[0][0]["yedek"])
+        m = yakit.molalar(liste, 400, lpg.model_copy(update={"benzinDepoL": 40}), 50)[0][0]
+        self.assertEqual((m["istasyon"]["id"], m["yedek"]["id"], m["yedek_benzinle"]), ("aday", "uzak", True))
+
+    def test_lpg_benzin_yedegi_her_boslukta_yeniden_dolmaz(self):
+        # LPG payıyla 240 km, benzin yedeği 200 km. 420 km'lik her boşluk 180 km benzin ister.
+        lpg = yakit.YakitAraci(yakitTipi="lpg", depoL=30, tuketimL100=10, benzinDepoL=40)
+        liste = [_ist(ad, km, True) for ad, km in (("a", 200), ("b", 620), ("c", 1040), ("d", 1460))]
+        with self.assertRaises(yakit.Yetmiyor):
+            yakit.molalar(liste, 1500, lpg, 100)
+        sonuc = yakit.molalar(liste[:2], 700, lpg, 100)  # tek boşluk yedeğe sığar
+        self.assertEqual(_secilen(sonuc), ["a", "b"])
+        self.assertIn("440. km", sonuc[2])
 
     def test_lpg_yetmezse_benzin_deposu_hesaba_katilir(self):
         lpg = yakit.YakitAraci(yakitTipi="lpg", depoL=40, tuketimL100=8)
@@ -252,11 +268,14 @@ class Api(unittest.TestCase):
         self.assertEqual(len(sorulan), 2)
         self.assertEqual(durumlar[:2], ["google", "dogrulanmadi"])
 
-    def test_google_adinda_otogaz(self):
-        with mock.patch.object(yol_ustu.google_api, "yakindaki_otogaz", return_value=["Opet - AYGAZ Otogaz"]):
-            self.assertTrue(yol_ustu.otogaz_dogrula({"lat": 40, "lon": 30}))
-        with mock.patch.object(yol_ustu.google_api, "yakindaki_otogaz", return_value=["Opet"]):
-            self.assertFalse(yol_ustu.otogaz_dogrula({"lat": 40, "lon": 30}))
+    def test_google_adinda_otogaz_yalnizca_ayni_noktada(self):
+        def dogrula(*yerler):
+            with mock.patch.object(yol_ustu.google_api, "yakindaki_otogaz", return_value=list(yerler)):
+                return yol_ustu.otogaz_dogrula({"lat": 40, "lon": 30})
+
+        self.assertTrue(dogrula(("Opet - AYGAZ Otogaz", 40.0003, 30)))   # ~33 m
+        self.assertFalse(dogrula(("Opet", 40.0003, 30)))
+        self.assertFalse(dogrula(("Aygaz Otogaz", 40.0012, 30)))         # ~130 m: komşu ya da karşı yön
 
     def test_depo_yetmiyor(self):
         yanit = self.plan({"yakitTipi": "dizel", "depoL": 50, "tuketimL100": 6}, cikisYuzde=15)

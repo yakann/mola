@@ -155,7 +155,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 11. ~~Map ID~~ 12 Aralık 2026: Google Cloud'da "Mola" projesinde `mola-web` oluşturuldu (JavaScript, Vector): `1eadaadfa08213db23aa59d8`. `app-mola/.env` içine yazıldı; sunucuyla denendi, harita koyu açıldı. Yayın ortamında da `EXPO_PUBLIC_GOOGLE_MAP_ID` verilmeli. Özel stil bağlanmadı, koyu görünüm Google'ın varsayılanı.
 12. ~~EPDK fiyat isteği sayısı~~ 14 Aralık 2026: günde birden fazla isteğe izin verildi (Mahmut). Günde 12 il çekiliyor; 81 il 7 günde yenileniyor.
 13. **LPG marka listesi:** Shell, BP, Aytemiz, TotalEnergies ve Milangaz doğrulanamadı, listede yok. Otogaz sattıklarını onaylarsan eklenir.
-14. **LPG yedeği:** Yedek yalnız otogazı kayıtlı istasyon. Menzil içinde yoksa yedek yazılmıyor; görev "bir yedek mutlaka" diyordu. Benzin deposuyla yetişilen daha uzak bir yedek gösterilsin mi?
+14. ~~LPG yedeği~~ 15 Aralık 2026: benzinle yetişilen daha uzak yedek gösteriliyor.
 15. **LPG bildirimi:** Sunucuya gönderilsin mi?
 16. **EPDK il fiyatı:** İki servis veri vermiyor. EPDK'ya yazılsın mı?
 
@@ -618,7 +618,7 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 
 ### 3. LPG kapsamı
 - Plan önce `fuel:lpg=yes` istasyonlardan seçer. Menzil içinde hiç yoksa etiketsiz ama markası otogaz satan istasyon aday olur: "LPG muhtemelen var, doğrulanmadı". `fuel:lpg=no` hiç aday olmaz.
-- LPG planında yedek yalnız `fuel:lpg=yes` istasyondur. Menzil içinde yoksa yedek yazılmaz ve kart "LPG kaydı olan yedek istasyon bulamadık" der.
+- LPG planında yedek yalnız `fuel:lpg=yes` istasyondur. LPG payıyla yetişilen yoksa ve benzin deposu girildiyse, benzinle yetişilen daha uzaktaki yazılır ("benzine geçmen gerekebilir", Mahmut'un kararı, 15 Aralık 2026). O da yoksa kart "LPG kaydı olan yedek istasyon bulamadık" der.
 - **Marka listesi** (`yakit.OTOGAZ_MARKALARI`), 15 Aralık 2026'da şirket sitelerinden:
 
 | Marka | Kaynak |
@@ -657,3 +657,9 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - **Görülmeyenler:** Yakıt (arama) ve Acıktım ekranlarındaki LPG etiketi, Özet'te gerçek fiyat, gerçek telefon, gündüz teması.
 - Yapılacak: 8000'deki eski sunucuyu kapatıp yeniden başlat.
 - Tek dosyalık önizleme yeniden yayınlanmadı.
+
+### İnceleme düzeltmeleri (15 Aralık 2026)
+- LPG planı: benzin yedeği artık her boşlukta yeniden dolu sayılmaz. LPG payını aşan km yedekten düşülür; yedek biterse plan kurulmaz. Uyarı ilk geçiş km'sini söyler.
+- LPG Google doğrulaması: yalnız istasyonun 75 m içindeki sonuç sayılır (**varsayım**). İstek sayısı aynı; `places.location` alanı eklendi. Gerçek Google ile denenmedi.
+- `/saglik` sürüm özeti `test_*.py` dosyalarını saymaz.
+

@@ -1,5 +1,6 @@
 """İnternetsiz API testleri: EPDK'ya ve OSRM'ye hiç gidilmez, istasyonlar sahte."""
 
+import os
 import unittest
 from datetime import datetime
 from unittest import mock
@@ -40,6 +41,14 @@ class Saglik(unittest.TestCase):
         sinir.sifirla()
         y = TestClient(main.app).get("/saglik").json()
         self.assertEqual(y["surum"], y["diskSurum"])
+
+    def test_test_dosyasi_surumu_degistirmez(self):
+        yol = os.path.join(os.path.dirname(os.path.abspath(main.__file__)), "test_gecici_surum.py")
+        once = main._surum()
+        self.addCleanup(os.remove, yol)
+        with open(yol, "w") as f:
+            f.write("# gecici")
+        self.assertEqual(main._surum(), once)
 
 
 class ApiTestleri(unittest.TestCase):

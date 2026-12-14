@@ -64,6 +64,7 @@ def _yakin_benzinlik(yer: dict, istasyonlar: list) -> dict | None:
     return min(((d, s) for d, s in yakin if d <= SARJ_YAKIN_KM), key=lambda x: x[0], default=(0, None))[1]
 
 
+OTOGAZ_AYNI_NOKTA_KM = 0.075  # VARSAYIM: bundan uzaktaki komşu ya da karşı yöndeki istasyon olabilir
 OTOGAZ_SOZCUKLERI = ("otogaz", "lpg", "autogas", "aygaz", "mogaz", "lipetgaz", "po/gaz", "ipragaz")
 
 
@@ -72,10 +73,12 @@ def otogaz_dogrula(istasyon: dict) -> bool:
 
     Cevap alınamazsa False: "doğrulanmadı" etiketi kalır."""
     try:
-        adlar = google_api.yakindaki_otogaz(istasyon["lat"], istasyon["lon"])
+        yerler = google_api.yakindaki_otogaz(istasyon["lat"], istasyon["lon"])
     except ServisYok:
         return False
-    return any(k in fiyat._sade(ad) for ad in adlar for k in OTOGAZ_SOZCUKLERI)
+    nokta = (istasyon["lat"], istasyon["lon"])
+    return any(k in fiyat._sade(ad) for ad, lat, lon in yerler if haversine(nokta, (lat, lon)) <= OTOGAZ_AYNI_NOKTA_KM
+               for k in OTOGAZ_SOZCUKLERI)
 
 
 def _yerlestir(yerler: list, parca: list, en_uzak_km: float):

@@ -53,6 +53,7 @@ export type Yedek = {
   farkKm: number; // seçilen istasyona göre yolda: artı ileride, eksi geride
   kw?: number; // yakıt istasyonunda yok
   sapmaTahmini?: boolean; // gerçek yol sorulamadı: karşı şeritte olabilir
+  benzinle?: boolean; // LPG araç: oraya ancak benzine geçerek yetişilebilir
 };
 
 // Rota boyunca kaç istasyonun fiyatı biliniyor. Örnek veride yok.

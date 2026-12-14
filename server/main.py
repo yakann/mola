@@ -73,6 +73,8 @@ def _surum() -> str:
     """Sunucu kodunun özeti: commit'lenmemiş değişiklik de değiştirir."""
     ozet = hashlib.sha1()
     for yol in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "*.py"))):
+        if os.path.basename(yol).startswith("test_"):
+            continue  # sunucu testleri yüklemez
         with open(yol, "rb") as f:
             ozet.update(f.read())
     return ozet.hexdigest()[:10]
@@ -471,7 +473,7 @@ def yakit_duragi(m: dict, arac: yakit_plani.YakitAraci, fiyatlar: dict) -> dict:
     y = m["yedek"]
     if y:
         d["yedek"] = {"ad": y.get("name") or "Akaryakıt istasyonu", "farkKm": round(y["route_km"] - s["route_km"]),
-                      "sapmaTahmini": "sapma_dk" not in y}
+                      "sapmaTahmini": "sapma_dk" not in y, **({"benzinle": True} if m["yedek_benzinle"] else {})}
     return d
 
 

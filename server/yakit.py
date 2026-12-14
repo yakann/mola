@@ -94,15 +94,14 @@ def molalar(adaylar: list, toplam_km: float, arac: YakitAraci, cikis_yuzde: floa
             # LPG yetmiyorsa benzinle devam edilebilir; plan yine LPG istasyonlarına göre kurulur.
             ilerideki = [s for s in adaylar if s["route_km"] > konum + 1 and yol(s) <= menzil + benzin_km]
             if benzin_km and ilerideki:
-                uyari = benzine_gec(konum + menzil)
                 erisilen = [min(_once_kayitli(ilerideki, lpg_araci), key=lambda s: s["route_km"])]
             elif benzin_km and kalan <= menzil + benzin_km:
-                return sonuc, max(math.floor(yuzde - kalan / kpy), 0), benzine_gec(konum + menzil)
+                return sonuc, max(math.floor(yuzde - kalan / kpy), 0), uyari or benzine_gec(konum + menzil)
             else:
                 raise Yetmiyor(konum, konum + menzil, not sonuc)
 
-        def yedekler(secilen):
-            sinir = max(yuzde - YEDEK_PAY_YUZDE, 0) * kpy
+        def yedekler(secilen, ek_menzil=0):
+            sinir = max(yuzde - YEDEK_PAY_YUZDE, 0) * kpy + ek_menzil
             # LPG araçta yedek yalnızca otogazı kayıtlı istasyon olur.
             return [s for s in adaylar if s["id"] != secilen["id"] and s["route_km"] > konum + 1 and yol(s) <= sinir
                     and (not lpg_araci or s.get("lpg") is True)]
@@ -116,8 +115,17 @@ def molalar(adaylar: list, toplam_km: float, arac: YakitAraci, cikis_yuzde: floa
 
         s = min(pencere, key=oncelik)
         aday_yedek = yedekler(s)
+        # LPG payıyla yetişilen yedek yoksa benzin deposuyla yetişilen daha uzaktaki gösterilir.
+        benzinle = not aday_yedek and bool(benzin_km)
+        if benzinle:
+            aday_yedek = yedekler(s, benzin_km)
         sonuc.append({"istasyon": s, "varis": max(math.floor(yuzde - yol(s) / kpy), 0),
-                      "yedek": min(aday_yedek, key=lambda y: abs(y["route_km"] - s["route_km"]), default=None)})
+                      "yedek": min(aday_yedek, key=lambda y: abs(y["route_km"] - s["route_km"]), default=None),
+                      "yedek_benzinle": benzinle and bool(aday_yedek)})
+        # Benzin yedeği yolda dolmaz: LPG payını aşan km ondan düşülür. Uyarı ilk geçişi söyler.
+        if benzin_km and yol(s) > menzil:
+            uyari = uyari or benzine_gec(konum + menzil)
+            benzin_km -= yol(s) - menzil
         # Sapmanın yarısı dolumdan sonra, rotaya dönerken harcanır.
         konum, yuzde = s["route_km"], 100 - s.get("ek_km", 0) / 2 / kpy
 
