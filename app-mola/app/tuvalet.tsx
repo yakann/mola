@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { KoyuEkran } from '../src/components/KoyuEkran';
 import { Rozet } from '../src/components/Tabela';
 import { Ikon } from '../src/components/Ikon';
-import { kart, Yazi } from '../src/components/Ogeler';
+import { Yazi } from '../src/components/Ogeler';
 import { ornekTuvaletler } from '../src/data/ornek';
 import { yakindakiTuvaletler } from '../src/api';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
@@ -14,7 +14,7 @@ import { useYolUstu } from '../src/lib/useYolUstu';
 import type { RotaCizgisi, Temizlik, TemizlikBildirimi, TuvaletTuru, TuvaletYeri } from '../src/data/tipler';
 import { TEMIZLIK_ADI, kayittanBildirimler, ondekiTuvaletler, temizlikMetni } from '../src/lib/tuvalet';
 import { usePlan } from '../src/state/plan';
-import { renk } from '../src/theme';
+import { useTema } from '../src/theme';
 
 const BILDIRIM_ANAHTARI = 'mola.tuvaletBildirim';
 
@@ -28,6 +28,7 @@ const turAdi: Record<TuvaletTuru, string> = {
 type KartProps = { rota?: RotaCizgisi; y: TuvaletYeri; bildirim?: TemizlikBildirimi; gercek: boolean; acik: boolean; ac: () => void };
 
 function YerKarti({ rota, y, bildirim, gercek, acik, ac }: KartProps) {
+  const { renk, kart } = useTema();
   const temiz = bildirim?.durum === 'temiz';
   const sarj = y.sarjEkDk ? `Şarj da var · ${y.sarjEkDk} dk eklenebilir` : y.sarjKw ? `Şarj da var · ${y.sarjKw} kW` : null;
   return (
@@ -63,6 +64,7 @@ function YerKarti({ rota, y, bildirim, gercek, acik, ac }: KartProps) {
 }
 
 export default function Tuvalet() {
+  const { renk, kart } = useTema();
   const { plan, yol } = usePlan();
   const [sorguKm] = useState(yol.km); // dakikalar bu km'den itibaren
   const [bildirimler, setBildirimler] = useState<Record<string, TemizlikBildirimi>>({});
@@ -124,7 +126,7 @@ export default function Tuvalet() {
                   aria-checked={secili}
                   style={{ flex: 1, minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: secili ? renk.vurgu : renk.cizgiGri, backgroundColor: secili ? renk.vurgu : 'transparent', alignItems: 'center', justifyContent: 'center' }}
                 >
-                  <Yazi kalinlik="kalin" style={{ fontSize: 15, color: secili ? renk.zemin : renk.yazi }}>{TEMIZLIK_ADI[d]}</Yazi>
+                  <Yazi kalinlik="kalin" style={{ fontSize: 15, color: secili ? renk.vurguUstu : renk.yazi }}>{TEMIZLIK_ADI[d]}</Yazi>
                 </Pressable>
               );
             })}

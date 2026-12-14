@@ -2,17 +2,17 @@
 import type { ReactNode } from 'react';
 import { Pressable, Text, View, type TextStyle } from 'react-native';
 import { Link, type Href } from 'expo-router';
-import { renk, yazi, dokunma } from '../theme';
+import { yazi, dokunma, useTema } from '../theme';
 import { Rozet, type TabelaTuru } from './Tabela';
 import { Ikon, type IkonAdi } from './Ikon';
 
-export const kart = { backgroundColor: renk.kart, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 14 } as const;
-
 export function Yazi({ children, style, kalinlik = 'normal' }: { children: ReactNode; style?: TextStyle; kalinlik?: keyof typeof yazi }) {
+  const { renk } = useTema();
   return <Text style={[{ fontFamily: yazi[kalinlik], color: renk.yazi, fontSize: 16 }, style]}>{children}</Text>;
 }
 
 export function AnahtarSatiri({ baslik, aciklama, acik, degistir, tur, ikon }: { baslik: string; aciklama: string; acik: boolean; degistir: () => void; tur: TabelaTuru; ikon: IkonAdi }) {
+  const { renk } = useTema();
   return (
     <Pressable
       onPress={degistir}
@@ -38,7 +38,7 @@ export function AnahtarSatiri({ baslik, aciklama, acik, degistir, tur, ikon }: {
           alignItems: acik ? 'flex-end' : 'flex-start',
         }}
       >
-        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: renk.zemin }} />
+        <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: renk.topuz }} />
       </View>
     </Pressable>
   );
@@ -57,6 +57,7 @@ export function IkiliSecici<T extends string>({
   icte?: boolean; // bir kartın içinde: zemin rengi
   etiket: string;
 }) {
+  const { renk } = useTema();
   return (
     <View
       accessibilityRole="radiogroup"
@@ -73,7 +74,7 @@ export function IkiliSecici<T extends string>({
             aria-checked={secili}
             style={{ flex: 1, minHeight: dokunma, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: secili ? renk.vurgu : 'transparent' }}
           >
-            <Yazi kalinlik={secili ? 'ekstra' : 'kalin'} style={{ fontSize: 15, textAlign: 'center', color: secili ? renk.zemin : renk.solukAcik }}>
+            <Yazi kalinlik={secili ? 'ekstra' : 'kalin'} style={{ fontSize: 15, textAlign: 'center', color: secili ? renk.vurguUstu : renk.solukAcik }}>
               {s.etiket}
             </Yazi>
           </Pressable>
@@ -84,13 +85,14 @@ export function IkiliSecici<T extends string>({
 }
 
 export function AnaButon({ etiket, href, onPress }: { etiket: string; href?: Href; onPress?: () => void }) {
+  const { renk } = useTema();
   const icerik = (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       style={{ height: 58, borderRadius: 12, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' }}
     >
-      <Yazi kalinlik="ekstra" style={{ color: renk.zemin, fontSize: 18 }}>{etiket}</Yazi>
+      <Yazi kalinlik="ekstra" style={{ color: renk.vurguUstu, fontSize: 18 }}>{etiket}</Yazi>
     </Pressable>
   );
   return href ? <Link href={href} asChild>{icerik}</Link> : icerik;
@@ -98,6 +100,7 @@ export function AnaButon({ etiket, href, onPress }: { etiket: string; href?: Hre
 
 // Henüz yapılmamış bir düğmeye basınca kısa açıklama: dokunuş sessiz kalmasın.
 export function Bildirim({ metin }: { metin: string | null }) {
+  const { renk } = useTema();
   if (!metin) return null;
   return (
     <View accessibilityLiveRegion="polite" role="status">

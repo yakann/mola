@@ -11,7 +11,7 @@ Türkiye'deki EV sürücüleri için: rotaya ve araca göre şarj duraklarını 
 - Ön yüz: Expo (React Native + TypeScript), Expo Router. Önce web, sonra iOS/Android, aynı kod.
 - Sunucu: Python FastAPI (`server/`). Veritabanı: Supabase (PostGIS).
 - Ekranlar: Web 1 Planla (nereden/nereye, araç, "Yolda neler olsun?" anahtarları: yemek molası [şarjla aynı yerde / iyi bir yer olsun], dinlenme tesisi, en ucuz şarj, görülecek yerler) → Web 2 Özet ve "Yola çık" → Telefon: Yolda (sonraki mola tabelası, batarya şeridi, görülecek yer "Uğrayalım / Bu sefer geç", Acıktım, Kahve, Tuvalet, Şarj, sesli sor) → Acıktım (şarj da olsun mu?, öneriler).
-- Tasarım dili Türk yol tabelaları, koyu "gece yolu" teması (değerler `app-mola/src/theme.ts`): yeşil = şarj, mavi = yemek, kahverengi = görülecek yer, sarı = seçili / ana eylem. Yazı tipi Overpass. Tabela renkleri rozettir (içte beyaz çerçeve); büyük tabela yalnızca Yolda ekranında.
+- Tasarım dili Türk yol tabelaları, gündüz ve gece teması (`app-mola/src/theme.ts`; bileşenler rengi yalnızca `useTema()` ile alır): yeşil = şarj, mavi = yemek, kahverengi = görülecek yer, sarı = seçili / ana eylem. Yazı tipi Manrope; Planla başlığında tek kelime Source Serif 4 eğik. Mola renkleri rozettir (içte beyaz çerçeve) ve iki temada aynı; büyük tabela yalnızca Yolda'daki görülecek yer kartı.
 - Harita Google olmalı: Google Places/Routes verisi Google dışı haritada gösterilemez; Google'dan yalnızca place_id süresiz saklanabilir.
 
 ## Yolda anlık bilgiler (plana yeni eklendi)

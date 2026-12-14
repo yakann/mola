@@ -1,6 +1,6 @@
 import Svg, { Path, Rect } from 'react-native-svg';
 
-export type IkonAdi = 'simsek' | 'yemek' | 'kahve' | 'mola' | 'gezi' | 'mikrofon' | 'geri' | 'yukari' | 'tuvalet' | 'uyari' | 'kar' | 'termometre' | 'tesis' | 'ara' | 'ileri';
+export type IkonAdi = 'simsek' | 'yemek' | 'kahve' | 'mola' | 'gezi' | 'mikrofon' | 'geri' | 'yukari' | 'tuvalet' | 'uyari' | 'kar' | 'termometre' | 'tesis' | 'ara' | 'ileri' | 'sag' | 'takvim' | 'batarya' | 'araba' | 'kalkan';
 
 const yollar: Record<IkonAdi, string> = {
   simsek: 'M13 2 4 14h7l-1 8 9-12h-7z',
@@ -18,6 +18,11 @@ const yollar: Record<IkonAdi, string> = {
   ara: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
   ileri: 'M4 12h12M12 6l6 6-6 6',
   tuvalet: 'M6 3h6v9H6zM4 12h16a6 6 0 0 1-6 6h-3v3H8v-3',
+  sag: 'M9 6l6 6-6 6',
+  takvim: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4',
+  batarya: 'M4 6h13a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM22 10v4',
+  araba: 'M5 17h14M3 17v-4l2-5a2 2 0 0 1 2-1.3h10a2 2 0 0 1 2 1.3l2 5v4M3 13h18M6 17.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M15 17.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0',
+  kalkan: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4',
 };
 
 export function Ikon({ ad, boyut = 24, renk = '#FFFFFF', kalinlik = 2 }: { ad: IkonAdi; boyut?: number; renk?: string; kalinlik?: number }) {

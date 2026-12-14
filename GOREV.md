@@ -1,36 +1,37 @@
-# Görev: yarım işi bitir + fiyat ve görülecek yerler (yapılacaklar 8, 9)
+# Görev: gündüz ve gece teması, yeni Planla alanları, Yolda düzeni
 
 Önce CLAUDE.md ve NOTLAR.md'yi oku. Tasarım: https://claude.ai/artifact/J97TeJcghNA1rZwoBoym8K
+- Üst sıra: gece teması (7 ekran). Alt sıra: "Gündüz · planla", "Gündüz · yolda" ve "Tasarım dili · gündüz ve gece".
+- Tasarım dili kartındaki renkler ve kurallar esastır. Davranış değişmiyor; yalnızca görünüm ve aşağıdaki alanlar.
 
-## Kurallar (değişmedi)
-Menzilde temkinli (varışta %10–15 pay, "tahmini"), uydurma değer yok (yer tutucu köşeli parantez), anahtarlar yalnızca .env'de, kazıma yok, Google kotalarına dokunma (NOTLAR "Sınırlar").
+## 1. İki tema
+- `theme.ts`: aynı anahtarlarla iki renk takımı (`gunduz`, `gece`) ve bir `useTema()` kancası. Bileşenler renkleri yalnızca buradan alsın.
+  - Gündüz: zemin `#F5F1E8`, kart `#FFFDF8`, seçili `#EFEADF`, çizgi `#DCD8CF`, koyu çizgi `#CFCAC0`, yazı `#101B2D`, soluk `#5B6678`, ikinci yazı `#3E4A5C`, vurgu `#F5C84C` (üstünde yazı `#101B2D`), başlık vurgusu `#C8472B`, güvenli `#1F5C49` (zemin `#E3F2EC`), harita zemini `#E8E3D6`, su `#BFDCDF`, yol `#101B2D` + sarı kesik çizgi.
+  - Gece: bugünkü gece yolu değerleri (`#1B1F22`, `#23282C`, ...), vurgu `#F2C230`, uyarı kenarı `#F46E52`.
+  - Mola rozetleri iki temada aynı: şarj `#00704A`, yemek/tesis/tuvalet `#1F5AA6`, görülecek yer `#6B3E26`, akaryakıt `#B4561C` (şimdilik kullanılmıyor).
+  - Linkler gündüzde sarı değil: lacivert yazı, sarı alt çizgi (kontrast).
+  - `kontrast.test.ts` iki takımı da denetlesin.
+- **Seçim:** Otomatik (varsayılan) / Gündüz / Gece. Otomatik: güneş doğuşu ve batışına göre; konum izni varsa bulunulan yer, yoksa Ankara. Hesap cihazda (küçük bir güneş hesabı fonksiyonu ya da hafif bir paket; ağ isteği yok). Seçim cihazda saklansın. Ayar yeri: Aracım ekranının altında "Görünüm".
+- Tema geçişi Yolda ekranında aniden yanıp sönmesin: en çok dakikada bir kontrol.
+- Google haritası: `colorScheme` (LIGHT/DARK) ile temaya göre; mevcut Map ID ile çalışmıyorsa NOTLAR'a yaz, ikinci bir Map ID gerekiyorsa Mahmut'a sor. Şematik harita da iki temada.
+- `app.json` `userInterfaceStyle`: `automatic`.
 
-## 0. Yarım kalan telefon işi
-Çalışma dizininde commit'lenmemiş değişiklikler var (telefonda sunucu adresi, "Molada kaça kadar şarj edeceksin?" %70/80/90/100, `hesap.mola_dk`, %80 üstü yavaşlama).
-- Gözden geçir, eksik testleri tamamla, testleri ve typecheck'i çalıştır.
-- Sunucu varsayılanı (70) ile uygulama varsayılanı (80) farklı: ikisini 80'de birleştir (istek gelmezse 80).
-- `YAVAS_GUC_ORANI` yer tutucu: NOTLAR'da "ölçülmedi" kalsın; Özet'te %80 üstü hedefte şarj süresinin yanında "~" ile tahmini olduğu belli olsun.
-- Ayrı commit, push.
+## 2. Yazı tipi
+- Overpass yerine **Manrope** (400–800) bütün arayüzde. Büyük başlıklarda tek kelime vurgusu için **Source Serif 4** eğik 600 (yalnızca Planla başlığı: "Nereye *gidiyoruz?*"). `@expo-google-fonts/manrope` ve `@expo-google-fonts/source-serif-4` (`npx expo install`).
 
-## 1. Fiyatlar (madde 8)
-Fiyatları Mahmut girecek (`server/data/fiyatlar.json`). Kod tarafı:
-- Fiyatı bilinen istasyon oranı rota boyunca düşükse (ör. adayların %30'undan azı) "En ucuz şarj" seçili olsa bile Özet'te tek satır: "Fiyat bilgisi sınırlı: [N] istasyondan [M]'inin fiyatı biliniyor." Planla'da anahtarın alt yazısı da bunu söylesin.
-- Fiyat tablosu tamamen boşsa "En ucuz şarj" anahtarı Planla'da gizlensin (seçim saklı kalsın).
-- `fiyatlar.json`'a bir doğrulama betiği ya da testi: her satırda sayı ve tarih birlikte; tarih 60 günden eskiyse uyarı (fiyat gösterilmeye devam eder, yanında "son doğrulama [tarih]").
+## 3. Planla
+- **"Ne zaman?" ve "Çıkışta"** yan yana iki alan (dar ekranda alt alta). Ne zaman: takvim simgesi + "Yarın, 08:00" + ok; dokununca altında panel: Şimdi / Bugün / Yarın / Başka gün + saat (+ Başka günde tarih). Çıkışta: batarya simgesi + "%85 batarya" + ok; dokununca yüzde seçimi (bugünkü giriş). Eski alt alta seçim düzeni kalkar.
+- **Araç kartı:** solda araç simgesi kutusu, model adı, altında "Elektrik · [kWh] batarya", sağda "Değiştir" ve ok; kartın tamamı Araç ekranını açar. Araç satırındaki yüzde yazısı kalkar.
+- Rota önizleme kartında "Temkinli plan" rozeti (kalkan simgesi, güvenli rengi).
+- Yakıt tipi geçişi (Elektrik / Benzin, dizel, LPG) tasarımda var ama **bu görevde ekleme**: yakıt tipi desteği ayrı görev olacak.
 
-## 2. Görülecek yerler (madde 9)
-Şu an her planda örnek "[GÖRÜLECEK YER]" var. Gerçek veriye geç:
-- "Görülecek yerler" açıksa plan başına **en çok bir** Google Places Text Search (New) isteği: rotanın ortasındaki parça boyunca (rota yanlılığı ile) "tarihi yer, müze, doğal güzellik" türleri (`tourist_attraction`, `museum`, `historical_landmark`, `park` gibi; belgeden doğrula). İstenen alanlar Pro sınıfını aşmasın (ad, konum, tür, `place_id`); puan ve saat yalnızca kullanıcı açınca (`/yer`).
-- Seçim: gerçek sapması (`sapma.py`, en çok 1 ek rota isteği) 20 dk'yı geçmeyen, rotanın ortasına en yakın 1 yer. Bulunamazsa gezi durağı hiç eklenmez (örnek yer koyma) ve Özet'te "Yol üstünde uygun görülecek yer bulunamadı" yazar.
-- Gezi süresi yer türüne göre basit tablo (müze 60 dk, tarihi yer 40, park/manzara 20); NOTLAR'a "varsayım" diye yaz.
-- Google'dan yalnızca `place_id` cihaza kaydedilsin; ad ve konum oturum içinde.
-- Anahtar yoksa / kota dolduysa: gezi durağı eklenmez, Planla'da "görülecek yer önerisi şu an yok" notu.
-- Kota hesabı: NOTLAR "F. Google istek sayısı" tablosuna ekle.
-
-## 3. Gece varılan molalar (madde 9)
-Şu an gece yemek molasında "[GECE AÇIK YEMEK YERİ]" yazıyor.
-- Moladaki tahmini varış saati 22:00–06:00 arasındaysa yemek önerisini "24 saat açık" tesislere yönelt (otoyol tesisi, akaryakıt istasyonu) ve gerçek açılış saati doğrulanmadıysa "Açık olduğu doğrulanmadı" yaz. Açılış saatini toplu çekmek pahalı (Enterprise); yalnızca kullanıcı yeri açınca `/yer` ile göster.
+## 4. Yolda (iki temada aynı düzen: "Gündüz · yolda" ekranı)
+- Üstte harita şeridi (~210 px; rota, bulunduğun nokta, sonraki durak), altında haritaya hafifçe binen "Sonraki mola" kartı: rozet + "Sonraki mola · tahmini" + tesis adı; büyük km, dakika, varış saati; **tek batarya çubuğu** (dolu kısım şimdiki yüzde, ince dikey çizgi molada tahmini yüzde) ve altında "Şimdi %X / Molada %Y"; ayırıcı çizgi altında "Güvenli payla varman bekleniyor" (ya da düşük batarya uyarısı) ve yedek satırı.
+- Yol uyarısı kartın altında tek satır (uyarı simgesi + metin).
+- Altta: Acıktım (mavi, büyük), Kahve / Tuvalet / Şarj (kart), Sesli sor (sarı).
+- Görülecek yer kartı ("Uğrayalım / Bu sefer geç") yaklaşınca kartla düğmeler arasında görünür.
+- Gece temasında aynı düzen gece renkleriyle; bugünkü büyük yeşil tabela bu kartla değişir.
 
 ## Bitirince
-- `cd server && python -m unittest`, `npm --prefix app-mola test`, `npm --prefix app-mola run typecheck`.
-- Önizlemeyi yeniden yayınla, NOTLAR.md güncelle, her başlık ayrı commit, push.
+- Testler ve typecheck; web'de 390 ve 1280 genişlikte iki temada her ekrana bak.
+- Önizlemeyi yeniden yayınla, NOTLAR.md güncelle, commit at, push et.

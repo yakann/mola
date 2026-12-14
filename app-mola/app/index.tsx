@@ -6,21 +6,24 @@ import { WebKabuk } from '../src/components/WebKabuk';
 import { Harita } from '../src/components/Harita';
 import { AdresAlani } from '../src/components/AdresAlani';
 import { OnizlemeKarti } from '../src/components/OnizlemeKarti';
-import { AnahtarSatiri, AnaButon, IkiliSecici, kart, Yazi } from '../src/components/Ogeler';
+import { AnahtarSatiri, AnaButon, IkiliSecici, Yazi } from '../src/components/Ogeler';
+import { Ikon, type IkonAdi } from '../src/components/Ikon';
 import { GUC_ETIKETI, usePlan, type SarjGucu, type YemekYeri } from '../src/state/plan';
 import { PlanHatasi, planiCikar } from '../src/api';
 import { GucYetmiyor, Hesaplaniyor, SarjYetmiyor, SunucuHatasi } from '../src/components/Durumlar';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
-import type { CikisGunu } from '../src/lib/cikis';
+import { cikisAlani, type CikisGunu } from '../src/lib/cikis';
 import { fiyatNotu } from '../src/lib/fiyat';
 import type { RotaOnizlemesi } from '../src/data/tipler';
-import { renk, yazi } from '../src/theme';
+import { dokunma, yazi, useTema } from '../src/theme';
 
 function Ayrac() {
+  const { renk } = useTema();
   return <View style={{ height: 1, backgroundColor: renk.cizgi, marginHorizontal: 16 }} />;
 }
 
 function ZamanAlani({ etiket, ornek, deger, degistir }: { etiket: string; ornek: string; deger: string; degistir: (v: string) => void }) {
+  const { renk, kart } = useTema();
   return (
     <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, ...kart, borderRadius: 10, paddingHorizontal: 12, minHeight: 54 }}>
       <Yazi style={{ fontSize: 13, color: renk.soluk }}>{etiket}</Yazi>
@@ -39,11 +42,33 @@ function ZamanAlani({ etiket, ornek, deger, degistir }: { etiket: string; ornek:
 
 // Nereden-Nereye kartının solu: başlangıç halkası, sarı kesik yol, varış karesi.
 function YolCizgisi() {
+  const { renk } = useTema();
   return (
     <View aria-hidden style={{ width: 12, alignItems: 'center', paddingVertical: 28 }}>
       <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 3, borderColor: renk.yazi }} />
       <View style={{ flex: 1, width: 0, borderLeftWidth: 2, borderStyle: 'dashed', borderColor: renk.vurgu, marginVertical: 6 }} />
       <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: renk.yazi }} />
+    </View>
+  );
+}
+
+// "Ne zaman?" ve "Çıkışta": dokununca altında panel açılan alan. Dar ekranda alt alta.
+function SecimAlani({ etiket, ikon, deger, okunan, acik, onPress }: { etiket: string; ikon: IkonAdi; deger: string; okunan: string; acik: boolean; onPress: () => void }) {
+  const { renk, kart } = useTema();
+  return (
+    <View style={{ flexGrow: 1, flexBasis: 180, gap: 6 }}>
+      <Yazi kalinlik="ekstra" style={{ fontSize: 12, letterSpacing: 0.5, color: renk.soluk }}>{etiket}</Yazi>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={okunan}
+        aria-expanded={acik}
+        style={{ ...kart, borderRadius: 12, borderColor: acik ? renk.baglanti : renk.cizgi, minHeight: 54, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+      >
+        <Ikon ad={ikon} boyut={20} renk={renk.yazi} />
+        <Yazi kalinlik="kalin" style={{ flex: 1 }}>{deger}</Yazi>
+        <Ikon ad="sag" boyut={16} renk={renk.soluk} kalinlik={2.4} />
+      </Pressable>
     </View>
   );
 }
@@ -58,6 +83,8 @@ const GUC_ACIKLAMASI: Record<SarjGucu, string> = {
 };
 
 export default function Planla() {
+  const { renk, kart } = useTema();
+  const [zamanAcik, setZamanAcik] = useState(false);
   const { tercihler: t, guncelle, arac, plan, setPlan, kayitli, kayitliPlaniAc } = usePlan();
   const router = useRouter();
   const [hata, setHata] = useState<PlanHatasi | null>(null);
@@ -96,9 +123,13 @@ export default function Planla() {
     }
   }
 
+  const zamanMetni = cikisAlani({ gun: t.cikisGunu, saat: t.cikisSaati, tarih: t.cikisTarihi });
+
   const panel = (
     <>
-      <Yazi kalinlik="ekstra" style={{ fontSize: 30, lineHeight: 34 }}>Nereye gidiyoruz?</Yazi>
+      <Yazi kalinlik="ekstra" style={{ fontSize: 32, lineHeight: 38 }}>
+        Nereye <Yazi style={{ fontFamily: yazi.serif, fontSize: 32, color: renk.baslikVurgu }}>gidiyoruz?</Yazi>
+      </Yazi>
 
       <View style={{ ...kart, flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 4 }}>
         <YolCizgisi />
@@ -109,58 +140,63 @@ export default function Planla() {
         </View>
       </View>
 
-      <View style={{ gap: 8, marginTop: -6 }}>
-        <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>Ne zaman çıkıyorsun?</Yazi>
-        <IkiliSecici<CikisGunu>
-          etiket="Çıkış günü"
-          deger={t.cikisGunu}
-          sec={(d) => {
-            guncelle({ cikisGunu: d });
-            setHata(null);
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        <SecimAlani
+          etiket="Ne zaman?"
+          ikon="takvim"
+          deger={zamanMetni}
+          okunan={`Ne zaman: ${zamanMetni}, değiştir`}
+          acik={zamanAcik}
+          onPress={() => {
+            setZamanAcik(!zamanAcik);
+            setSarjMetni(null);
           }}
-          secenekler={[
-            { deger: 'simdi', etiket: 'Şimdi' },
-            { deger: 'bugun', etiket: 'Bugün' },
-            { deger: 'yarin', etiket: 'Yarın' },
-            { deger: 'baska', etiket: 'Başka gün' },
-          ]}
         />
-        {t.cikisGunu !== 'simdi' ? (
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            {t.cikisGunu === 'baska' ? (
-              <ZamanAlani etiket="Gün" ornek="14.12.2026" deger={t.cikisTarihi} degistir={(v) => { guncelle({ cikisTarihi: v }); setHata(null); }} />
-            ) : null}
-            <ZamanAlani etiket="Saat" ornek="08:00" deger={t.cikisSaati} degistir={(v) => { guncelle({ cikisSaati: v }); setHata(null); }} />
-          </View>
-        ) : null}
-        <Yazi style={{ fontSize: 14, color: renk.soluk }}>
-          {t.cikisGunu === 'simdi'
-            ? 'Hemen çıkıyorsun. Bataryayı aracından okuyamadığımız için yüzdeyi aşağıdan kontrol et.'
-            : 'Mola saatlerini ve yoldaki hava durumunu bu saate göre hesaplarız.'}
-        </Yazi>
+        <SecimAlani
+          etiket="Çıkışta"
+          ikon="batarya"
+          deger={`%${t.cikisYuzde} batarya`}
+          okunan={`Çıkışta şarj yüzde ${t.cikisYuzde}, değiştir`}
+          acik={sarjMetni !== null}
+          onPress={() => {
+            setSarjMetni(sarjMetni === null ? String(t.cikisYuzde) : null);
+            setZamanAcik(false);
+          }}
+        />
       </View>
 
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: -8 }}>
-        <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
-          <Yazi style={{ fontSize: 15, marginRight: 4 }}>{arac.ad} · {arac.bataryaKwh.toLocaleString('tr-TR')} kWh ·</Yazi>
-          <Pressable
-            onPress={() => setSarjMetni(sarjMetni === null ? String(t.cikisYuzde) : null)}
-            accessibilityRole="button"
-            accessibilityLabel={`Çıkışta şarj yüzde ${t.cikisYuzde}, değiştir`}
-            aria-expanded={sarjMetni !== null}
-            style={{ paddingVertical: 10 }}
-          >
-            <Yazi style={{ fontSize: 15, textDecorationLine: 'underline' }}>
-              çıkışta <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>%{t.cikisYuzde}</Yazi>
-            </Yazi>
-          </Pressable>
+      {zamanAcik ? (
+        <View style={{ ...kart, borderRadius: 12, padding: 12, gap: 10, marginTop: -12 }}>
+          <IkiliSecici<CikisGunu>
+            etiket="Çıkış günü"
+            icte
+            deger={t.cikisGunu}
+            sec={(d) => {
+              guncelle({ cikisGunu: d });
+              setHata(null);
+            }}
+            secenekler={[
+              { deger: 'simdi', etiket: 'Şimdi' },
+              { deger: 'bugun', etiket: 'Bugün' },
+              { deger: 'yarin', etiket: 'Yarın' },
+              { deger: 'baska', etiket: 'Başka gün' },
+            ]}
+          />
+          {t.cikisGunu !== 'simdi' ? (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {t.cikisGunu === 'baska' ? (
+                <ZamanAlani etiket="Gün" ornek="14.12.2026" deger={t.cikisTarihi} degistir={(v) => { guncelle({ cikisTarihi: v }); setHata(null); }} />
+              ) : null}
+              <ZamanAlani etiket="Saat" ornek="08:00" deger={t.cikisSaati} degistir={(v) => { guncelle({ cikisSaati: v }); setHata(null); }} />
+            </View>
+          ) : null}
+          <Yazi style={{ fontSize: 14, color: renk.soluk }}>
+            {t.cikisGunu === 'simdi'
+              ? 'Hemen çıkıyorsun. Bataryayı aracından okuyamadığımız için "Çıkışta" yüzdesini kontrol et.'
+              : 'Mola saatlerini ve yoldaki hava durumunu bu saate göre hesaplarız.'}
+          </Yazi>
         </View>
-        <Link href="/arac" asChild>
-          <Pressable accessibilityRole="link" style={{ paddingVertical: 10 }}>
-            <Yazi kalinlik="orta" style={{ fontSize: 15, color: renk.vurgu }}>Değiştir</Yazi>
-          </Pressable>
-        </Link>
-      </View>
+      ) : null}
 
       {sarjMetni !== null ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -12 }}>
@@ -171,10 +207,28 @@ export default function Planla() {
             autoFocus
             inputMode="numeric"
             accessibilityLabel="Çıkışta şarj yüzdesi"
-            style={{ width: 96, minHeight: 44, backgroundColor: renk.kart, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 8, paddingHorizontal: 12, fontFamily: yazi.orta, fontSize: 17, color: renk.yazi }}
+            style={{ width: 96, minHeight: dokunma, backgroundColor: renk.kart, borderWidth: 1, borderColor: renk.cizgi, borderRadius: 8, paddingHorizontal: 12, fontFamily: yazi.orta, fontSize: 17, color: renk.yazi }}
           />
         </View>
       ) : null}
+
+      <Link href="/arac" asChild>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Aracı değiştir: ${arac.ad}`}
+          style={{ ...kart, borderRadius: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: -8 }}
+        >
+          <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: renk.kartSecili, alignItems: 'center', justifyContent: 'center' }}>
+            <Ikon ad="araba" boyut={22} renk={renk.yazi} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Yazi kalinlik="ekstra">{arac.ad}</Yazi>
+            <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>Elektrik · {arac.bataryaKwh.toLocaleString('tr-TR')} kWh batarya</Yazi>
+          </View>
+          <Yazi kalinlik="kalin" style={{ fontSize: 14, color: renk.soluk }}>Değiştir</Yazi>
+          <Ikon ad="sag" boyut={16} renk={renk.soluk} kalinlik={2.4} />
+        </Pressable>
+      </Link>
 
       {arac.evdbUrl ? <View style={{ marginTop: -16 }}><EvdbBaglantisi url={arac.evdbUrl} /></View> : null}
 

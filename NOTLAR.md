@@ -493,3 +493,30 @@ Yalnızca görünüm değişti. Renkler `app-mola/src/theme.ts` içinde.
 - Ekranda görülmeyenler: "Fiyat bilgisi sınırlı" satırı (fiyat tablosu boş), "bulunamadı" ve "öneri şu an yok" notları, telefon genişliği. Bunlar yalnızca testlerle denetlendi ya da hiç denetlenmedi.
 - Gerçek telefonda denenmedi.
 - Önizleme aynı adrese yeniden yayınlandı (sunucusuz örnek veri). claude.ai çerçevesi içinde açılışı görmedim.
+
+## Gündüz ve gece teması (14 Aralık 2026, GOREV.md)
+
+### Yapılanlar
+- `theme.ts`: `gunduz` ve `gece` takımları, `useTema()`. Sağlayıcı `src/state/tema.tsx`, güneş hesabı `src/lib/gunes.ts` (ağ isteği yok).
+- Görünüm seçimi Aracım ekranının altında: Otomatik / Gündüz / Gece; cihazda `mola.gorunum`. Otomatik dakikada bir bakar. Konum yalnızca izin önceden verilmişse okunur (30 dakikada bir), yoksa Ankara.
+- Yazı tipi Manrope; Planla başlığında Source Serif 4 eğik. Overpass paketi kaldırıldı.
+- Planla: "Ne zaman?" ve "Çıkışta" alanları, yeni araç kartı, "Temkinli plan" rozeti.
+- Yolda: harita şeridi, "Sonraki mola" kartı, tek batarya çubuğu, tek satır yol uyarısı. Büyük yeşil tabela kalktı.
+- Google haritası `colorScheme` ile iki temada da mevcut Map ID ile çalıştı (gerçek sunucuyla web'de denendi). İkinci Map ID gerekmedi.
+
+### Tasarımdan ve görevden farklar
+- Yakıt tipi geçişi eklenmedi (görev gereği).
+- Gündüzde bağlantılar, varış saati ve odak çizgisi lacivert (sarı açık zeminde okunmuyor); bağlantıların alt çizgisi sarı. Telefonda alt çizgi rengi yalnızca iOS'ta uygulanır.
+- Görülecek yer kartı: canlı konum varsa 50 km kala çıkar (**varsayım**, `yolda.tsx` `GEZI_YAKIN_KM`); konum yoksa eskisi gibi hep görünür.
+- Yol uyarısı tek satır olduğu için yol kesiminin adı artık yazmıyor; tür, km, gecikme ve kaynak duruyor.
+- "Güvenli payla varman bekleniyor" yalnızca tahmin %15 ve üstüyse yazar; elle girilen yüzde planla uyuşmuyorsa yazmaz.
+- Yolda şeridinde Google haritası kartın üstünde biter: logo ve telif satırı kapanmasın.
+- Yolda ekranı açıldığında bir harita yüklemesi daha sayılır (Console kotası günde 300).
+
+### Kontrol
+- `app-mola`: 54 test ve typecheck geçiyor. `server`: testler geçiyor (sunucu kodu değişmedi).
+- Tek dosyalık önizlemede altı ekran ve Şarj, 390 ve 1280 genişlikte, iki temada açıldı; konsolda hata yok.
+- Durum kartları (hesaplanıyor, yetmiyor, sunucu hatası) yeni temada **ekranda görülmedi**.
+- Otomatik seçim yalnızca testlerle denetlendi. Telefon haritası ve telefonda görünüm **denenmedi**.
+- Denemede Terminal'de çalışan sunucunun planında görülecek yer adı `[GÖRÜLECEK YER]` geldi; sunucu eski kodla açık kalmış olabilir, yeniden başlatıp bak.
+- Önizleme aynı adrese yeniden yayınlandı (sunucusuz örnek veri). claude.ai çerçevesi içinde açılışı görülmedi.

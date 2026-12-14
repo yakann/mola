@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View, type PressableProps } from 'react-native';
 import { Link, Redirect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
-import { Tabela } from '../src/components/Tabela';
+import { Rozet, Tabela, type TabelaTuru } from '../src/components/Tabela';
+import { Harita } from '../src/components/Harita';
+import { SERIT_BINME } from '../src/components/haritaTipi';
 import { Ikon, type IkonAdi } from '../src/components/Ikon';
-import { Bildirim, kart, Yazi } from '../src/components/Ogeler';
+import { Bildirim, Yazi } from '../src/components/Ogeler';
 import { usePlan } from '../src/state/plan';
 import { gecildi, kalanDk, rotadanCikti, yuzdeSonra } from '../src/lib/konum';
 import { useKonumTakibi } from '../src/lib/useKonumTakibi';
@@ -18,9 +19,10 @@ import { saatEkle, sureMetni } from '../src/lib/sure';
 import { onIsitmaZamaniGeldi } from '../src/lib/cikis';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { YolUyarisi } from '../src/data/tipler';
-import { renk, telefonGenisligi, yazi } from '../src/theme';
+import { dokunma, rozet, telefonGenisligi, yazi, useTema } from '../src/theme';
 
-const beyaz = { color: renk.beyaz };
+const beyaz = { color: rozet.beyaz }; // renkli zemin üstündeki yazı
+const GEZI_YAKIN_KM = 50; // canlı konumda görülecek yer kartı bu kadar kala çıkar (varsayım)
 const EN_AZ_MOLA_YUZDE = 15; // altı: sarı uyarı
 const ON_ISITMA_DK = 20;
 const YEDEK_EN_AZ_YUZDE = 10; // sunucunun "yeter" payı (ACIL_VARIS_YUZDE)
@@ -29,52 +31,83 @@ const trSaati = (an: Date) => new Date(an.getTime() + 3 * 3600_000).toISOString(
 
 // Kalan özellikler (onPress, href, ref) Pressable'a geçer: <Link asChild> bunları kullanır.
 function KucukButon({ ikon, etiket, ...diger }: PressableProps & { ikon: IkonAdi; etiket: string }) {
+  const { renk, kart } = useTema();
   return (
     <Pressable
       accessibilityRole="button"
       {...diger}
-      style={{ flex: 1, height: 72, ...kart, alignItems: 'center', justifyContent: 'center', gap: 6 }}
+      style={{ flex: 1, height: 64, ...kart, alignItems: 'center', justifyContent: 'center', gap: 4 }}
     >
-      <Ikon ad={ikon} />
-      <Yazi kalinlik="kalin" style={beyaz}>{etiket}</Yazi>
+      <Ikon ad={ikon} boyut={22} renk={renk.yazi} />
+      <Yazi kalinlik="kalin" style={{ fontSize: 15 }}>{etiket}</Yazi>
     </Pressable>
   );
 }
 
-function BataryaSeridi({ yuzde }: { yuzde: number }) {
-  // 10 şerit çizgisi; dolu olanlar sarı, yarım dolu olan soluk sarı.
+function MolaBasligi({ tur, ikon, ust, ad }: { tur: TabelaTuru; ikon: IkonAdi; ust: string; ad: string }) {
+  const { renk } = useTema();
   return (
-    <View accessibilityRole="progressbar" accessibilityLabel={`Batarya yüzde ${yuzde}`} style={{ flexDirection: 'row', gap: 8 }}>
-      {Array.from({ length: 10 }, (_, i) => {
-        const dolu = yuzde >= (i + 1) * 10;
-        const yarim = !dolu && yuzde > i * 10;
-        return (
-          <View key={i} style={{ flex: 1, height: 8, borderRadius: 2, backgroundColor: dolu || yarim ? renk.vurgu : renk.cizgiKoyu, opacity: yarim ? 0.45 : 1 }} />
-        );
-      })}
-    </View>
-  );
-}
-
-// Yol çalışması / kaza uyarısı. Sarı çerçeve: dikkat; tabela renkleri molalara ayrılı.
-const UYARI_ADI = { kaza: 'Kaza', calisma: 'Yol çalışması', kapali: 'Yol kapalı' };
-
-function UyariKutusu({ u, ornek }: { u: YolUyarisi; ornek: boolean }) {
-  return (
-    <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: renk.kart, borderWidth: 2, borderColor: renk.vurgu, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
-      <Ikon ad="uyari" boyut={26} renk={renk.vurgu} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Rozet tur={tur}>
+        <Ikon ad={ikon} boyut={17} kalinlik={2.6} />
+      </Rozet>
       <View style={{ flex: 1 }}>
-        <Yazi kalinlik="ekstra" style={beyaz}>{UYARI_ADI[u.tur]} · {u.ileriKm} km ileride</Yazi>
-        <Yazi style={{ fontSize: 14, color: renk.soluk, marginTop: 2 }}>
-          {u.yer} · {u.gecikmeDk == null ? 'gecikme bilinmiyor' : `tahminen +${u.gecikmeDk} dk`}
-        </Yazi>
-        <Yazi style={{ fontSize: 13, color: renk.soluk, marginTop: 2 }}>{ornek ? 'Örnek uyarı · canlı trafik verisi yok' : 'TomTom trafik bilgisi'}</Yazi>
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>{ust}</Yazi>
+        <Yazi kalinlik="ekstra" style={{ fontSize: 18, lineHeight: 23 }}>{ad}</Yazi>
       </View>
     </View>
   );
 }
 
+// Büyük km, yanında süre; sağda varış saati.
+function Uzaklik({ km, yan, varis }: { km: number; yan: string; varis?: string }) {
+  const { renk } = useTema();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 6 }}>
+        <Yazi kalinlik="ekstra" style={{ fontSize: 52, lineHeight: 58 }}>{km}</Yazi>
+        <Yazi kalinlik="kalin">km</Yazi>
+        <Yazi style={{ color: renk.soluk }}>· {yan}</Yazi>
+      </View>
+      {varis ? (
+        <View style={{ alignItems: 'flex-end' }}>
+          <Yazi style={{ fontSize: 12, color: renk.soluk }}>varış</Yazi>
+          <Yazi kalinlik="ekstra" style={{ fontSize: 24 }}>{varis}</Yazi>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// Tek çubuk: dolu kısım şimdiki yüzde, ince dikey çizgi hedefte tahmini yüzde.
+function BataryaCubugu({ yuzde, hedef }: { yuzde: number; hedef: number | null }) {
+  const { renk } = useTema();
+  return (
+    <View accessibilityRole="progressbar" accessibilityLabel={`Batarya şimdi yüzde ${yuzde}${hedef == null ? '' : `, hedefte tahmini yüzde ${hedef}`}`} style={{ height: 10, borderRadius: 5, backgroundColor: renk.kartSecili, marginVertical: 3 }}>
+      <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.min(100, yuzde)}%`, borderRadius: 5, backgroundColor: renk.vurgu }} />
+      {hedef == null ? null : <View style={{ position: 'absolute', left: `${Math.min(99, hedef)}%`, top: -3, width: 2, height: 16, backgroundColor: renk.yazi }} />}
+    </View>
+  );
+}
+
+// Yol çalışması / kaza uyarısı: kartın altında tek satır.
+const UYARI_ADI = { kaza: 'Kaza', calisma: 'Yol çalışması', kapali: 'Yol kapalı' };
+
+function UyariSatiri({ u, ornek }: { u: YolUyarisi; ornek: boolean }) {
+  const { renk } = useTema();
+  return (
+    <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 }}>
+      <Ikon ad="uyari" boyut={18} renk={renk.uyari} kalinlik={2.2} />
+      <Yazi style={{ flex: 1, fontSize: 14, color: renk.solukAcik }}>
+        <Yazi kalinlik="ekstra" style={{ fontSize: 14 }}>{UYARI_ADI[u.tur]}</Yazi>
+        {` · ${u.ileriKm} km ileride${u.gecikmeDk == null ? '' : ` · +${u.gecikmeDk} dk`} · ${ornek ? 'örnek' : 'TomTom'}`}
+      </Yazi>
+    </View>
+  );
+}
+
 export default function Yolda() {
+  const { renk, kart, baglanti } = useTema();
   const { plan, setPlan, tercihler, araMola, setAraMola, arac, yol, batarya, menzilKm, setElleYuzde, elleGirildi } = usePlan();
   useKonumTakibi();
   const [yuzdeMetni, setYuzdeMetni] = useState(''); // yolda elle güncellenen batarya
@@ -180,188 +213,194 @@ export default function Yolda() {
 
   if (!plan) return <Redirect href="/" />;
 
+  const geziKm = gezi ? Math.max(0, Math.round(gezi.yolKm - (konumKm ?? 0))) : 0;
+  const geziGoster = !!gezi && (!canliKonum || geziKm <= GEZI_YAKIN_KM);
+  // Elle girilen yüzdeyle plan tahmini artık uyuşmuyor: o durumda ne çizgi ne güvence.
+  const tahminEski = elleGirildi && !canliKonum;
+  const hedef = secilen || tahminEski ? null : hedefYuzde;
+  const hedefEtiketi = sonraki ? 'Molada' : 'Varışta';
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: renk.zemin }}>
-      <StatusBar style="light" />
-      <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 28, gap: 22, flexGrow: 1, width: '100%', maxWidth: telefonGenisligi, alignSelf: 'center' }}>
-        {disarida ? (
-          <View role="alert" style={{ ...kart, borderWidth: 2, borderColor: renk.vurgu, padding: 14, gap: 10 }}>
-            <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 20 }}>Rotadan çıktın</Yazi>
-            {planHatasi ? <Yazi style={{ fontSize: 14, color: renk.hata }}>{planHatasi}</Yazi> : null}
-            <Pressable onPress={yenidenPlanla} disabled={planlaniyor} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 10, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' }}>
-              <Yazi kalinlik="ekstra" style={{ color: renk.zemin }}>{planlaniyor ? 'Planlanıyor…' : 'Yeniden planla'}</Yazi>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {secilen ? (
-          <View style={{ gap: 10 }}>
-            <Tabela tur={secilen.sarj ? 'sarj' : 'yemek'} yaricap={14}>
-              <View style={{ gap: 10, paddingVertical: 4 }}>
-                <View>
-                  <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 15 }}>Sonraki mola · senin seçtiğin</Yazi>
-                  <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 28, marginTop: 2 }}>{secilen.ad}</Yazi>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 14 }}>
-                  <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 56, lineHeight: 60 }}>{canliKonum ? Math.max(0, Math.round(secilen.yolKm - konumKm)) : secilen.ileriKm}<Yazi kalinlik="kalin" style={{ ...beyaz, fontSize: 22 }}> km</Yazi></Yazi>
-                  <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 18 }}>{secilen.sapma}</Yazi>
-                </View>
-                <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 15 }}>{secilen.sarj ? `Şarj + ${secilen.tur.toLocaleLowerCase('tr-TR')}` : secilen.tur}</Yazi>
-              </View>
-            </Tabela>
-            <Pressable onPress={() => setAraMola(null)} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <Yazi kalinlik="kalin" style={{ color: renk.vurgu }}>Vazgeç, plana dön</Yazi>
-            </Pressable>
-          </View>
-        ) : sonraki ? (
-          <Tabela tur="sarj" yaricap={14}>
-            <View style={{ gap: 10, paddingVertical: 4 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <View style={{ flex: 1 }}>
-                  <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 15 }}>Sonraki mola</Yazi>
-                  <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 28, marginTop: 2 }}>{sonraki.ad}</Yazi>
-                </View>
-                <Ikon ad="yukari" boyut={40} kalinlik={2.4} />
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 14 }}>
-                <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 56, lineHeight: 60 }}>{canliKonum ? sonrakiKm : sonraki.yolKm}<Yazi kalinlik="kalin" style={{ ...beyaz, fontSize: 22 }}> km</Yazi></Yazi>
-                <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 18 }}>{sonrakiDk != null ? `${sureMetni(sonrakiDk)} · varış ${sonrakiSaat}` : `çıkıştan · varış ${sonrakiSaat}`}</Yazi>
-              </View>
-              {sonraki.yemek ? (
-                <View style={{ alignSelf: 'flex-start', backgroundColor: renk.yemek, borderRadius: 8, borderWidth: 2, borderColor: renk.beyaz, paddingHorizontal: 12, paddingVertical: 6 }}>
-                  <Yazi kalinlik="orta" style={{ ...beyaz, fontSize: 15 }}>Şarj + yemek</Yazi>
-                </View>
-              ) : null}
-              {sonraki.yedek ? <Yazi style={{ ...beyaz, fontSize: 13 }}>{yedekMetni(sonraki.yedek)}</Yazi> : null}
-            </View>
-          </Tabela>
-        ) : (
-          <Tabela tur="sarj" yaricap={14}>
-            <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 22 }}>{plan.duraklar.some((d) => d.tur === 'sarj') ? 'Sırada şarj molası yok' : 'Şarj molası gerekmiyor'}</Yazi>
-            <Yazi style={{ ...beyaz, fontSize: 15, marginTop: 4 }}>Tahmini varış {varisSaati}</Yazi>
-          </Tabela>
-        )}
-
-        {dusuk ? (
-          <View role="alert" style={{ marginTop: -10, borderWidth: 2, borderColor: renk.vurgu, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, gap: 6 }}>
-            <Yazi kalinlik="ekstra" style={{ color: renk.vurgu }}>
-              Tahmine göre {sonraki ? 'molaya' : 'varışa'} %{hedefYuzde} ile varırsın.
-              {yedekVar ? ` Yedek: ${sonraki!.yedek!.ad}, ${yedekKm} km.` : ''}
-            </Yazi>
-            {yedekVar ? null : (
-              <Link href="/sarj" asChild>
-                <Pressable accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
-                  <Yazi kalinlik="kalin" style={{ ...beyaz, textDecorationLine: 'underline' }}>En yakın hızlı istasyonu bul</Yazi>
-                </Pressable>
-              </Link>
-            )}
-          </View>
-        ) : null}
-
-        <View style={{ gap: 12 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-            <Pressable onPress={() => setYuzdeAcik(!yuzdeAcik)} accessibilityRole="button" accessibilityLabel={`Batarya yüzde ${batarya}, güncelle`}>
-              <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 44, lineHeight: 48, textDecorationLine: 'underline', textDecorationColor: renk.cizgiGri }}>%{batarya}</Yazi>
-            </Pressable>
-            <Yazi style={{ flex: 1, textAlign: 'right', fontSize: 16, color: renk.soluk }}>
-              {elleGirildi && !canliKonum
-                ? 'elle güncellendi · yeni tahmin için planı yeniden çıkar'
-                : secilen
-                  ? 'yeni mola için tahmin henüz yok'
-                  : hedefYuzde == null
-                    ? ''
-                    : sonraki
-                      ? `molada tahmini %${hedefYuzde}`
-                      : `varışa tahminen %${hedefYuzde} kalır`}
-            </Yazi>
-          </View>
-          <BataryaSeridi yuzde={batarya} />
-          {yuzdeAcik ? (
-            <TextInput
-              value={yuzdeMetni}
-              onChangeText={(v) => {
-                const metin = v.replace(/\D/g, '').slice(0, 3);
-                setYuzdeMetni(metin);
-                const n = Number(metin);
-                setElleYuzde(n >= 1 && n <= 100 ? n : null);
-              }}
-              onSubmitEditing={() => setYuzdeAcik(false)}
-              inputMode="numeric"
-              autoFocus
-              accessibilityLabel="Şu anki batarya yüzdesi"
-              placeholder="Şu anki batarya (%)"
-              placeholderTextColor={renk.soluk}
-              style={{ minHeight: 48, borderWidth: 2, borderColor: renk.cizgiKoyu, borderRadius: 10, paddingHorizontal: 12, color: renk.beyaz, fontFamily: yazi.orta, fontSize: 17 }}
-            />
-          ) : null}
-          {!yol.nokta ? (
-            <Yazi style={{ fontSize: 13, color: renk.soluk }}>Konum kapalı: değerler plana göre.</Yazi>
-          ) : canliKonum ? (
-            <Yazi style={{ fontSize: 13, color: renk.soluk }}>Tahmini değer; planlı molalarda şarj ettiğin varsayılır.</Yazi>
-          ) : null}
+      <ScrollView contentContainerStyle={{ flexGrow: 1, width: '100%', maxWidth: telefonGenisligi, alignSelf: 'center' }}>
+        <View style={{ height: 210 }}>
+          <Harita
+            serit
+            yukseklik={210}
+            duraklar={secilen ? [] : sonraki ? [sonraki] : []}
+            araMola={secilen}
+            konum={yol.nokta}
+            nereden={plan.nereden}
+            nereye={plan.nereye}
+            rota={plan.rota?.cizgi}
+          />
         </View>
 
-        {onIsitma ? (
-          <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderColor: renk.vurgu, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
-            <Ikon ad="termometre" boyut={22} renk={renk.vurgu} />
-            <Yazi kalinlik="ekstra" style={{ ...beyaz, flex: 1 }}>Batarya ön ısıtmayı şimdi aç</Yazi>
-          </View>
-        ) : null}
+        <View style={{ flexGrow: 1, gap: 14, paddingHorizontal: 16, paddingBottom: 18, marginTop: -SERIT_BINME }}>
+          <View accessibilityLabel="Sonraki mola" style={{ ...kart, borderRadius: 18, padding: 16, gap: 12, boxShadow: '0 8px 24px rgba(0,0,0,.14)' }}>
+            {secilen ? (
+              <>
+                <MolaBasligi tur={secilen.sarj ? 'sarj' : 'yemek'} ikon={secilen.sarj ? 'simsek' : 'yemek'} ust="Sonraki mola · senin seçtiğin" ad={secilen.ad} />
+                <Uzaklik km={canliKonum ? Math.max(0, Math.round(secilen.yolKm - konumKm)) : secilen.ileriKm} yan={secilen.sapma} />
+                <Yazi kalinlik="orta" style={{ fontSize: 14 }}>{secilen.sarj ? `Şarj + ${secilen.tur.toLocaleLowerCase('tr-TR')}` : secilen.tur}</Yazi>
+              </>
+            ) : sonraki ? (
+              <>
+                <MolaBasligi tur="sarj" ikon="simsek" ust="Sonraki mola · tahmini" ad={sonraki.ad} />
+                <Uzaklik km={canliKonum ? sonrakiKm : sonraki.yolKm} yan={sonrakiDk != null ? sureMetni(sonrakiDk) : 'çıkıştan'} varis={sonrakiSaat} />
+                {sonraki.yemek ? <Yazi kalinlik="orta" style={{ fontSize: 14 }}>Şarj + yemek</Yazi> : null}
+              </>
+            ) : (
+              <>
+                <MolaBasligi tur="sarj" ikon="simsek" ust="Tahmini varış" ad={plan.duraklar.some((d) => d.tur === 'sarj') ? 'Sırada şarj molası yok' : 'Şarj molası gerekmiyor'} />
+                <Uzaklik km={Math.max(0, Math.round((plan.toplamKm ?? 0) - (konumKm ?? 0)))} yan="kaldı" varis={varisSaati} />
+              </>
+            )}
 
-        {uyari ? <UyariKutusu u={uyari} ornek={!rota} /> : null}
-
-        {gezi ? (
-          <Tabela tur="gezi" yaricap={14}>
-            <View style={{ gap: 12 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <Ikon ad="gezi" boyut={26} />
-                <View style={{ flex: 1 }}>
-                  <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 18 }}>{gezi.ad}</Yazi>
-                  <Yazi style={{ ...beyaz, fontSize: 14, marginTop: 2 }}>{geziMetni}</Yazi>
-                  {gezi.konum ? <Yazi style={{ ...beyaz, fontSize: 12, marginTop: 2 }}>Google Maps</Yazi> : null}
-                </View>
-                <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 22 }}>{Math.max(0, Math.round(gezi.yolKm - (konumKm ?? 0)))} km</Yazi>
+            <View style={{ gap: 4 }}>
+              <BataryaCubugu yuzde={batarya} hedef={hedef} />
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <Pressable onPress={() => setYuzdeAcik(!yuzdeAcik)} accessibilityRole="button" accessibilityLabel={`Batarya yüzde ${batarya}, güncelle`} style={{ minHeight: dokunma, justifyContent: 'center' }}>
+                  <Yazi style={{ fontSize: 14 }}>
+                    Şimdi <Yazi kalinlik="ekstra" style={{ fontSize: 14, ...baglanti }}>%{batarya}</Yazi>
+                  </Yazi>
+                </Pressable>
+                {hedef == null ? null : (
+                  <Yazi style={{ fontSize: 14 }}>
+                    {hedefEtiketi} <Yazi kalinlik="ekstra" style={{ fontSize: 14 }}>%{hedef}</Yazi>
+                  </Yazi>
+                )}
               </View>
-              {geziDurumu === 'sor' ? (
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <Pressable onPress={() => setGeziDurumu('ugra')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: 9, backgroundColor: renk.beyaz, alignItems: 'center', justifyContent: 'center' }}>
-                    <Yazi kalinlik="ekstra" style={{ color: renk.zemin }}>Uğrayalım</Yazi>
-                  </Pressable>
-                  <Pressable onPress={() => setGeziDurumu('gec')} accessibilityRole="button" style={{ flex: 1, minHeight: 44, borderRadius: 9, borderWidth: 2, borderColor: renk.beyaz, alignItems: 'center', justifyContent: 'center' }}>
-                    <Yazi kalinlik="kalin" style={beyaz}>Bu sefer geç</Yazi>
-                  </Pressable>
-                </View>
+              {yuzdeAcik ? (
+                <TextInput
+                  value={yuzdeMetni}
+                  onChangeText={(v) => {
+                    const metin = v.replace(/\D/g, '').slice(0, 3);
+                    setYuzdeMetni(metin);
+                    const n = Number(metin);
+                    setElleYuzde(n >= 1 && n <= 100 ? n : null);
+                  }}
+                  onSubmitEditing={() => setYuzdeAcik(false)}
+                  inputMode="numeric"
+                  autoFocus
+                  accessibilityLabel="Şu anki batarya yüzdesi"
+                  placeholder="Şu anki batarya (%)"
+                  placeholderTextColor={renk.soluk}
+                  style={{ minHeight: 48, borderWidth: 2, borderColor: renk.cizgiKoyu, borderRadius: 10, paddingHorizontal: 12, color: renk.yazi, fontFamily: yazi.orta, fontSize: 17 }}
+                />
+              ) : null}
+              {tahminEski ? (
+                <Yazi style={{ fontSize: 13, color: renk.soluk }}>Elle güncellendi · yeni tahmin için planı yeniden çıkar.</Yazi>
+              ) : secilen ? (
+                <Yazi style={{ fontSize: 13, color: renk.soluk }}>Yeni mola için tahmin henüz yok.</Yazi>
+              ) : !yol.nokta ? (
+                <Yazi style={{ fontSize: 13, color: renk.soluk }}>Konum kapalı: değerler plana göre.</Yazi>
+              ) : canliKonum ? (
+                <Yazi style={{ fontSize: 13, color: renk.soluk }}>Tahmini değer; planlı molalarda şarj ettiğin varsayılır.</Yazi>
               ) : null}
             </View>
-          </Tabela>
-        ) : null}
 
-        <View style={{ gap: 12, marginTop: 'auto' }}>
-          <Link href="/aciktim" asChild>
-            <Pressable accessibilityRole="button">
-              <Tabela tur="yemek" yaricap={16}>
-                <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8 }}>
-                  <Ikon ad="yemek" boyut={34} />
-                  <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 26 }}>Acıktım</Yazi>
-                </View>
-              </Tabela>
-            </Pressable>
-          </Link>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <KucukButon ikon="kahve" etiket="Kahve" onPress={yakinda('Kahve önerileri')} />
-            <Link href="/tuvalet" asChild>
-              <KucukButon ikon="tuvalet" etiket="Tuvalet" />
-            </Link>
-            <Link href="/sarj" asChild>
-              <KucukButon ikon="simsek" etiket="Şarj" />
-            </Link>
+            {dusuk || (hedef != null && hedef >= EN_AZ_MOLA_YUZDE) || (!secilen && sonraki?.yedek) ? (
+              <View style={{ borderTopWidth: 1, borderColor: renk.cizgi, paddingTop: 10, gap: 4 }}>
+                {dusuk ? (
+                  <View role="alert" style={{ borderWidth: 2, borderColor: renk.uyari, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 }}>
+                    <Yazi kalinlik="ekstra" style={{ fontSize: 14 }}>
+                      Tahmine göre {sonraki ? 'molaya' : 'varışa'} %{hedefYuzde} ile varırsın.
+                      {yedekVar ? ` Yedek: ${sonraki!.yedek!.ad}, ${yedekKm} km.` : ''}
+                    </Yazi>
+                    {yedekVar ? null : (
+                      <Link href="/sarj" asChild>
+                        <Pressable accessibilityRole="link" style={{ minHeight: dokunma, justifyContent: 'center' }}>
+                          <Yazi kalinlik="kalin" style={{ fontSize: 14, ...baglanti }}>En yakın hızlı istasyonu bul</Yazi>
+                        </Pressable>
+                      </Link>
+                    )}
+                  </View>
+                ) : hedef != null && hedef >= EN_AZ_MOLA_YUZDE ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Ikon ad="kalkan" boyut={14} renk={renk.guvenli} kalinlik={2.4} />
+                    <Yazi kalinlik="kalin" style={{ flex: 1, fontSize: 13, color: renk.guvenli }}>Güvenli payla varman bekleniyor</Yazi>
+                  </View>
+                ) : null}
+                {!secilen && sonraki?.yedek ? <Yazi style={{ fontSize: 13, color: renk.solukAcik }}>{yedekMetni(sonraki.yedek)}</Yazi> : null}
+              </View>
+            ) : null}
+
+            {secilen ? (
+              <Pressable onPress={() => setAraMola(null)} accessibilityRole="button" style={{ minHeight: dokunma, alignItems: 'center', justifyContent: 'center' }}>
+                <Yazi kalinlik="kalin" style={baglanti}>Vazgeç, plana dön</Yazi>
+              </Pressable>
+            ) : null}
           </View>
-          <Pressable onPress={yakinda('Sesli sorma')} accessibilityRole="button" accessibilityLabel="Sesli sor" style={{ height: 56, borderRadius: 28, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-            <Ikon ad="mikrofon" boyut={22} renk={renk.zemin} kalinlik={2.2} />
-            <Yazi kalinlik="ekstra" style={{ fontSize: 17, color: renk.zemin }}>Sesli sor</Yazi>
-          </Pressable>
-          <Bildirim metin={bildirim} />
-          {arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} /> : null}
+
+          {disarida ? (
+            <View role="alert" style={{ ...kart, borderWidth: 2, borderColor: renk.uyari, padding: 14, gap: 10 }}>
+              <Yazi kalinlik="ekstra" style={{ fontSize: 20 }}>Rotadan çıktın</Yazi>
+              {planHatasi ? <Yazi style={{ fontSize: 14, color: renk.hata }}>{planHatasi}</Yazi> : null}
+              <Pressable onPress={yenidenPlanla} disabled={planlaniyor} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 10, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' }}>
+                <Yazi kalinlik="ekstra" style={{ color: renk.vurguUstu }}>{planlaniyor ? 'Planlanıyor…' : 'Yeniden planla'}</Yazi>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {onIsitma ? (
+            <View role="status" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 2, borderColor: renk.uyari, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10 }}>
+              <Ikon ad="termometre" boyut={22} renk={renk.uyari} />
+              <Yazi kalinlik="ekstra" style={{ flex: 1 }}>Batarya ön ısıtmayı şimdi aç</Yazi>
+            </View>
+          ) : null}
+
+          {uyari ? <UyariSatiri u={uyari} ornek={!rota} /> : null}
+
+          {geziGoster && gezi ? (
+            <Tabela tur="gezi" yaricap={14}>
+              <View style={{ gap: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                  <Ikon ad="gezi" boyut={26} />
+                  <View style={{ flex: 1 }}>
+                    <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 18 }}>{gezi.ad}</Yazi>
+                    <Yazi style={{ ...beyaz, fontSize: 14, marginTop: 2 }}>{geziMetni}</Yazi>
+                    {gezi.konum ? <Yazi style={{ ...beyaz, fontSize: 12, marginTop: 2 }}>Google Maps</Yazi> : null}
+                  </View>
+                  <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 22 }}>{geziKm} km</Yazi>
+                </View>
+                {geziDurumu === 'sor' ? (
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <Pressable onPress={() => setGeziDurumu('ugra')} accessibilityRole="button" style={{ flex: 1, minHeight: dokunma, borderRadius: 9, backgroundColor: rozet.beyaz, alignItems: 'center', justifyContent: 'center' }}>
+                      <Yazi kalinlik="ekstra" style={{ color: rozet.koyu }}>Uğrayalım</Yazi>
+                    </Pressable>
+                    <Pressable onPress={() => setGeziDurumu('gec')} accessibilityRole="button" style={{ flex: 1, minHeight: dokunma, borderRadius: 9, borderWidth: 2, borderColor: rozet.beyaz, alignItems: 'center', justifyContent: 'center' }}>
+                      <Yazi kalinlik="kalin" style={beyaz}>Bu sefer geç</Yazi>
+                    </Pressable>
+                  </View>
+                ) : null}
+              </View>
+            </Tabela>
+          ) : null}
+
+          <View style={{ gap: 10, marginTop: 'auto' }}>
+            <Link href="/aciktim" asChild>
+              <Pressable accessibilityRole="button" style={{ height: 72, borderRadius: 16, backgroundColor: rozet.yemek, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20 }}>
+                <Ikon ad="yemek" boyut={28} />
+                <Yazi kalinlik="ekstra" style={{ ...beyaz, fontSize: 23 }}>Acıktım</Yazi>
+              </Pressable>
+            </Link>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <KucukButon ikon="kahve" etiket="Kahve" onPress={yakinda('Kahve önerileri')} />
+              <Link href="/tuvalet" asChild>
+                <KucukButon ikon="tuvalet" etiket="Tuvalet" />
+              </Link>
+              <Link href="/sarj" asChild>
+                <KucukButon ikon="simsek" etiket="Şarj" />
+              </Link>
+            </View>
+            <Pressable onPress={yakinda('Sesli sorma')} accessibilityRole="button" accessibilityLabel="Sesli sor" style={{ height: 52, borderRadius: 26, backgroundColor: renk.vurgu, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+              <Ikon ad="mikrofon" boyut={20} renk={renk.vurguUstu} kalinlik={2.2} />
+              <Yazi kalinlik="ekstra" style={{ color: renk.vurguUstu }}>Sesli sor</Yazi>
+            </Pressable>
+            <Bildirim metin={bildirim} />
+            {arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} /> : null}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>

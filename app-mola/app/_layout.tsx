@@ -4,33 +4,45 @@ import { useEffect } from 'react';
 import { View, ActivityIndicator, Platform } from 'react-native';
 import {
   useFonts,
-  Overpass_400Regular,
-  Overpass_600SemiBold,
-  Overpass_700Bold,
-  Overpass_800ExtraBold,
-} from '@expo-google-fonts/overpass';
+  Manrope_400Regular,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+} from '@expo-google-fonts/manrope';
+import { SourceSerif4_600SemiBold_Italic } from '@expo-google-fonts/source-serif-4';
 import { PlanProvider } from '../src/state/plan';
 import { SinirUyarisi } from '../src/components/SinirUyarisi';
-import { renk } from '../src/theme';
+import { TemaProvider } from '../src/state/tema';
+import { useTema } from '../src/theme';
 
 export default function RootLayout() {
+  return (
+    <TemaProvider>
+      <Uygulama />
+    </TemaProvider>
+  );
+}
+
+function Uygulama() {
+  const { ad, renk } = useTema();
   const [yuklendi] = useFonts({
-    Overpass_400Regular,
-    Overpass_600SemiBold,
-    Overpass_700Bold,
-    Overpass_800ExtraBold,
+    Manrope_400Regular,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
+    SourceSerif4_600SemiBold_Italic,
   });
 
   useEffect(() => {
     // Ekran okuyucu ve tarayıcı çevirisi sayfanın Türkçe olduğunu bilsin.
     if (Platform.OS !== 'web') return;
     document.documentElement.lang = 'tr';
-    // Koyu kaydırma çubuğu ve alanlar, sayfa zemini, sarı odak çizgisi.
+    // Kaydırma çubuğu ve alanlar, sayfa zemini, odak çizgisi (gündüz lacivert: sarı açık zeminde görünmez).
     const stil = document.createElement('style');
-    stil.textContent = `:root{color-scheme:dark}body{background:${renk.zemin}}:focus-visible{outline:3px solid ${renk.vurgu}!important;outline-offset:2px}`;
+    stil.textContent = `:root{color-scheme:${ad === 'gece' ? 'dark' : 'light'}}body{background:${renk.zemin}}:focus-visible{outline:3px solid ${renk.baglanti}!important;outline-offset:2px}`;
     document.head.appendChild(stil);
     return () => stil.remove();
-  }, []);
+  }, [ad, renk]);
 
   if (!yuklendi) {
     return (
@@ -42,7 +54,7 @@ export default function RootLayout() {
 
   return (
     <PlanProvider>
-      <StatusBar style="light" />
+      <StatusBar style={ad === 'gece' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: renk.zemin } }}>
         <Stack.Screen name="index" options={{ title: 'Planla' }} />
         <Stack.Screen name="arac" options={{ title: 'Araç' }} />

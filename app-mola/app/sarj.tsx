@@ -7,7 +7,7 @@ import { Rozet } from '../src/components/Tabela';
 import { Ikon } from '../src/components/Ikon';
 import { Harita } from '../src/components/Harita';
 import { AdresAlani } from '../src/components/AdresAlani';
-import { kart, Yazi } from '../src/components/Ogeler';
+import { Yazi } from '../src/components/Ogeler';
 import { istasyonaRota, sunucuVar, yakindakiSarj } from '../src/api';
 import { ORNEK_SARJ_ISTASYONLARI } from '../src/data/ornek';
 import type { Konum, SarjAramasi, SarjIstasyonu, SarjRotasi, Yer } from '../src/data/tipler';
@@ -15,10 +15,17 @@ import { usePlan } from '../src/state/plan';
 import { fiyatMetni } from '../src/lib/fiyat';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import { yolTarifiAdresi } from '../src/lib/yolTarifi';
-import { renk, yazi } from '../src/theme';
+import { rozet, yazi, useTema } from '../src/theme';
 
-const soluk = { fontSize: 14, color: renk.soluk };
-const girdi = { minHeight: 48, borderRadius: 10, backgroundColor: renk.kart, borderWidth: 1, borderColor: renk.cizgi, paddingHorizontal: 14, fontFamily: yazi.orta, fontSize: 17, color: renk.yazi };
+function useStiller() {
+  const { renk, kart } = useTema();
+  return {
+    renk,
+    kart,
+    soluk: { fontSize: 14, color: renk.soluk },
+    girdi: { minHeight: 48, borderRadius: 10, backgroundColor: renk.kart, borderWidth: 1, borderColor: renk.cizgi, paddingHorizontal: 14, fontFamily: yazi.orta, fontSize: 17, color: renk.yazi },
+  };
+}
 const km = (n: number) => `${n.toLocaleString('tr-TR')} km`;
 
 // Telefonun konumu. null: izin yok ya da alınamadı; undefined: bekleniyor.
@@ -42,6 +49,7 @@ function useKonum(): Konum | null | undefined {
 }
 
 function IstasyonKarti({ s, sec }: { s: SarjIstasyonu; sec: () => void }) {
+  const { renk, kart, soluk } = useStiller();
   return (
     <Pressable onPress={sec} accessibilityRole="button" style={{ ...kart, paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Rozet tur="sarj">
@@ -54,7 +62,7 @@ function IstasyonKarti({ s, sec }: { s: SarjIstasyonu; sec: () => void }) {
           <Yazi style={soluk}>vardığında tahmini %{s.varisYuzde}</Yazi>
         ) : (
           <View style={{ alignSelf: 'flex-start', backgroundColor: renk.vurgu, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Yazi kalinlik="ekstra" style={{ fontSize: 13, color: renk.zemin }}>Bu şarjla yetmeyebilir</Yazi>
+            <Yazi kalinlik="ekstra" style={{ fontSize: 13, color: renk.vurguUstu }}>Bu şarjla yetmeyebilir</Yazi>
           </View>
         )}
       </View>
@@ -65,6 +73,7 @@ function IstasyonKarti({ s, sec }: { s: SarjIstasyonu; sec: () => void }) {
 
 // Seçilen istasyon: haritada rota, yol tarifi Google Maps'te.
 function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: SarjIstasyonu; baslangic?: Konum; gps: boolean; bataryaYuzde: number; geri: () => void }) {
+  const { renk, soluk } = useStiller();
   const { arac } = usePlan();
   const [rota, setRota] = useState<SarjRotasi | null | undefined>(undefined);
   useEffect(() => {
@@ -84,7 +93,7 @@ function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: SarjIstasyonu; 
     <View style={{ gap: 14 }}>
       <Yazi kalinlik="ekstra" style={{ fontSize: 22 }}>{s.ad}</Yazi>
       <View style={{ height: 300, borderRadius: 14, overflow: 'hidden' }}>
-        <Harita duraklar={[]} nereden="Buradasın" nereye="Şarj" rota={rota?.cizgi} hedefRengi={renk.sarj} yukseklik={300} />
+        <Harita duraklar={[]} nereden="Buradasın" nereye="Şarj" rota={rota?.cizgi} hedefRengi={rozet.sarj} yukseklik={300} />
       </View>
       <Yazi kalinlik="kalin" style={{ fontSize: 18 }}>
         {rota === undefined
@@ -93,14 +102,14 @@ function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: SarjIstasyonu; 
             ? `${km(rota.km)} · ~${rota.surusDk} dk · vardığında tahmini %${rota.varisYuzde}`
             : `Yaklaşık ${km(s.km)} · rota şu an çizilemiyor`}
       </Yazi>
-      {!yeter ? <Yazi kalinlik="kalin" style={{ color: renk.vurgu }}>Bu şarjla güvenle yetişemeyebilirsin. Daha yakın bir istasyon seç.</Yazi> : null}
+      {!yeter ? <Yazi kalinlik="kalin" style={{ color: renk.baglanti }}>Bu şarjla güvenle yetişemeyebilirsin. Daha yakın bir istasyon seç.</Yazi> : null}
       {s.konum ? (
         <Pressable
           onPress={() => Linking.openURL(yolTarifiAdresi(s.konum!, gps ? undefined : baslangic))}
           accessibilityRole="link"
           style={{ minHeight: 60, borderRadius: 30, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' }}
         >
-          <Yazi kalinlik="ekstra" style={{ fontSize: 18, color: renk.zemin }}>Google Maps ile yola çık</Yazi>
+          <Yazi kalinlik="ekstra" style={{ fontSize: 18, color: renk.vurguUstu }}>Google Maps ile yola çık</Yazi>
         </Pressable>
       ) : (
         <Yazi style={soluk}>Örnek istasyon: yol tarifi sunucu bağlanınca açılır.</Yazi>
@@ -113,6 +122,7 @@ function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: SarjIstasyonu; 
 }
 
 export default function Sarj() {
+  const { renk, kart, soluk, girdi } = useStiller();
   const { arac, batarya: tahmin } = usePlan();
   const konum = useKonum();
   const [elle, setElle] = useState<{ metin: string; yer?: Yer }>({ metin: '' });
@@ -177,7 +187,7 @@ export default function Sarj() {
         {sonuc && 'hata' in sonuc ? <Yazi>{sonuc.hata}</Yazi> : null}
         {liste && !liste.istasyonlar.length ? <Yazi>Bu aramaya uyan hızlı istasyon bulamadık.</Yazi> : null}
         {liste && !ara.trim() && liste.istasyonlar.length && !liste.istasyonlar.some((s) => s.yeter) ? (
-          <Yazi kalinlik="kalin" style={{ color: renk.vurgu }}>Güvenle yetişebileceğin istasyon yok. En yakınları bunlar.</Yazi>
+          <Yazi kalinlik="kalin" style={{ color: renk.baglanti }}>Güvenle yetişebileceğin istasyon yok. En yakınları bunlar.</Yazi>
         ) : null}
         {liste?.istasyonlar.map((s) => <IstasyonKarti key={s.id} s={s} sec={() => setSecili(s)} />)}
       </View>

@@ -1,6 +1,6 @@
 // Web (Harita.web.tsx) ve telefon (Harita.tsx) haritasının ortak arayüzü.
 import type { Durak, Konum, YemekOnerisi } from '../data/tipler';
-import { renk } from '../theme';
+import { rozet } from '../theme';
 
 export type HaritaProps = {
   duraklar: Durak[] | null; // null: henüz plan yok
@@ -10,9 +10,17 @@ export type HaritaProps = {
   araMola?: YemekOnerisi | null; // yolda seçilen yemek yeri
   hedefRengi?: string; // varış işaretinin rengi (şarj istasyonuna giderken yeşil)
   yukseklik?: number; // en az yükseklik; verilmezse tam sayfa haritası
+  konum?: Konum | null; // Yolda şeridi: bulunduğun nokta
+  serit?: boolean; // Yolda ekranının üstündeki kısa harita
 };
 
 export type Isaret = { id: string; konum: Konum; renk: string; etiket: string };
+
+// Yolda ekranında kartın haritaya bindiği yükseklik.
+export const SERIT_BINME = 28;
+
+// Yolda şeridindeki sıradaki hedefin rozeti: seçilen yer, yoksa plandaki mola.
+export const seritHedefi = ({ duraklar, araMola }: HaritaProps) => (araMola ? (araMola.sarj ? ('sarj' as const) : ('yemek' as const)) : duraklar?.[0]?.tur);
 
 // Molalar tabela renginde: yeşil şarj, mavi yemek, kahverengi görülecek yer.
 export function isaretler({ duraklar, araMola }: HaritaProps): Isaret[] {
@@ -21,8 +29,8 @@ export function isaretler({ duraklar, araMola }: HaritaProps): Isaret[] {
     if (d.tur === 'sarj') mola++;
     if (!d.konum) return [];
     const etiket = d.tur === 'gezi' ? 'Görülecek yer' : `Mola ${mola}${d.yemek ? ' · yemek' : ''}`;
-    return [{ id: d.id, konum: d.konum, renk: renk[d.tur], etiket }];
+    return [{ id: d.id, konum: d.konum, renk: rozet[d.tur], etiket }];
   });
-  if (araMola?.konum) liste.push({ id: araMola.id, konum: araMola.konum, renk: renk.yemek, etiket: 'Yemek' });
+  if (araMola?.konum) liste.push({ id: araMola.id, konum: araMola.konum, renk: rozet.yemek, etiket: 'Yemek' });
   return liste;
 }

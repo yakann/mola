@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { adresAra } from '../api';
 import type { AdresOnerisi, Yer } from '../data/tipler';
-import { renk, yazi } from '../theme';
+import { yazi, useTema } from '../theme';
 import { Yazi } from './Ogeler';
 
 // Google oturum belirteci: bir adres arayışındaki tuşlar tek oturum sayılır. Gizli bir değer değil.
 const yeniOturum = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
 export function AdresAlani({ etiket, deger, degistir }: { etiket: string; deger: string; degistir: (metin: string, yer?: Yer) => void }) {
+  const { renk } = useTema();
   const oturum = useRef(yeniOturum());
   const [aranan, setAranan] = useState<string | null>(null); // yalnızca kullanıcı yazınca aranır
   const [oneriler, setOneriler] = useState<AdresOnerisi[]>([]);

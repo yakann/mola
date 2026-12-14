@@ -21,9 +21,9 @@ if (!betikler.length) throw new Error('dist/index.html içinde betik bulunamadı
 let js = betikler.map((yol) => readFileSync(join('dist', yol), 'utf8')).join('\n;\n');
 
 // Yalnızca uygulamanın kullandığı yazı tipi kalınlıkları gömülür.
-const kullanilan = /\/assets\/[^"']*Overpass_(400Regular|600SemiBold|700Bold|800ExtraBold)\.[0-9a-f]+\.ttf/g;
+const kullanilan = /\/assets\/[^"']*(Manrope_(400Regular|600SemiBold|700Bold|800ExtraBold)|SourceSerif4_600SemiBold_Italic)\.[0-9a-f]+\.ttf/g;
 const yazilar = [...new Set(js.match(kullanilan) ?? [])];
-if (yazilar.length !== 4) throw new Error(`4 yazı tipi bekleniyordu, ${yazilar.length} bulundu.`);
+if (yazilar.length !== 5) throw new Error(`5 yazı tipi bekleniyordu, ${yazilar.length} bulundu.`);
 for (const yol of yazilar) {
   const veri = readFileSync(join('dist', yol)).toString('base64');
   js = js.split(yol).join(`data:font/ttf;base64,${veri}`);

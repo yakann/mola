@@ -7,14 +7,15 @@ import type { Arac } from '../lib/arac';
 import type { Tercihler } from '../state/plan';
 import { sureMetni } from '../lib/sure';
 import { cikisCoz, cikisEtiketi } from '../lib/cikis';
-import { renk } from '../theme';
-import { kart, Yazi } from './Ogeler';
+import { useTema } from '../theme';
+import { Yazi } from './Ogeler';
 import { Rozet } from './Tabela';
 import { Ikon } from './Ikon';
 
 const buyukBas = (m: string) => m.charAt(0).toLocaleUpperCase('tr-TR') + m.slice(1);
 
 function Deger({ deger, birim }: { deger: string; birim: string }) {
+  const { renk } = useTema();
   return (
     <Yazi kalinlik="ekstra" style={{ fontSize: 32, lineHeight: 36 }}>
       {deger}
@@ -31,6 +32,7 @@ type Props = {
 };
 
 export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, onizlemeBulundu }: Props) {
+  const { renk, kart } = useTema();
   const { nereden, nereye, neredenYer, nereyeYer, cikisYuzde, guc, sarjHedefYuzde } = yolculuk;
   const secim = cikisCoz({ gun: yolculuk.cikisGunu, saat: yolculuk.cikisSaati, tarih: yolculuk.cikisTarihi });
   const cikis = 'iso' in secim ? secim.iso : undefined;
@@ -61,7 +63,13 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, onizlemeBulundu }: 
   if (!o) return null;
   return (
     <View style={{ position: 'absolute', bottom: 24, left: 24, right: 24, maxWidth: 400, ...kart, borderColor: renk.cizgiKoyu, paddingHorizontal: 22, paddingVertical: 20, gap: 14 }}>
-      <Yazi style={{ fontSize: 13, color: renk.soluk }}>{sunucuVar ? 'Rota önizlemesi' : 'Rota önizlemesi · örnek'}</Yazi>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+        <Yazi style={{ fontSize: 13, color: renk.soluk }}>{sunucuVar ? 'Rota önizlemesi' : 'Rota önizlemesi · örnek'}</Yazi>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: renk.guvenliZemin }}>
+          <Ikon ad="kalkan" boyut={12} renk={renk.guvenli} kalinlik={2.6} />
+          <Yazi kalinlik="ekstra" style={{ fontSize: 12, color: renk.guvenli }}>Temkinli plan</Yazi>
+        </View>
+      </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28 }}>
         <Deger deger={`${o.toplamKm}`} birim="km" />
         <Deger deger={`~${sureMetni(o.surusDk)}`} birim="sürüş" />
@@ -69,7 +77,7 @@ export function OnizlemeKarti({ yolculuk, arac, rotaBulundu, onizlemeBulundu }: 
       {o.varisSaati ? (
         <Yazi style={{ fontSize: 15, lineHeight: 22, color: renk.soluk }}>
           {cikis ? `${buyukBas(cikisEtiketi(cikis))} çıkışla` : 'Şimdi çıkarsan'} tahmini varış{' '}
-          <Yazi kalinlik="ekstra" style={{ fontSize: 15, color: renk.vurgu }}>~{o.varisSaati}</Yazi>
+          <Yazi kalinlik="ekstra" style={{ fontSize: 15, color: renk.baglanti }}>~{o.varisSaati}</Yazi>
         </Yazi>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

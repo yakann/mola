@@ -4,13 +4,14 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link, usePathname } from 'expo-router';
-import { renk, dokunma } from '../theme';
+import { dokunma, useTema } from '../theme';
 import { Rozet } from './Tabela';
 import { Yazi } from './Ogeler';
 import { Ikon } from './Ikon';
 
 // "Yolculuklarım" ekranı henüz yok; menüde yalnızca olan ekranlar durur.
 function MenuBaglantisi({ etiket, href, secili }: { etiket: string; href: '/' | '/arac'; secili: boolean }) {
+  const { renk } = useTema();
   return (
     <Link href={href} asChild>
       <Pressable
@@ -25,6 +26,7 @@ function MenuBaglantisi({ etiket, href, secili }: { etiket: string; href: '/' | 
 }
 
 export function WebKabuk({ panel, harita }: { panel: ReactNode; harita: ReactNode }) {
+  const { renk } = useTema();
   const { width } = useWindowDimensions();
   const genis = width >= 900;
   const yol = usePathname();

@@ -5,7 +5,7 @@
     "scheme": "mola",
     "version": "0.1.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro",

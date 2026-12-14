@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { renk } from '../theme.ts';
+import { renkler, type Renk } from '../theme.ts';
 
 // WCAG göreli parlaklık ve kontrast oranı.
 const parlaklik = (hex: string) => {
@@ -16,22 +16,35 @@ const oran = (a: string, b: string) => {
 };
 
 // Uygulamadaki yazı / zemin çiftleri.
-const koyuZeminler = ['zemin', 'kart', 'kartSecili'] as const;
-const ciftler: [keyof typeof renk, keyof typeof renk][] = [
-  ...(['yazi', 'soluk', 'solukAcik', 'vurgu', 'hata'] as const).flatMap((y) => koyuZeminler.map((z): [keyof typeof renk, keyof typeof renk] => [y, z])),
-  ['zemin', 'vurgu'], // sarı düğme
+type Cift = [keyof Renk, keyof Renk];
+const zeminler = ['zemin', 'kart', 'kartSecili'] as const;
+const ciftler: Cift[] = [
+  ...(['yazi', 'soluk', 'solukAcik', 'baglanti', 'hata', 'guvenli'] as const).flatMap((y) => zeminler.map((z): Cift => [y, z])),
+  ['vurguUstu', 'vurgu'], // sarı düğme
   ['zemin', 'yazi'], // "Temiz" rozeti
-  ['zemin', 'beyaz'], // "Uğrayalım"
+  ['koyu', 'beyaz'], // "Uğrayalım"
   ['beyaz', 'sarj'],
   ['beyaz', 'yemek'],
   ['beyaz', 'gezi'],
+  ['guvenli', 'guvenliZemin'], // "Temkinli plan"
   ['yazi', 'harita'],
   ['yazi', 'su'],
 ];
 
-test('her yazı/zemin çifti en az 4.5:1', () => {
-  for (const [y, z] of ciftler) {
-    const o = oran(renk[y], renk[z]);
-    assert.ok(o >= 4.5, `${y} / ${z}: ${o.toFixed(2)}:1`);
-  }
-});
+for (const [ad, renk] of Object.entries(renkler)) {
+  test(`${ad}: her yazı/zemin çifti en az 4.5:1`, () => {
+    for (const [y, z] of ciftler) {
+      const o = oran(renk[y], renk[z]);
+      assert.ok(o >= 4.5, `${y} / ${z}: ${o.toFixed(2)}:1`);
+    }
+  });
+  // Büyük başlık vurgusu ve uyarı simgesi: 3:1 yeter.
+  test(`${ad}: büyük yazı ve simge en az 3:1`, () => {
+    for (const y of ['baslikVurgu', 'uyari'] as const) {
+      for (const z of ['zemin', 'kart'] as const) {
+        const o = oran(renk[y], renk[z]);
+        assert.ok(o >= 3, `${y} / ${z}: ${o.toFixed(2)}:1`);
+      }
+    }
+  });
+}

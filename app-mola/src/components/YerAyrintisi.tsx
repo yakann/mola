@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { yerAyrintisi } from '../api';
 import type { Konum, RotaCizgisi, YerBilgisi } from '../data/tipler';
-import { renk } from '../theme';
+import { useTema } from '../theme';
 import { Yazi } from './Ogeler';
 
-const stil = { fontSize: 14, color: renk.yazi };
-
 export function YerAyrintisi({ placeId, konum, rota }: { placeId: string; konum?: Konum; rota?: RotaCizgisi }) {
+  const { renk } = useTema();
+  const stil = { fontSize: 14, color: renk.yazi };
   const [bilgi, setBilgi] = useState<YerBilgisi | null | undefined>(undefined); // undefined: bekliyor
   useEffect(() => {
     let guncel = true;

@@ -1,12 +1,11 @@
-// Yoldayken açılan alt ekranların (Acıktım, Tuvalet) ortak düzeni: koyu zemin, geri düğmesi.
+// Yoldayken açılan alt ekranların (Acıktım, Tuvalet) ortak düzeni: sayfa zemini, geri düğmesi.
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import { Ikon } from './Ikon';
 import { Yazi } from './Ogeler';
-import { renk, dokunma, telefonGenisligi } from '../theme';
+import { dokunma, telefonGenisligi, useTema } from '../theme';
 
 export function useYoldaDon() {
   const router = useRouter();
@@ -14,10 +13,10 @@ export function useYoldaDon() {
 }
 
 export function KoyuEkran({ baslik, sag, children }: { baslik: string; sag?: string; children: ReactNode }) {
+  const { renk } = useTema();
   const don = useYoldaDon();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: renk.zemin }}>
-      <StatusBar style="light" />
       <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 24, gap: 18, width: '100%', maxWidth: telefonGenisligi, alignSelf: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Pressable
@@ -26,7 +25,7 @@ export function KoyuEkran({ baslik, sag, children }: { baslik: string; sag?: str
             accessibilityLabel="Geri"
             style={{ width: dokunma, height: dokunma, borderRadius: dokunma / 2, borderWidth: 2, borderColor: renk.cizgiKoyu, alignItems: 'center', justifyContent: 'center' }}
           >
-            <Ikon ad="geri" boyut={20} kalinlik={2.4} />
+            <Ikon ad="geri" boyut={20} renk={renk.yazi} kalinlik={2.4} />
           </Pressable>
           <Yazi kalinlik="ekstra" style={{ flex: 1, fontSize: 26 }}>{baslik}</Yazi>
           {sag ? <Yazi style={{ fontSize: 14, color: renk.soluk }}>{sag}</Yazi> : null}

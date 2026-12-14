@@ -47,3 +47,12 @@ export function geceMi(an: Date): boolean {
   const saat = new Date(an.getTime() + 3 * 3600_000).getUTCHours();
   return saat >= 22 || saat < 6;
 }
+
+// "Ne zaman?" alanının kısa yazısı: "Şimdi", "Yarın, 08:00", "14 Ara, 08:00".
+export function cikisAlani({ gun, saat, tarih }: CikisSecimi): string {
+  if (gun === 'simdi') return 'Şimdi';
+  const t = tarih.trim().match(/^(\d{1,2})\.(\d{1,2})\./);
+  const ay = t ? AYLAR[+t[2] - 1] : undefined;
+  const gunAdi = gun === 'bugun' ? 'Bugün' : gun === 'yarin' ? 'Yarın' : ay ? `${+t![1]} ${ay.slice(0, 3)}` : 'Başka gün';
+  return saat.trim() ? `${gunAdi}, ${saat.trim()}` : gunAdi;
+}

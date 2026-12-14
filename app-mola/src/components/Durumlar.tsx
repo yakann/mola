@@ -2,15 +2,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, View } from 'react-native';
 import type { YakinIstasyon } from '../data/tipler';
-import { renk } from '../theme';
+import { useTema } from '../theme';
 import { Ikon } from './Ikon';
-import { kart, Yazi } from './Ogeler';
+import { Yazi } from './Ogeler';
 
-const durumKarti = { ...kart, padding: 16, gap: 10 } as const;
-const aciklama = { fontSize: 14, color: renk.soluk } as const;
+function useDurum() {
+  const { renk, kart } = useTema();
+  return { renk, durumKarti: { ...kart, padding: 16, gap: 10 }, aciklama: { fontSize: 14, color: renk.soluk } };
+}
 
 // Asfalt şerit üstünde akan sarı çizgiler; "hareketi azalt" açıksa durur.
 function AkanYol() {
+  const { renk } = useTema();
   const x = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     let dongu: Animated.CompositeAnimation | null = null;
@@ -37,6 +40,7 @@ function AkanYol() {
 }
 
 export function Hesaplaniyor() {
+  const { durumKarti, aciklama } = useDurum();
   return (
     <View role="status" style={durumKarti}>
       <AkanYol />
@@ -47,23 +51,25 @@ export function Hesaplaniyor() {
 }
 
 function Dugme({ etiket, ana = false, onPress }: { etiket: string; ana?: boolean; onPress: () => void }) {
+  const { renk } = useTema();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       style={{ flex: 1, minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: ana ? renk.vurgu : renk.cizgiKoyu, backgroundColor: ana ? renk.vurgu : 'transparent', alignItems: 'center', justifyContent: 'center' }}
     >
-      <Yazi kalinlik="kalin" style={{ fontSize: 15, color: ana ? renk.zemin : renk.yazi }}>{etiket}</Yazi>
+      <Yazi kalinlik="kalin" style={{ fontSize: 15, color: ana ? renk.vurguUstu : renk.yazi }}>{etiket}</Yazi>
     </Pressable>
   );
 }
 
 export function SarjYetmiyor({ mesaj, yakin, sarjiGuncelle }: { mesaj: string; yakin: YakinIstasyon[]; sarjiGuncelle: () => void }) {
+  const { renk, durumKarti, aciklama } = useDurum();
   const [acik, setAcik] = useState(false);
   return (
-    <View role="alert" style={{ ...durumKarti, borderWidth: 2, borderColor: renk.vurgu }}>
+    <View role="alert" style={{ ...durumKarti, borderWidth: 2, borderColor: renk.uyari }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Ikon ad="uyari" renk={renk.vurgu} />
+        <Ikon ad="uyari" renk={renk.uyari} />
         <Yazi kalinlik="ekstra" style={{ flex: 1, fontSize: 18 }}>Bu şarjla ilk molaya yetmiyor</Yazi>
       </View>
       <Yazi style={aciklama}>{mesaj}</Yazi>
@@ -89,10 +95,11 @@ export function SarjYetmiyor({ mesaj, yakin, sarjiGuncelle }: { mesaj: string; y
 
 // Seçilen şarj gücüyle yol çıkmıyor: nedeni ve işe yarayan seçeneği söyle.
 export function GucYetmiyor({ mesaj, etiket, oneriyiKullan }: { mesaj: string; etiket: string; oneriyiKullan: () => void }) {
+  const { renk, durumKarti, aciklama } = useDurum();
   return (
-    <View role="alert" style={{ ...durumKarti, borderWidth: 2, borderColor: renk.vurgu }}>
+    <View role="alert" style={{ ...durumKarti, borderWidth: 2, borderColor: renk.uyari }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <Ikon ad="uyari" renk={renk.vurgu} />
+        <Ikon ad="uyari" renk={renk.uyari} />
         <Yazi kalinlik="ekstra" style={{ flex: 1, fontSize: 18 }}>Bu şarj gücüyle yol tamamlanmıyor</Yazi>
       </View>
       <Yazi style={aciklama}>{mesaj}</Yazi>
@@ -104,6 +111,7 @@ export function GucYetmiyor({ mesaj, etiket, oneriyiKullan }: { mesaj: string; e
 }
 
 export function SunucuHatasi({ mesaj, tekrarDene, kayitliAc }: { mesaj: string; tekrarDene: () => void; kayitliAc?: () => void }) {
+  const { durumKarti, aciklama } = useDurum();
   return (
     <View role="alert" style={durumKarti}>
       <Yazi kalinlik="ekstra" style={{ fontSize: 18 }}>Plan şu an hesaplanamadı</Yazi>

@@ -4,18 +4,22 @@ import { Linking, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ikon } from '../src/components/Ikon';
-import { AnaButon, kart, Yazi } from '../src/components/Ogeler';
+import { AnaButon, IkiliSecici, Yazi } from '../src/components/Ogeler';
 import { usePlan } from '../src/state/plan';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import { EVDB_URL, ORNEK_ARAC, aracAra, elleArac, markayaGore, type Arac, type ElleGirdi } from '../src/lib/arac';
-import { renk, yazi, dokunma, telefonGenisligi } from '../src/theme';
+import { yazi, dokunma, telefonGenisligi, useTema, type GorunumSecimi } from '../src/theme';
 
 const sayi = (n: number) => n.toLocaleString('tr-TR');
-const kutu = { ...kart, borderRadius: 12 } as const;
+function useKutu() {
+  const { renk, kart } = useTema();
+  return { renk, kutu: { ...kart, borderRadius: 12 } };
+}
 const sutun = { width: '100%', maxWidth: telefonGenisligi, alignSelf: 'center', paddingHorizontal: 18 } as const;
 
 // Seçili sürümün dört bilgisi. Veride olmayan yer tutucuyla kalır.
 function Bilgiler({ a }: { a: Arac }) {
+  const { renk } = useTema();
   const var_yok = (d: boolean | undefined, ad: string) => (d === undefined ? `[${ad.toLocaleUpperCase('tr-TR')}]` : d ? ad : `${ad} yok`);
   const km = (n: number | undefined) => (n ? `${n} km` : '[KM]');
   const satirlar = [
@@ -37,6 +41,7 @@ function Bilgiler({ a }: { a: Arac }) {
 }
 
 function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => void }) {
+  const { renk, baglanti } = useTema();
   return (
     <View style={{ backgroundColor: secili ? renk.kartSecili : 'transparent', borderWidth: 2, borderColor: secili ? renk.vurgu : 'transparent', borderRadius: 11 }}>
       <Pressable onPress={sec} accessibilityRole="radio" aria-checked={secili} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 12, paddingVertical: 10 }}>
@@ -57,7 +62,7 @@ function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => v
       ) : null}
       {secili && a.kaynak && a.kaynak !== a.evdbUrl ? (
         <Pressable onPress={() => Linking.openURL(a.kaynak!)} accessibilityRole="link" accessibilityLabel={`${a.ad} kaynağı`} style={{ paddingLeft: 44, paddingRight: 12, paddingBottom: 12 }}>
-          <Yazi kalinlik="orta" style={{ fontSize: 13, color: renk.vurgu }}>
+          <Yazi kalinlik="orta" style={{ fontSize: 13, ...baglanti }}>
             {a.dogrulama ? `Üretici kaynağı · ${a.dogrulama.split('-').reverse().join('.')} tarihinde okundu` : 'Kaynak: Open EV Data'}
           </Yazi>
         </Pressable>
@@ -67,6 +72,7 @@ function AracSatiri({ a, secili, sec }: { a: Arac; secili: boolean; sec: () => v
 }
 
 function Giris({ etiket, deger, degistir, ornek, sayisal = true }: { etiket: string; deger: string; degistir: (v: string) => void; ornek: string; sayisal?: boolean }) {
+  const { renk } = useTema();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
       <Yazi style={{ flex: 1, fontSize: 14 }}>{etiket}</Yazi>
@@ -87,6 +93,8 @@ const metne = (a: Arac): ElleGirdi => ({ ad: a.ad, batarya: sayi(a.bataryaKwh), 
 const BOS: ElleGirdi = { ad: '', batarya: '', tuketim: '', guc: '' };
 
 export default function AracSec() {
+  const { renk, kutu } = useKutu();
+  const { secim: gorunum, sec: setGorunum } = useTema();
   const { arac, setArac } = usePlan();
   const router = useRouter();
   const [secim, setSecim] = useState<Arac | null>(null); // null: kayıtlı araç
@@ -195,6 +203,21 @@ export default function AracSec() {
               <Giris etiket="En yüksek DC gücü (kW)" deger={girdi.guc} degistir={yaz('guc')} ornek="150" />
             </View>
           ) : null}
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <Yazi kalinlik="ekstra" style={{ fontSize: 15 }}>Görünüm</Yazi>
+          <IkiliSecici<GorunumSecimi>
+            etiket="Görünüm"
+            deger={gorunum}
+            sec={setGorunum}
+            secenekler={[
+              { deger: 'otomatik', etiket: 'Otomatik' },
+              { deger: 'gunduz', etiket: 'Gündüz' },
+              { deger: 'gece', etiket: 'Gece' },
+            ]}
+          />
+          <Yazi style={{ fontSize: 13, color: renk.soluk }}>Otomatik: güneş doğunca gündüz, batınca gece.</Yazi>
         </View>
       </ScrollView>
 

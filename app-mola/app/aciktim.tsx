@@ -5,7 +5,7 @@ import { Redirect } from 'expo-router';
 import { KoyuEkran, useYoldaDon } from '../src/components/KoyuEkran';
 import { Rozet } from '../src/components/Tabela';
 import { Ikon } from '../src/components/Ikon';
-import { IkiliSecici, kart, Yazi } from '../src/components/Ogeler';
+import { IkiliSecici, Yazi } from '../src/components/Ogeler';
 import { ornekYemekOnerileri } from '../src/data/ornek';
 import { yakindakiYemek } from '../src/api';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
@@ -14,11 +14,12 @@ import { fiyatMetni } from '../src/lib/fiyat';
 import type { RotaCizgisi, YemekOnerisi } from '../src/data/tipler';
 import { usePlan } from '../src/state/plan';
 import { geceMi } from '../src/lib/cikis';
-import { renk } from '../src/theme';
+import { useTema } from '../src/theme';
 
 type KartProps = { rota?: RotaCizgisi; o: YemekOnerisi; gercek: boolean; gece: boolean; acik: boolean; ac: () => void; sec: () => void };
 
 function OneriKarti({ rota, o, gercek, gece, acik, ac, sec }: KartProps) {
+  const { renk, kart } = useTema();
   return (
     <View style={{ ...kart, paddingHorizontal: 16, paddingVertical: 14, gap: 10 }}>
       <Pressable onPress={ac} accessibilityRole="button" aria-expanded={acik} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -48,7 +49,7 @@ function OneriKarti({ rota, o, gercek, gece, acik, ac, sec }: KartProps) {
           </Yazi>
           {o.ikinciMolayiAtlatir ? (
             <View style={{ backgroundColor: renk.vurgu, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-              <Yazi kalinlik="ekstra" style={{ fontSize: 12, color: renk.zemin }}>2. molayı atlayabilirsin</Yazi>
+              <Yazi kalinlik="ekstra" style={{ fontSize: 12, color: renk.vurguUstu }}>2. molayı atlayabilirsin</Yazi>
             </View>
           ) : null}
         </View>
@@ -57,7 +58,7 @@ function OneriKarti({ rota, o, gercek, gece, acik, ac, sec }: KartProps) {
         <View style={{ gap: 10 }}>
           {gercek ? <YerAyrintisi placeId={o.id} konum={o.konum} rota={rota} /> : null}
           <Pressable onPress={sec} accessibilityRole="button" style={{ minHeight: 48, borderRadius: 10, backgroundColor: renk.vurgu, alignItems: 'center', justifyContent: 'center' }}>
-            <Yazi kalinlik="ekstra" style={{ color: renk.zemin }}>Buraya uğra</Yazi>
+            <Yazi kalinlik="ekstra" style={{ color: renk.vurguUstu }}>Buraya uğra</Yazi>
           </Pressable>
         </View>
       ) : null}
@@ -66,6 +67,7 @@ function OneriKarti({ rota, o, gercek, gece, acik, ac, sec }: KartProps) {
 }
 
 export default function Aciktim() {
+  const { renk } = useTema();
   const { plan, setAraMola, yol } = usePlan();
   const [sorguKm] = useState(yol.km); // liste bu km'den ileriye sorulur
   const rota = plan?.rota && { ...plan.rota, konumKm: sorguKm ?? 0 };

@@ -1,12 +1,13 @@
 // Şematik rota çizimi: gerçek harita bağlanana kadar.
-// Gece haritası: koyu zemin, su, gri yol ve ortasında sarı şerit; molalar tabela renginde kareler.
+// Zemin, su, yol ve ortasında sarı şerit temadan; molalar rozet renginde kareler.
 import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { View } from 'react-native';
 import type { Durak } from '../data/tipler';
-import { renk, yazi } from '../theme';
+import { rozet, yazi, useTema } from '../theme';
 import { kisaAd } from '../lib/kisaAd';
 
 const YOL = 'M260 70 C 300 160, 250 230, 330 300 S 470 380, 430 470 S 360 600, 470 720';
+const SERIT_YOLU = 'M40 220 C 90 160, 150 150, 200 120 S 300 60, 360 25';
 // Yol üzerinde sırayla kullanılan işaret noktaları (şematik).
 const NOKTALAR = [
   { x: 331, y: 301 },
@@ -15,8 +16,30 @@ const NOKTALAR = [
   { x: 410, y: 560 },
 ];
 
-export function RotaHaritasi({ duraklar, nereden, nereye }: { duraklar: Durak[] | null; nereden: string; nereye: string }) {
+type Props = { duraklar: Durak[] | null; nereden: string; nereye: string; serit?: boolean; hedef?: 'sarj' | 'yemek' | 'gezi' };
+
+export function RotaHaritasi({ duraklar, nereden, nereye, serit = false, hedef }: Props) {
+  const { renk } = useTema();
   const planli = !!duraklar;
+  // Yolda ekranının şeridi: bulunduğun nokta ve sonraki durak.
+  if (serit) {
+    return (
+      <View style={{ flex: 1, backgroundColor: renk.harita, overflow: 'hidden' }} accessibilityLabel="Rotada şu anki konum ve sonraki mola">
+        <Svg width="100%" height="100%" viewBox="0 0 390 210" preserveAspectRatio="xMidYMid slice">
+          <Path d="M250 0 C 300 50, 390 40, 390 0 Z" fill={renk.su} />
+          <G fill="none" stroke={renk.ikincilYol} strokeWidth={1.4}>
+            <Path d="M0 70 C 120 50, 240 100, 390 80" />
+            <Path d="M0 160 C 140 140, 260 180, 390 150" />
+          </G>
+          <Path d={SERIT_YOLU} fill="none" stroke={renk.yol} strokeWidth={12} strokeLinecap="round" />
+          <Path d={SERIT_YOLU} fill="none" stroke={renk.vurgu} strokeWidth={2.5} strokeDasharray="10 9" />
+          <Circle cx={140} cy={152} r={10} fill={renk.yazi} stroke={renk.kart} strokeWidth={4} />
+          {hedef ? <Rect x={292} y={46} width={28} height={28} rx={6} fill={rozet[hedef]} stroke={renk.kart} strokeWidth={3} /> : null}
+          {hedef === 'sarj' ? <Path d="M308 51l-6 9h5l-2 8 7-11h-5z" fill={rozet.beyaz} /> : null}
+        </Svg>
+      </View>
+    );
+  }
   return (
     <View style={{ flex: 1, minHeight: 520, backgroundColor: renk.harita, overflow: 'hidden' }} accessibilityLabel={`${nereden} ile ${nereye} arası rota`}>
       <Svg width="100%" height="100%" viewBox="0 0 820 796" preserveAspectRatio="xMidYMid slice">
@@ -42,7 +65,7 @@ export function RotaHaritasi({ duraklar, nereden, nereye }: { duraklar: Durak[] 
           const n = NOKTALAR[i];
           return (
             <G key={d.id}>
-              <Rect x={n.x - 13} y={n.y - 13} width={26} height={26} rx={6} fill={renk[d.tur]} stroke={renk.beyaz} strokeWidth={3} />
+              <Rect x={n.x - 13} y={n.y - 13} width={26} height={26} rx={6} fill={rozet[d.tur]} stroke={rozet.beyaz} strokeWidth={3} />
               <SvgText x={n.x + 24} y={n.y + 5} fontSize={15} fontFamily={yazi.kalin} fill={renk.yazi}>
                 {d.tur === 'gezi' ? 'Görülecek yer' : `Mola ${duraklar!.slice(0, i + 1).filter((x) => x.tur === 'sarj').length}`}
               </SvgText>
