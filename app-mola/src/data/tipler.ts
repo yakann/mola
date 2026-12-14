@@ -2,6 +2,7 @@
 
 import type { YakitFiyati, YakitTipi } from '../lib/yakit';
 
+export type LpgDurumu = 'osm' | 'google' | 'dogrulanmadi';
 export type DurakTuru = 'sarj' | 'yakit' | 'gezi' | 'dinlenme';
 
 export type Konum = { lat: number; lon: number };
@@ -38,6 +39,7 @@ export type Durak = {
     fiyatKaynagi?: 'marka' | 'il';
     il?: string | null;
     marka?: string | null;
+    lpg?: LpgDurumu; // yalnızca LPG araçta
   };
   // yer: null -> yakında tesis de istasyon da bulunamadı; alan yoksa örnek veri.
   dinlenme?: { dakika: number; yer?: 'tesis' | 'istasyon' | null; tuvalet?: boolean };
@@ -137,7 +139,7 @@ export type SarjIstasyonu = {
 };
 
 export type SarjAramasi = { konum?: Konum; istasyonlar: SarjIstasyonu[] };
-export type YakitIstasyonu = YakitFiyati & { id: string; ad: string; km: number; konum?: Konum; varisYuzde: number; yeter: boolean };
+export type YakitIstasyonu = YakitFiyati & { lpg?: LpgDurumu; id: string; ad: string; km: number; konum?: Konum; varisYuzde: number; yeter: boolean };
 export type YakitAramasi = { konum?: Konum; istasyonlar: YakitIstasyonu[] };
 export type SarjRotasi = RotaCizgisi & { km: number; varisYuzde: number; yeter: boolean };
 
@@ -149,6 +151,6 @@ export type YemekOnerisi = {
   ileriKm: number;
   sapma: string;
   sarj?: { kw: number; fiyatTlKwh: number | null; fiyatTarihi?: string };
-  yakit?: YakitFiyati; // yanında akaryakıt istasyonu
+  yakit?: YakitFiyati & { lpg?: LpgDurumu }; // yanında akaryakıt istasyonu
   ikinciMolayiAtlatir?: boolean;
 };

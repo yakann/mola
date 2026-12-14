@@ -254,6 +254,8 @@ Anahtarlar `app-mola/.env` ve `server/.env` içinde; ikisi de `.gitignore`'da (d
 | Acıktım ("Evet" ve "Sadece yemek" arasında geçiş dahil) | 1 |
 | Bir yeri açmak (puan, saat 1 + gerçek sapma 2) | 3 |
 | Tuvalet (4 yer türü) | 4 |
+| LPG planı: etiketsiz durağı doğrulamak (SearchText), plan başına en çok 2 | 0–2 |
+| Dinlenme tesisinin sapması (ComputeRoutes, 15 Aralık 2026), plan başına en çok 4 | 0–4 |
 
 - **Görülecek yerler açıkken (varsayılan) aşağıdaki sayılara plan başına 2 eklenir.** SearchText günlük 100: plan başına 1, Acıktım 1, Tuvalet 4.
 - **Bir plan + bir Acıktım + bir Tuvalet: 18 istek** (adres önerisinden seçerek; 10 duraklı yolda 22). Hazır yazılı adresle: 10 istek (10 duraklı yolda 14).
@@ -609,3 +611,21 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - **Varsayım:** 6 dk sınırı. Bu kısa sapma batarya ve depo hesabına girmez.
 - Rota servisi sapmayı ölçemezse aday yine seçilir ve "sapma tahmini" yazar; o durumda karşı şeritte olabilir.
 - Plan başına en çok 4 ek ComputeRoutes isteği (ayrı sınır). Elektrikli planda akaryakıt dosyası yoksa yalnız tesis aranır.
+
+### 3. LPG kapsamı
+- Plan önce `fuel:lpg=yes` istasyonlardan seçer. Menzil içinde hiç yoksa etiketsiz ama markası otogaz satan istasyon aday olur: "LPG muhtemelen var, doğrulanmadı". `fuel:lpg=no` hiç aday olmaz.
+- LPG planında yedek yalnız `fuel:lpg=yes` istasyondur. Menzil içinde yoksa yedek yazılmaz ve kart "LPG kaydı olan yedek istasyon bulamadık" der.
+- **Marka listesi** (`yakit.OTOGAZ_MARKALARI`), 15 Aralık 2026'da şirket sitelerinden:
+
+| Marka | Kaynak |
+|---|---|
+| Aygaz, Mogaz, Lipetgaz | kurumsal.aygaz.com.tr/otogaz |
+| Opet, Sunpet (Aygaz otogaz satar) | kurumsal.aygaz.com.tr/otogaz/duyurular/aygaz-100-oktan (arama özeti; sayfa ayrıca açılmadı) |
+| Petrol Ofisi (PO/gaz) | petrolofisi.com.tr |
+| Türkiye Petrolleri | tppd.com.tr |
+| Lukoil | lukoil.com.tr |
+| İpragaz | ipragaz.com.tr |
+
+- **Listede yok:** Shell, BP, Aytemiz, TotalEnergies, Milangaz. Şirket sayfasından doğrulayamadım (sayfa açılmadı ya da ürün listesi gelmedi). Shell'in 838 istasyonundan yalnız 57'sinde LPG etiketi var; doğrulanırsa listeye eklemek kapsamı büyütür.
+- Google doğrulaması: seçilen ilk 2 etiketsiz durakta, noktanın ~150 m çevresinde "otogaz" araması. İstasyon adında otogaz/LPG/marka geçerse "LPG: Google Maps adında otogaz geçiyor". Google'ın otogaz yer türü yok, bu yüzden yalnız ad.
+- "Burada LPG var / LPG yok" düğmeleri Özet, Yolda ve Yakıt ekranında. Bildirim yalnız cihazda (`mola.lpgBildirim`) ve planı değiştirmez.

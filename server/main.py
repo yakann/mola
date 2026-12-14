@@ -173,6 +173,13 @@ def dinlenme_yerleri() -> Callable:
     return yukle
 
 
+def otogaz_servisi() -> Callable:
+    return yol_ustu.otogaz_dogrula
+
+
+OTOGAZ_DOGRULAMA_SINIRI = 2  # plan başına en çok bu kadar Google isteği
+
+
 def _dinlenme_secici(rota: list, tesisler: list, benzinlikler: list, servis_listesi: list) -> Callable:
     """km -> yakit.tesis_sec sonucu. Sapma ölçümü için plan başına en çok 4 ek rota isteği."""
     noktalar = simplify(rota)
@@ -434,7 +441,8 @@ def yakit_duragi(m: dict, arac: yakit_plani.YakitAraci, fiyatlar: dict) -> dict:
     d = {"id": s["id"], "tur": "yakit", "ad": s.get("name") or "Akaryakıt istasyonu", "yolKm": round(s["route_km"]),
          "sapmaDk": s["sapma_dk"] if "sapma_dk" in s else yol_ustu.sapma_dk(s["detour_km"]),
          "sapmaTahmini": "sapma_dk" not in s, "konum": {"lat": s["lat"], "lon": s["lon"]},
-         "yakit": {"dakika": yakit_plani.DOLUM_DK, "baslangicYuzde": m["varis"], "bitisYuzde": 100, "litre": litre,
+         "yakit": {**({"lpg": "osm" if s.get("lpg") is True else "dogrulanmadi"} if arac.yakitTipi == "lpg" else {}),
+                   "dakika": yakit_plani.DOLUM_DK, "baslangicYuzde": m["varis"], "bitisYuzde": 100, "litre": litre,
                    "marka": s.get("brand"), "il": s.get("city"), "tutarTl": None if f is None else round(litre * f),
                    **fiyat_bilgisi}}
     y = m["yedek"]
@@ -445,7 +453,7 @@ def yakit_duragi(m: dict, arac: yakit_plani.YakitAraci, fiyatlar: dict) -> dict:
 
 
 def yakit_plan(t: Tercihler, rota: list, surus_dk: float, cikis: datetime, istasyon_listesi: list, fiyatlar: dict,
-               olcer: sapma.Olcer, gezi: Optional[dict], yer_sec: Optional[Callable] = None) -> dict:
+               olcer: sapma.Olcer, gezi: Optional[dict], yer_sec: Optional[Callable] = None, dogrula: Optional[Callable] = None) -> dict:
     arac = t.yakit
     adaylar, toplam_km = stations_along(rota, yakit_plani.uygun(istasyon_listesi, arac.yakitTipi), max_km=KORIDOR_KM)
     ucuz = (lambda s: yakit_fiyat.bul(fiyatlar, s.get("city"), s.get("brand"), arac.yakitTipi)["fiyatTlL"]) \
@@ -468,6 +476,10 @@ def yakit_plan(t: Tercihler, rota: list, surus_dk: float, cikis: datetime, istas
         if not (g and _ziyaret_disi({"duraklar": duraklar}, g)):
             break
     yakitlar = [d for d in duraklar if "yakit" in d]
+    supheli = [m["istasyon"] for m in secilen if arac.yakitTipi == "lpg" and m["istasyon"].get("lpg") is not True]
+    for s in supheli[:OTOGAZ_DOGRULAMA_SINIRI] if dogrula else []:
+        if dogrula(s):
+            next(d for d in yakitlar if d["id"] == s["id"])["yakit"]["lpg"] = "google"
     if yakitlar and t.yemek and t.yemekYeri == "sarjla-ayni":
         gece = not 6 <= int(yakitlar[0]["varisSaati"][:2]) < 22
         yakitlar[0]["yemek"] = GECE_YEMEGI if gece else "[YEMEK YERİ], yakıt molasında"
@@ -566,9 +578,11 @@ def _yakin_istasyonlar(konum: tuple[float, float], liste: list[dict], adet: int 
             for km, s in uzaklik[:adet]]
 
 
-def _yakin_yakit(konum: tuple[float, float], liste: list[dict], adet: int = 3) -> list[dict]:
+def _yakin_yakit(konum: tuple[float, float], liste: list[dict], lpg_araci: bool = False, adet: int = 3) -> list[dict]:
     uzaklik = sorted(((haversine(konum, (s["lat"], s["lon"])), s) for s in liste), key=lambda x: x[0])
-    return [{"ad": s.get("name") or "Akaryakıt istasyonu", "km": round(km)} for km, s in uzaklik[:adet]]
+    return [{"ad": (s.get("name") or "Akaryakıt istasyonu")
+             + (" (LPG doğrulanmadı)" if yakit_plani.muhtemel_lpg(s) and lpg_araci else ""), "km": round(km)}
+            for km, s in uzaklik[:adet]]
 
 
 def _guce_gore(liste: list, arac: Arac, guc: str) -> tuple[Arac, list, tuple]:
@@ -671,7 +685,8 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
          simdiki: datetime = Depends(simdi), tablo: dict = Depends(fiyatlar),
          sicaklik_al: Callable = Depends(hava_servisi), sapma_listesi: list = Depends(sapma_servisi),
          gezi_bul: Callable = Depends(gezi_servisi), yakit_yukle: Callable = Depends(yakit_istasyonlari),
-         yakit_tablosu: dict = Depends(yakit_fiyatlari), tesis_yukle: Callable = Depends(dinlenme_yerleri)):
+         yakit_tablosu: dict = Depends(yakit_fiyatlari), tesis_yukle: Callable = Depends(dinlenme_yerleri),
+         dogrula: Callable = Depends(otogaz_servisi)):
     cikis = _cikis_ani(t, simdiki)
     arac = t.arac or ORNEK_ARAC
     uclar = _uclar(t, liste)
@@ -706,7 +721,7 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
     if t.yakit:
         yakitli = benzinlikler
         try:
-            p = yakit_plan(t, rota, surus_dk, cikis, yakitli, yakit_tablosu, olcer, gezi, yer_sec)
+            p = yakit_plan(t, rota, surus_dk, cikis, yakitli, yakit_tablosu, olcer, gezi, yer_sec, dogrula)
         except yakit_plani.Yetmiyor as e:
             if not e.ilk:
                 raise HTTPException(422, f"Yolun {e.bas}. ve {e.son}. km'leri arasında uygun akaryakıt istasyonu "
@@ -715,7 +730,8 @@ def plan(t: Tercihler, liste: list = Depends(istasyonlar), servis: Callable = De
                 "kod": "yakit-yetmiyor",
                 "mesaj": f"%{t.cikisYuzde} depo ile rotadaki ilk istasyona güvenli payla ulaşamayabilirsin. "
                          "Çıkmadan önce yakıt al ya da rotayı değiştir.",
-                "yakinIstasyonlar": _yakin_yakit(uclar[0], yakit_plani.uygun(yakitli, t.yakit.yakitTipi)),
+                "yakinIstasyonlar": _yakin_yakit(uclar[0], yakit_plani.uygun(yakitli, t.yakit.yakitTipi),
+                                                 t.yakit.yakitTipi == "lpg"),
             })
         if gezi_durumu:
             p["gezi"] = ("bulunamadi" if gezi and not any(d["tur"] == "gezi" for d in p["duraklar"])
@@ -987,10 +1003,17 @@ def yakindaki_yakit(i: YakitAramaIstegi, liste: list = Depends(istasyonlar),
                    if all(k in _sade(" ".join(str(s.get(a) or "") for a in ("name", "brand", "city")))
                           for k in kelimeler)]
     sirali = sorted(((haversine(konum, (s["lat"], s["lon"])) * YOL_KATSAYISI, s) for s in adaylar),
-                    key=lambda x: x[0])[:10]
+                    key=lambda x: x[0])
+    lpg_araci = i.yakit.yakitTipi == "lpg"
+    if lpg_araci and not kelimeler:
+        # Yetişilebilen LPG kayıtlı istasyon varsa yalnız onlar; yoksa doğrulanmamış adaylar da.
+        sirali = [(km, s) for km, s in sirali
+                  if s.get("lpg") is True and _depo_varis(km, i.depoYuzde, i.yakit)["yeter"]] or sirali
+    sirali = sirali[:10]
     return {"konum": {"lat": konum[0], "lon": konum[1]}, "istasyonlar": [
         {"id": s["id"], "ad": s.get("name") or "Akaryakıt istasyonu", "marka": s.get("brand"), "km": round(km, 1),
          "konum": {"lat": s["lat"], "lon": s["lon"]}, **_depo_varis(km, i.depoYuzde, i.yakit),
+         **({"lpg": "osm" if s.get("lpg") is True else "dogrulanmadi"} if lpg_araci else {}),
          **yakit_fiyat.bul(yakit_tablosu, s.get("city"), s.get("brand"), i.yakit.yakitTipi)}
         for km, s in sirali]}
 

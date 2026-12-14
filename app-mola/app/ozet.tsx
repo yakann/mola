@@ -16,6 +16,7 @@ import { fiyatMetni, fiyatNotu } from '../src/lib/fiyat';
 import { sapmaMetni } from '../src/lib/sapma';
 import { dinlenmeMetni, sarjSuresi } from '../src/lib/sure';
 import { cikisEtiketi } from '../src/lib/cikis';
+import { LpgBildirimi } from '../src/components/LpgBildirimi';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { Plan } from '../src/data/tipler';
@@ -130,7 +131,8 @@ function DurakKarti({ d, ornek }: { d: Durak; ornek: boolean }) {
         {sapmasi ? <Yazi kalinlik="kalin" style={{ fontSize: 14 }}>{sapmasi}</Yazi> : null}
         {d.yemek ? <YemekSatiri metin={d.yemek} /> : null}
         <Yazi style={{ fontSize: 13, color: renk.soluk }}>{yakitFiyatMetni(y)}</Yazi>
-        <KucukSatir ikon="ileri" metin={d.yedek ? yedekMetni(d.yedek) : 'Menzil içinde yedek istasyon bulamadık.'} />
+        <KucukSatir ikon="ileri" metin={d.yedek ? yedekMetni(d.yedek) : y.lpg ? 'Menzil içinde LPG kaydı olan yedek istasyon bulamadık.' : 'Menzil içinde yedek istasyon bulamadık.'} />
+        {y.lpg ? <LpgBildirimi id={d.id} durum={y.lpg} /> : null}
       </View>
     );
   }

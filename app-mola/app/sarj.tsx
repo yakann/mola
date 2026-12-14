@@ -10,7 +10,8 @@ import { AdresAlani } from '../src/components/AdresAlani';
 import { Yazi } from '../src/components/Ogeler';
 import { istasyonaRota, sunucuVar, yakindakiSarj, yakindakiYakit } from '../src/api';
 import { ORNEK_SARJ_ISTASYONLARI, ORNEK_YAKIT_ISTASYONLARI } from '../src/data/ornek';
-import { yakitFiyatMetni } from '../src/lib/yakit';
+import { lpgMetni, yakitFiyatMetni } from '../src/lib/yakit';
+import { LpgBildirimi } from '../src/components/LpgBildirimi';
 import type { Konum, SarjIstasyonu, SarjRotasi, YakitIstasyonu, Yer } from '../src/data/tipler';
 
 type Istasyon = SarjIstasyonu | YakitIstasyonu;
@@ -69,6 +70,7 @@ function IstasyonKarti({ s, sec }: { s: Istasyon; sec: () => void }) {
             <Yazi kalinlik="ekstra" style={{ fontSize: 13, color: renk.vurguUstu }}>{'kw' in s ? 'Bu şarjla yetmeyebilir' : 'Bu depoyla yetmeyebilir'}</Yazi>
           </View>
         )}
+        {!('kw' in s) && lpgMetni(s.lpg) ? <Yazi kalinlik="kalin" style={{ fontSize: 13, color: renk.uyari }}>{lpgMetni(s.lpg)}</Yazi> : null}
       </View>
       <Yazi kalinlik="ekstra" style={{ fontSize: 22 }}>{km(s.km)}</Yazi>
     </Pressable>
@@ -108,6 +110,7 @@ function Secilen({ s, baslangic, gps, bataryaYuzde, geri }: { s: Istasyon; basla
             : `Yaklaşık ${km(s.km)} · rota şu an çizilemiyor`}
       </Yazi>
       {!yeter ? <Yazi kalinlik="kalin" style={{ color: renk.hata }}>Bu {yakitli ? 'depoyla' : 'şarjla'} güvenle yetişemeyebilirsin. Daha yakın bir istasyon seç.</Yazi> : null}
+      {!('kw' in s) && s.lpg ? <LpgBildirimi id={s.id} durum={s.lpg} /> : null}
       {s.konum ? (
         <Pressable
           onPress={() => Linking.openURL(yolTarifiAdresi(s.konum!, gps ? undefined : baslangic))}

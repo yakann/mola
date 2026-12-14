@@ -17,6 +17,7 @@ import { siradakiUyari } from '../src/lib/yolUyarisi';
 import { yedekMetni } from '../src/lib/yedek';
 import { dinlenmeMetni, saatEkle, sureMetni } from '../src/lib/sure';
 import { onIsitmaZamaniGeldi } from '../src/lib/cikis';
+import { LpgBildirimi } from '../src/components/LpgBildirimi';
 import { EvdbBaglantisi } from '../src/components/EvdbBaglantisi';
 import type { YolUyarisi } from '../src/data/tipler';
 import { dokunma, rozet, telefonGenisligi, yazi, useTema } from '../src/theme';
@@ -260,6 +261,7 @@ export default function Yolda() {
                 <MolaBasligi tur={molaTuru} ikon={molaIkonu} ust={`Sonraki ${molaAdi} molası · tahmini`} ad={sonraki.ad} />
                 <Uzaklik km={canliKonum ? sonrakiKm : sonraki.yolKm} yan={sonrakiDk != null ? sureMetni(sonrakiDk) : 'çıkıştan'} varis={sonrakiSaat} />
                 {sonraki.yemek ? <Yazi kalinlik="orta" style={{ fontSize: 14 }}>{yakitli ? 'Yakıt' : 'Şarj'} + yemek</Yazi> : null}
+                {sonraki.yakit?.lpg ? <LpgBildirimi key={sonraki.id} id={sonraki.id} durum={sonraki.yakit.lpg} /> : null}
               </>
             ) : (
               <>

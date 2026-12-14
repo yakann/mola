@@ -12,7 +12,7 @@ import google_api
 import sapma
 import yakit_fiyat
 from corridor import cumulative_km, haversine, point_to_route
-from ortak import cizgi_yap
+from ortak import ServisYok, cizgi_yap
 
 YEMEK_DK = 40
 TUVALET_DK = 60
@@ -64,6 +64,20 @@ def _yakin_benzinlik(yer: dict, istasyonlar: list) -> dict | None:
     return min(((d, s) for d, s in yakin if d <= SARJ_YAKIN_KM), key=lambda x: x[0], default=(0, None))[1]
 
 
+OTOGAZ_SOZCUKLERI = ("otogaz", "lpg", "autogas", "aygaz", "mogaz", "lipetgaz", "po/gaz", "ipragaz")
+
+
+def otogaz_dogrula(istasyon: dict) -> bool:
+    """Google Maps'te o noktadaki istasyonun adında otogaz geçiyor mu? Tek istek.
+
+    Cevap alınamazsa False: "doğrulanmadı" etiketi kalır."""
+    try:
+        adlar = google_api.yakindaki_otogaz(istasyon["lat"], istasyon["lon"])
+    except ServisYok:
+        return False
+    return any(k in fiyat._sade(ad) for ad in adlar for k in OTOGAZ_SOZCUKLERI)
+
+
 def _yerlestir(yerler: list, parca: list, en_uzak_km: float):
     """(yer, ileri km, rotaya uzaklık) — uzak olanlar elenir."""
     toplamlar = cumulative_km(parca)
@@ -96,6 +110,7 @@ def yemek(noktalar, surus_dk, konum_km, sarj_da: bool, istasyonlar: list, fiyatl
                  "sapma": f"~+{dk} dk" if dk else "rota üstünde", "konum": {"lat": y["lat"], "lon": y["lon"]}}
         if benzinlik:
             oneri["yakit"] = {"marka": benzinlik.get("brand"),
+                              **({"lpg": "dogrulanmadi"} if yakit[2] == "lpg" and benzinlik.get("lpg") is not True else {}),
                               **yakit_fiyat.bul(yakit[1], benzinlik.get("city"), benzinlik.get("brand"), yakit[2])}
         elif sarj_da:
             oneri["sarj"] = {"kw": round(istasyon["max_dc_kw"]), **fiyat.bul(fiyatlar, istasyon.get("brand"))}

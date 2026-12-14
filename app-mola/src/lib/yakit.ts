@@ -80,3 +80,21 @@ export function yakitFiyatMetni({ fiyatTlL, fiyatKaynagi, il, marka }: YakitFiya
   const kim = [il, fiyatKaynagi === 'marka' ? marka : 'il'].filter(Boolean).join(' ');
   return `₺${fiyatTlL.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}/L · ${kim} ortalaması, istasyonda farklı olabilir`;
 }
+
+export const lpgMetni = (durum?: 'osm' | 'google' | 'dogrulanmadi') =>
+  durum === 'dogrulanmadi' ? 'LPG muhtemelen var, doğrulanmadı' : durum === 'google' ? 'LPG: Google Maps adında otogaz geçiyor' : null;
+
+// Kullanıcının "LPG var / yok" bildirimleri: yalnızca cihazda.
+export type LpgBildirimleri = Record<string, { var: boolean; zaman: number }>;
+
+export function kayittanLpg(metin: string | null): LpgBildirimleri {
+  try {
+    const k = JSON.parse(metin ?? 'null');
+    if (k && typeof k === 'object' && !Array.isArray(k)) {
+      return Object.fromEntries(Object.entries(k).filter(([, v]) => typeof (v as { var?: unknown })?.var === 'boolean')) as LpgBildirimleri;
+    }
+  } catch {
+    // bozuk JSON
+  }
+  return {};
+}

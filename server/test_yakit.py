@@ -14,6 +14,7 @@ import osm_istasyon
 import sinir
 import yakit
 import yakit_fiyat
+import yol_ustu
 from test_main import ISTASYONLAR, TERCIHLER, UZUN_ROTA
 
 # 40 L, 8 L/100 km: dolu depo 500 km, yüzde başına 5 km.
@@ -56,9 +57,18 @@ class Molalar(unittest.TestCase):
         self.assertEqual(_secilen(yakit.molalar(istasyonlar, 500, ARAC, 50, lambda s: fiyat[s["id"]])), ["a"])
 
     def test_lpg_yalnizca_otogazi_bilinen(self):
-        liste = [_ist("yok", 1, False), _ist("bilinmiyor", 2), _ist("var", 3, True)]
-        self.assertEqual([s["id"] for s in yakit.uygun(liste, "lpg")], ["var"])
-        self.assertEqual(len(yakit.uygun(liste, "benzin")), 3)
+        liste = [_ist("yok", 1, False), _ist("bilinmiyor", 2, marka="Termo"), _ist("var", 3, True),
+                 _ist("aday", 4, marka="Petrol Ofisi")]
+        self.assertEqual([s["id"] for s in yakit.uygun(liste, "lpg")], ["var", "aday"])
+        self.assertEqual(len(yakit.uygun(liste, "benzin")), 4)
+
+    def test_lpg_once_kayitli_yoksa_aday_yedek_hep_kayitli(self):
+        lpg = yakit.YakitAraci(yakitTipi="lpg", depoL=40, tuketimL100=8)
+        # Menzil 150 km (yedek 175 km).
+        self.assertEqual(_secilen(yakit.molalar([_ist("kayitli", 100, True), _ist("aday", 145)], 400, lpg, 50)),
+                         ["kayitli"])
+        m = yakit.molalar([_ist("aday", 140), _ist("aday2", 120), _ist("kayitli", 170, True)], 400, lpg, 50)[0][0]
+        self.assertEqual((m["istasyon"]["id"], m["yedek"]["id"]), ("aday", "kayitli"))
 
     def test_lpg_yetmezse_benzin_deposu_hesaba_katilir(self):
         lpg = yakit.YakitAraci(yakitTipi="lpg", depoL=40, tuketimL100=8)
@@ -184,6 +194,7 @@ class Api(unittest.TestCase):
         o[main.fiyatlar] = lambda: {}
         o[main.hava_servisi] = lambda: lambda *a: 20.0
         o[main.sapma_servisi] = lambda: []
+        o[main.otogaz_servisi] = lambda: lambda s: False
         o[main.gezi_servisi] = lambda: lambda *a: None
         self.addCleanup(o.clear)
         self.api = TestClient(main.app)
@@ -204,6 +215,23 @@ class Api(unittest.TestCase):
         self.assertIsNone(p["yakitTutariTl"])
         self.assertIn("dinlenme", [x["tur"] for x in p["duraklar"]])  # 396 dk sürüş
         self.assertNotIn("sarj", json.dumps(p["duraklar"]))
+
+    def test_lpg_dogrulama_en_cok_iki_istek(self):
+        sorulan = []
+        adaylar = [_ist(f"a{km}", km) for km in range(50, 560, 30)]
+        main.app.dependency_overrides[main.yakit_istasyonlari] = lambda: lambda: adaylar
+        main.app.dependency_overrides[main.otogaz_servisi] = lambda: lambda s: not sorulan.append(s["id"]) and len(sorulan) == 1
+        p = self.plan({"yakitTipi": "lpg", "depoL": 30, "tuketimL100": 10}).json()
+        durumlar = [d["yakit"]["lpg"] for d in p["duraklar"] if d["tur"] == "yakit"]
+        self.assertGreater(len(durumlar), 2)
+        self.assertEqual(len(sorulan), 2)
+        self.assertEqual(durumlar[:2], ["google", "dogrulanmadi"])
+
+    def test_google_adinda_otogaz(self):
+        with mock.patch.object(yol_ustu.google_api, "yakindaki_otogaz", return_value=["Opet - AYGAZ Otogaz"]):
+            self.assertTrue(yol_ustu.otogaz_dogrula({"lat": 40, "lon": 30}))
+        with mock.patch.object(yol_ustu.google_api, "yakindaki_otogaz", return_value=["Opet"]):
+            self.assertFalse(yol_ustu.otogaz_dogrula({"lat": 40, "lon": 30}))
 
     def test_depo_yetmiyor(self):
         yanit = self.plan({"yakitTipi": "dizel", "depoL": 50, "tuketimL100": 6}, cikisYuzde=15)

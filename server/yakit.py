@@ -9,6 +9,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 import yol_ustu
+from fiyat import _sade
 
 PAY_YUZDE = 20            # depo bunun altına inmeden yakıt molası
 YEDEK_PAY_YUZDE = 15      # yedek istasyona bu payla yetişilmeli
@@ -20,6 +21,10 @@ DINLENME_DK = 15
 DINLENME_PENCERE_KM = 25  # tesis, hedef km'nin bu kadar önünde ya da sonrasında aranır
 DINLENME_SAPMA_SINIR_DK = 6  # karşı şeritteki tesis bundan çok uzun sapar; batarya hesabına da girmez
 DINLENME_ADAY = 3         # sapması ölçülecek en yakın aday sayısı
+# Etiketsiz istasyonda "LPG muhtemelen var" demek için: otogaz sattığı kendi sitesinde
+# (Opet ve Sunpet: Aygaz'ın sitesinde) görülen markalar. Kaynaklar NOTLAR.md.
+OTOGAZ_MARKALARI = ("aygaz", "mogaz", "lipetgaz", "ipragaz", "opet", "sunpet", "petrol ofisi",
+                    "türkiye petrolleri", "lukoil")
 TESIS_ADI = {"services": "Dinlenme tesisi", "rest_area": "Dinlenme alanı", "istasyon": "Akaryakıt istasyonu"}
 
 
@@ -39,9 +44,20 @@ class Yetmiyor(Exception):
         super().__init__(self.bas, self.son)
 
 
+def muhtemel_lpg(s: dict) -> bool:
+    """OSM'de LPG etiketi yok ama markası otogaz satıyor. "lpg": False olan aday değildir."""
+    marka = _sade(s.get("brand"))
+    return s.get("lpg") is None and any(m in marka for m in OTOGAZ_MARKALARI)
+
+
 def uygun(istasyonlar: list, yakit_tipi: str) -> list:
-    """LPG araca yalnızca otogazı bilinen istasyonlar (bilinmeyen sayılmaz)."""
-    return [s for s in istasyonlar if yakit_tipi != "lpg" or s.get("lpg") is True]
+    """LPG araca otogazı kayıtlı istasyonlar ve doğrulanmamış adaylar (molalar() kayıtlıları öne alır)."""
+    return [s for s in istasyonlar if yakit_tipi != "lpg" or s.get("lpg") is True or muhtemel_lpg(s)]
+
+
+def _once_kayitli(liste: list, lpg_araci: bool) -> list:
+    """LPG araçta, listede otogazı kayıtlı istasyon varsa yalnızca onlar."""
+    return ([s for s in liste if s.get("lpg") is True] or liste) if lpg_araci else liste
 
 
 def km_per_yuzde(arac: YakitAraci) -> float:
@@ -58,6 +74,7 @@ def molalar(adaylar: list, toplam_km: float, arac: YakitAraci, cikis_yuzde: floa
                  if arac.yakitTipi == "lpg" and arac.benzinDepoL else 0)
     ek = lambda bas, son: gezi["ek_km"] if gezi and bas < gezi["route_km"] <= son else 0
     konum, yuzde, sonuc, uyari = 0.0, cikis_yuzde, [], None
+    lpg_araci = arac.yakitTipi == "lpg"
 
     def yol(s):
         return s["route_km"] + s.get("ek_km", 0) + ek(konum, s["route_km"]) - konum
@@ -71,13 +88,13 @@ def molalar(adaylar: list, toplam_km: float, arac: YakitAraci, cikis_yuzde: floa
         kalan = toplam_km - konum + ek(konum, toplam_km)
         if kalan <= menzil:
             return sonuc, max(math.floor(yuzde - kalan / kpy), 0), uyari
-        erisilen = [s for s in adaylar if s["route_km"] > konum + 1 and yol(s) <= menzil]
+        erisilen = _once_kayitli([s for s in adaylar if s["route_km"] > konum + 1 and yol(s) <= menzil], lpg_araci)
         if not erisilen:
             # LPG yetmiyorsa benzinle devam edilebilir; plan yine LPG istasyonlarına göre kurulur.
             ilerideki = [s for s in adaylar if s["route_km"] > konum + 1 and yol(s) <= menzil + benzin_km]
             if benzin_km and ilerideki:
                 uyari = benzine_gec(konum + menzil)
-                erisilen = [min(ilerideki, key=lambda s: s["route_km"])]
+                erisilen = [min(_once_kayitli(ilerideki, lpg_araci), key=lambda s: s["route_km"])]
             elif benzin_km and kalan <= menzil + benzin_km:
                 return sonuc, max(math.floor(yuzde - kalan / kpy), 0), benzine_gec(konum + menzil)
             else:
@@ -85,7 +102,9 @@ def molalar(adaylar: list, toplam_km: float, arac: YakitAraci, cikis_yuzde: floa
 
         def yedekler(secilen):
             sinir = max(yuzde - YEDEK_PAY_YUZDE, 0) * kpy
-            return [s for s in adaylar if s["id"] != secilen["id"] and s["route_km"] > konum + 1 and yol(s) <= sinir]
+            # LPG araçta yedek yalnızca otogazı kayıtlı istasyon olur.
+            return [s for s in adaylar if s["id"] != secilen["id"] and s["route_km"] > konum + 1 and yol(s) <= sinir
+                    and (not lpg_araci or s.get("lpg") is True)]
 
         pencere = [s for s in erisilen if s["route_km"] >= konum + menzil - TERCIH_PENCERESI_KM] or erisilen
         pencere = [s for s in pencere if yedekler(s)] or pencere  # yedeği olan öne

@@ -128,6 +128,19 @@ def gezilecek_ara(cizgi: str) -> list[dict]:
     return bellekten(("gezi", cizgi), BELLEK_SN, sor)
 
 
+def yakindaki_otogaz(lat: float, lon: float) -> list[str]:
+    """Noktanın ~150 m çevresinde "otogaz" aramasına uyan akaryakıt istasyonlarının adları."""
+    def sor():
+        kutu = {"low": {"latitude": lat - 0.0014, "longitude": lon - 0.0018},
+                "high": {"latitude": lat + 0.0014, "longitude": lon + 0.0018}}
+        govde = {"textQuery": "otogaz", "languageCode": "tr", "regionCode": "TR", "includedType": "gas_station",
+                 "strictTypeFiltering": True, "locationRestriction": {"rectangle": kutu}}
+        yanit = _google(f"{PLACES}:searchText", "places.displayName", govde)
+        return [p["displayName"]["text"] for p in yanit.get("places", []) if p.get("displayName")]
+
+    return bellekten(("otogaz", lat, lon), BELLEK_SN, sor)
+
+
 def yer_ayrinti(place_id: str) -> dict:
     """Pahalı alanlar: yalnızca kullanıcı bir yeri açınca."""
     def sor():

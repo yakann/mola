@@ -11,7 +11,7 @@ import { yakindakiYemek } from '../src/api';
 import { YerAyrintisi } from '../src/components/YerAyrintisi';
 import { useYolUstu } from '../src/lib/useYolUstu';
 import { fiyatMetni } from '../src/lib/fiyat';
-import { yakitFiyatMetni } from '../src/lib/yakit';
+import { lpgMetni, yakitFiyatMetni } from '../src/lib/yakit';
 import type { RotaCizgisi, YemekOnerisi } from '../src/data/tipler';
 import { usePlan } from '../src/state/plan';
 import { geceMi } from '../src/lib/cikis';
@@ -61,7 +61,7 @@ function OneriKarti({ rota, o, gercek, gece, acik, ac, sec }: KartProps) {
             <Ikon ad="pompa" boyut={13} kalinlik={2.4} />
           </Rozet>
           <Yazi kalinlik="orta" style={{ flex: 1, fontSize: 14 }}>
-            {o.yakit.marka ?? 'Yanında istasyon'} · {yakitFiyatMetni(o.yakit)}
+            {o.yakit.marka ?? 'Yanında istasyon'} · {yakitFiyatMetni(o.yakit)}{o.yakit.lpg ? ` · ${lpgMetni(o.yakit.lpg)}` : ''}
           </Yazi>
         </View>
       ) : null}
