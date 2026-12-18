@@ -673,3 +673,9 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 
 ### Önizleme
 - `npm --prefix app-mola run onizleme` ile `app-mola/onizleme/index.html` yeniden üretildi (2,30 MB, başlık RoadFuel). Dosya `.gitignore` içinde, commit edilmez. Yayınlanmadı. Betiğin harita anahtarı kontrolü hata vermedi.
+
+### Diğer: npm audit (yalnız rapor)
+- `npm audit`: 6 orta (moderate) uyarı, iki zincir (görevde 3 yazıyordu). Hiçbir paket güncellenmedi, `--force` kullanılmadı.
+- `minimatch` (DoS) ← `@expo/fingerprint` ← `expo`. Expo CLI / derleme aracı; uygulama paketine girmiyor. Ama dev bağımlılığı değil, `expo` doğrudan bağımlılık (`--omit=dev` de aynı sonucu verir).
+- `css-what` ← `css-select` ← `react-native-svg`. Uygulama yalnız sabit `Path/Circle/Rect/Text` çizer (`Ikon.tsx`, `RotaHaritasi.tsx`), CSS ayrıştıran `SvgCss/SvgXml/SvgUri` kullanılmıyor; güvensiz girdi bu koda ulaşmıyor.
+- Önerilen `--force` düzeltmesi `react-native-svg@10` ve `expo@52` sürümlerine **geri** döner; uygulanmaz. Çözüm yeni Expo / react-native-svg sürümünde gelecek.
