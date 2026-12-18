@@ -665,3 +665,8 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - LPG Google doğrulaması: yalnız istasyonun 75 m içindeki sonuç sayılır (**varsayım**). İstek sayısı aynı; `places.location` alanı eklendi. Gerçek Google ile denenmedi.
 - `/saglik` sürüm özeti `test_*.py` dosyalarını saymaz.
 
+
+## Temizlik (18 Aralık 2026, GOREV.md)
+
+### Eski sunucu
+- 8000 portunda dinleyen süreç yoktu (`lsof` boş); durdurulacak bir şey çıkmadı. `mola-sunucu` ayarıyla başlatıldı. `/saglik`: `surum` = `diskSurum` = `fa93004cee`, `commit` = `2c4da89`.
