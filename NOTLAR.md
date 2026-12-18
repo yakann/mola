@@ -670,3 +670,6 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 
 ### Eski sunucu
 - 8000 portunda dinleyen süreç yoktu (`lsof` boş); durdurulacak bir şey çıkmadı. `mola-sunucu` ayarıyla başlatıldı. `/saglik`: `surum` = `diskSurum` = `fa93004cee`, `commit` = `2c4da89`.
+
+### Önizleme
+- `npm --prefix app-mola run onizleme` ile `app-mola/onizleme/index.html` yeniden üretildi (2,30 MB, başlık RoadFuel). Dosya `.gitignore` içinde, commit edilmez. Yayınlanmadı. Betiğin harita anahtarı kontrolü hata vermedi.
