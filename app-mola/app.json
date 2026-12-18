@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Mola",
-    "slug": "mola",
-    "scheme": "mola",
+    "name": "RoadFuel",
+    "slug": "roadfuel",
+    "scheme": "roadfuel",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -22,7 +22,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Mola, yakındaki şarj istasyonlarını bulmak için konumunu kullanır. Konumun saklanmaz."
+          "locationWhenInUsePermission": "RoadFuel, rotandaki durakları bulmak için konumunu kullanır. Konumun saklanmaz."
         }
       ]
     ],

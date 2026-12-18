@@ -1,5 +1,7 @@
 # Notlar
 
+> **18 Aralık 2026:** Marka adı Mola → **RoadFuel** (roadfuel.store). Eski bölümler çalışma adıyla yazıldı, olduğu gibi bırakıldı. Klasör ve depo adları (`app-mola`, `yakann/mola`), Google Map ID adı (`mola-web`), cihaz anahtarları (`mola.*`), `MOLA_*` ortam değişkenleri ve `.claude/launch.json` adları şimdilik değişmedi. Kalan "Mola" geçişlerinin hepsi Türkçe "mola" kelimesi (yemek molası, `araMola`, `MolaBasligi`, `Molalar` vb.), `theme.ts` yorumu ve geçmiş notlar; marka olarak geçen yer kalmadı.
+
 ## 1. EPDK verisi (4 Aralık 2026)
 
 ### Ne yapıldı

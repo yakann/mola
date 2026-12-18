@@ -1,4 +1,6 @@
-# Mola — elektrikli araçla uzun yol için mola planlayıcı
+# RoadFuel — uzun yol için mola planlayıcı
+
+Eski çalışma adı Mola; klasör ve depo adları (app-mola, yakann/mola) şimdilik değişmiyor.
 
 Türkiye'deki EV sürücüleri için: rotaya ve araca göre şarj duraklarını seçer, yemek / dinlenme / görülecek yer molalarını bunlarla birleştirir, yolda "Acıktım", "Tuvalet" gibi tek dokunuşlu isteklerle planı yeniden hesaplar.
 

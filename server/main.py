@@ -1,4 +1,4 @@
-"""Mola sunucusu: örnek plan ve rota koridorundaki şarj istasyonları.
+"""RoadFuel sunucusu: örnek plan ve rota koridorundaki şarj istasyonları.
 
 Çalıştırma (server/ klasöründe):
     python -m uvicorn main:app --port 8000 --no-proxy-headers
@@ -678,7 +678,7 @@ async def _baslarken(_):
     yield
 
 
-app = FastAPI(title="Mola", lifespan=_baslarken)
+app = FastAPI(title="RoadFuel", lifespan=_baslarken)
 
 def cors_ayari(liste: str) -> dict:
     """MOLA_CORS="https://a,https://b" ayarlıysa (üretim) yalnızca o adresler; boşsa localhost."""

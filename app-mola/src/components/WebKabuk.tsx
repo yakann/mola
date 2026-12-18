@@ -37,7 +37,7 @@ export function WebKabuk({ panel, harita }: { panel: ReactNode; harita: ReactNod
         <Rozet tur="sarj" boyut={32}>
           <Ikon ad="simsek" boyut={16} kalinlik={2.6} />
         </Rozet>
-        <Yazi kalinlik="ekstra" style={{ fontSize: 20 }}>Mola</Yazi>
+        <Yazi kalinlik="ekstra" style={{ fontSize: 20 }}>RoadFuel</Yazi>
       </View>
       <View accessibilityLabel="Ana menü" role="navigation" style={{ flexDirection: 'row', gap: 4 }}>
         <MenuBaglantisi etiket="Planla" href="/" secili={yol !== '/arac'} />
