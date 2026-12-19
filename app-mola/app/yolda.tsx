@@ -1,7 +1,7 @@
 // Telefon, yolda: bir bakışta okunur; her şey tek dokunuş.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View, type PressableProps } from 'react-native';
-import { Link, Redirect } from 'expo-router';
+import { Link, Redirect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Rozet, Tabela, type TabelaTuru } from '../src/components/Tabela';
 import { Harita } from '../src/components/Harita';
@@ -10,6 +10,7 @@ import { Ikon, type IkonAdi } from '../src/components/Ikon';
 import { Bildirim, Yazi } from '../src/components/Ogeler';
 import { usePlan } from '../src/state/plan';
 import { gecildi, kalanDk, rotadanCikti, yuzdeSonra } from '../src/lib/konum';
+import { variyor } from '../src/lib/yolculuk';
 import { useKonumTakibi } from '../src/lib/useKonumTakibi';
 import { ornekYolUyarilari } from '../src/data/ornek';
 import { PlanHatasi, planiCikar, yolUyarilari } from '../src/api';
@@ -110,7 +111,8 @@ function UyariSatiri({ u, ornek }: { u: YolUyarisi; ornek: boolean }) {
 
 export default function Yolda() {
   const { renk, kart, baglanti } = useTema();
-  const { plan, setPlan, tercihler, araMola, setAraMola, arac, yakit, yol, batarya, menzilKm, setElleYuzde, elleGirildi } = usePlan();
+  const { plan, setPlan, tercihler, araMola, setAraMola, arac, yakit, yol, batarya, menzilKm, setElleYuzde, elleGirildi, yolculukSuruyor, yolculukBitir } = usePlan();
+  const router = useRouter();
   useKonumTakibi();
   const [yuzdeMetni, setYuzdeMetni] = useState(''); // yolda elle güncellenen batarya
   const [yuzdeAcik, setYuzdeAcik] = useState(false);
@@ -155,6 +157,17 @@ export default function Yolda() {
   const dinlenme = plan?.duraklar.find((d) => d.tur === 'dinlenme' && !gecildi(d.yolKm, konumKm) && (!sonraki || d.yolKm < sonraki.yolKm));
   const gezi = plan?.duraklar.find((d) => d.tur === 'gezi' && !gecildi(d.yolKm, konumKm));
   const secilen = araMola && !gecildi(araMola.yolKm, konumKm) ? araMola : null;
+
+  // Yolculuk kaydı: hedefe 1 km kala kendiliğinden, ya da "Yolculuğu bitir" ile. Atlanan görülecek yer sayılmaz.
+  const atlananGezi = useRef<string[]>([]);
+  const [kaydedildi, setKaydedildi] = useState(false);
+  const yolculuguBitir = () => {
+    yolculukBitir(atlananGezi.current);
+    setKaydedildi(true);
+  };
+  useEffect(() => {
+    if (yolculukSuruyor && plan && variyor(plan, konumKm)) yolculuguBitir();
+  });
 
   const geziOnce = gezi?.gezi && sonraki && gezi.yolKm < sonraki.yolKm ? gezi.gezi.sapmaDk + gezi.gezi.geziDk : 0;
   // Canlı: şimdi + kalan yol (atlanmadıysa gezi dahil). Konum yoksa plan saati; gezi geçildiyse o kadar erken.
@@ -404,7 +417,7 @@ export default function Yolda() {
                     <Pressable onPress={() => setGeziDurumu('ugra')} accessibilityRole="button" style={{ flex: 1, minHeight: dokunma, borderRadius: 9, backgroundColor: rozet.beyaz, alignItems: 'center', justifyContent: 'center' }}>
                       <Yazi kalinlik="ekstra" style={{ color: rozet.koyu }}>Uğrayalım</Yazi>
                     </Pressable>
-                    <Pressable onPress={() => setGeziDurumu('gec')} accessibilityRole="button" style={{ flex: 1, minHeight: dokunma, borderRadius: 9, borderWidth: 2, borderColor: rozet.beyaz, alignItems: 'center', justifyContent: 'center' }}>
+                    <Pressable onPress={() => { atlananGezi.current.push(gezi.id); setGeziDurumu('gec'); }} accessibilityRole="button" style={{ flex: 1, minHeight: dokunma, borderRadius: 9, borderWidth: 2, borderColor: rozet.beyaz, alignItems: 'center', justifyContent: 'center' }}>
                       <Yazi kalinlik="kalin" style={beyaz}>Bu sefer geç</Yazi>
                     </Pressable>
                   </View>
@@ -434,6 +447,17 @@ export default function Yolda() {
               <Yazi kalinlik="ekstra" style={{ color: renk.vurguUstu }}>Sesli sor</Yazi>
             </Pressable>
             <Bildirim metin={bildirim} />
+            {yolculukSuruyor ? (
+              <Pressable onPress={() => { yolculuguBitir(); router.push('/yolculuklar'); }} accessibilityRole="button" style={{ minHeight: dokunma, alignItems: 'center', justifyContent: 'center' }}>
+                <Yazi kalinlik="kalin" style={{ fontSize: 14, ...baglanti }}>Yolculuğu bitir</Yazi>
+              </Pressable>
+            ) : kaydedildi ? (
+              <Link href="/yolculuklar" asChild>
+                <Pressable accessibilityRole="link" style={{ minHeight: dokunma, alignItems: 'center', justifyContent: 'center' }}>
+                  <Yazi kalinlik="kalin" style={{ fontSize: 14, ...baglanti }}>Yolculuk kaydedildi · Yolculuklarım</Yazi>
+                </Pressable>
+              </Link>
+            ) : null}
             {!yakitli && arac.evdbUrl ? <EvdbBaglantisi url={arac.evdbUrl} /> : null}
           </View>
         </View>

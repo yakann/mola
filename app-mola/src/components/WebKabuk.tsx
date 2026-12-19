@@ -9,8 +9,7 @@ import { Rozet } from './Tabela';
 import { Yazi } from './Ogeler';
 import { Ikon } from './Ikon';
 
-// "Yolculuklarım" ekranı henüz yok; menüde yalnızca olan ekranlar durur.
-function MenuBaglantisi({ etiket, href, secili }: { etiket: string; href: '/' | '/arac'; secili: boolean }) {
+function MenuBaglantisi({ etiket, href, secili }: { etiket: string; href: '/' | '/arac' | '/yolculuklar'; secili: boolean }) {
   const { renk } = useTema();
   return (
     <Link href={href} asChild>
@@ -40,8 +39,9 @@ export function WebKabuk({ panel, harita }: { panel: ReactNode; harita: ReactNod
         <Yazi kalinlik="ekstra" style={{ fontSize: 20 }}>RoadFuel</Yazi>
       </View>
       <View accessibilityLabel="Ana menü" role="navigation" style={{ flexDirection: 'row', gap: 4 }}>
-        <MenuBaglantisi etiket="Planla" href="/" secili={yol !== '/arac'} />
+        <MenuBaglantisi etiket="Planla" href="/" secili={yol !== '/arac' && yol !== '/yolculuklar'} />
         <MenuBaglantisi etiket="Aracım" href="/arac" secili={yol === '/arac'} />
+        <MenuBaglantisi etiket="Yolculuklarım" href="/yolculuklar" secili={yol === '/yolculuklar'} />
       </View>
     </View>
   );

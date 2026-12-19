@@ -151,7 +151,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 5. ~~8081 portu~~ Bu Mac'te 8081'i Docker tutuyor; `mola-web` 9 Aralık 2026'da 8090'a alındı.
 6. ~~Çıkış saati~~ Eklendi (bkz. "Kalkış saati ve araç verisi").
 7. **Tuvalet temizlik bildirimleri:** Sunucuya ne zaman ve nasıl gönderilsin (hesap, kötüye kullanım, KVKK)?
-8. **Üst menü:** "Planla" ve "Aracım" eklendi (12 Aralık 2026, gece yolu teması). "Yolculuklarım" ekranı olmadığı için menüye konmadı. Bu ekran yapılacak mı?
+8. ~~Üst menü~~ 19 Aralık 2026: "Yolculuklarım" ekranı yapıldı ve menüye (Planla, Aracım, Yolculuklarım) eklendi. Bkz. "Yolculuklarım".
 9. ~~IP sınırı dışında kalan Google uçları~~ 12 Aralık 2026'da kapatıldı: Google'a giden bütün uçlar IP sınırında (bkz. "Sınırlar").
 10. **Google Console kotaları yeterli mi?** En dar olan SearchText günde 100: bir Tuvalet listesi 4 istek, yani günde yaklaşık 25 liste (bütün kullanıcılar). Tek IP bunu tek başına bitirebilir. ComputeRoutes 300, gerçek sapmayla yaklaşık 33–60 plana yeter. Kotalara dokunmadım; artırılsın mı?
 11. ~~Map ID~~ 12 Aralık 2026: Google Cloud'da "Mola" projesinde `mola-web` oluşturuldu (JavaScript, Vector): `1eadaadfa08213db23aa59d8`. `app-mola/.env` içine yazıldı; sunucuyla denendi, harita koyu açıldı. Yayın ortamında da `EXPO_PUBLIC_GOOGLE_MAP_ID` verilmeli. Özel stil bağlanmadı, koyu görünüm Google'ın varsayılanı.
@@ -733,3 +733,26 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 ### Kontrol
 - `server`: 169 test, `app-mola`: 60 test ve typecheck geçiyor.
 - Ekranda denenmedi: yeni "EPDK lisansı kayıtlı" metni yalnız testle denetlendi. Sunucuyu yeniden başlatmak gerekir (`/saglik` sürüm uyarısı verir).
+
+## Yolculuklarım (19 Aralık 2026, GOREV.md)
+
+Yalnızca cihazda. Sunucuya hiçbir şey gitmez.
+
+### Yapılanlar
+- **Kayıt:** Özet'te "Yola çık" yolculuğu başlatır. Biter: Yolda'da canlı konum hedefe 1 km kala kendiliğinden ya da "Yolculuğu bitir" ile (kayıt sayfasına geçer). Biten kayıt `mola.yolculuklar` anahtarında (önek aynı); en yeni üstte, en çok 500 kayıt.
+- **Saklananlar:** tarih (başlangıç/bitiş anı, saatler İstanbul saatiyle yazılır), nereden/nereye (kullanıcının yazdığı ad), yakıt tipi, araç adı (yalnız elektrikte), planlanan km, mola sayısı, süre, yapılan molaların türü ve sırası. **Konum izi, istasyon/yer adı ve place_id saklanmaz.**
+- **Ekran `app/yolculuklar.tsx`:** üstte yolculuk sayısı / toplam km / toplam mola; altta liste (tarih, "Çankaya → Kaleiçi", km · süre · mola, yakıt rozeti); kayda dokununca çıkış/varış saati, araç ve duraklar (sıra + tür). Tek kaydı ve tümünü silme satır içinde onay sorar (web'de `Alert` çalışmaz). Boş durum: "Henüz yolculuk yok. İlk planını yap." + Planla bağlantısı. Renkler `useTema()`'den.
+- Menü: `WebKabuk` üst menüsüne "Yolculuklarım". Mantık `src/lib/yolculuk.ts` (testleri `yolculuk.test.ts`), durum `src/state/plan.tsx`.
+- `tsconfig.json`'a `allowImportingTsExtensions` eklendi: Node testleri `.ts` uzantılı içe aktarma ister, lib dosyaları birbirini bu yolla çağırabilsin diye.
+
+### Varsayımlar ve sınırlar
+- **Süre** gerçek geçen süredir (başlangıçtan bitişe), plan süresi değil.
+- **Mola sayısı:** canlı konum varsa geçilen planlı duraklar; hedefe varınca hepsi. Konum yoksa (düğmeyle bitirme, konum izni yok) **plandaki bütün duraklar yapıldı sayılır** (varsayım). "Bu sefer geç" denen görülecek yer sayılmaz. Acıktım ile seçilen ara mola sayılmaz.
+- Yolculuk yalnızca bellekte başlar: uygulama ya da sayfa yolculuk sürerken kapanırsa o yolculuk kaydedilmez.
+- Yolda yeniden planlanırsa yolculuk sürer ama mola sayısı yalnız son plana göre hesaplanır; km ilk plandan kalır. Araç ya da yakıt değişirse başlamış yolculuk atılır.
+- Yolculukta kullanılan km planlanan km'dir; GPS ile ölçülen değil.
+
+### Kontrol
+- `app-mola`: 68 test (8'i yeni: başlat/bitir, toplamlar, silme, bozuk veri) ve typecheck geçiyor. `server`: 169 test geçiyor.
+- Web'de (sunucusuz, kayıtlı planla; Google haritası bu portta şematik): Planla menüsü → Özet → Yola çık → Yolda "Yolculuğu bitir" → Yolculuklarım: toplamlar (1 / 500 km / 3), kayıt, detay (çıkış, varış, 1. Şarj 2. Dinlenme 3. Şarj), "Vazgeç", silme onayı ve boş durum görüldü; `localStorage` anahtarında konum yok. Gündüz temasında bakıldı.
+- **Görülmedi:** gece teması, telefon genişliği, hedefe 1 km kala kendiliğinden bitiş (canlı konum gerekir; yalnızca `variyor()` testiyle denetlendi), gerçek telefon.

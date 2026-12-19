@@ -1,7 +1,7 @@
 // Ekran 2: Plan özeti ve "Yola çık".
 import { useState, type ReactNode } from 'react';
 import { View, Pressable } from 'react-native';
-import { Link, Redirect } from 'expo-router';
+import { Link, Redirect, useRouter } from 'expo-router';
 import { WebKabuk } from '../src/components/WebKabuk';
 import { Harita } from '../src/components/Harita';
 import { kisaAd as kisa } from '../src/lib/kisaAd';
@@ -177,7 +177,8 @@ function HavaNotu({ plan }: { plan: Plan }) {
 
 export default function Ozet() {
   const { renk, kart, baglanti } = useTema();
-  const { plan, tercihler, araMola, arac } = usePlan();
+  const { plan, tercihler, araMola, arac, yolculukBaslat } = usePlan();
+  const router = useRouter();
   if (!plan) return <Redirect href="/" />;
 
   const yakitli = !!plan.yakitTipi;
@@ -277,7 +278,7 @@ export default function Ozet() {
       </View>
 
       <View style={{ marginTop: 'auto' }}>
-        <AnaButon etiket="Yola çık" href="/yolda" />
+        <AnaButon etiket="Yola çık" onPress={() => { yolculukBaslat(); router.push('/yolda'); }} />
       </View>
     </>
   );

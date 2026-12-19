@@ -63,6 +63,7 @@ function Uygulama() {
         <Stack.Screen name="aciktim" options={{ title: 'Acıktım' }} />
         <Stack.Screen name="tuvalet" options={{ title: 'Tuvalet' }} />
         <Stack.Screen name="sarj" options={{ title: 'Şarj' }} />
+        <Stack.Screen name="yolculuklar" options={{ title: 'Yolculuklarım' }} />
       </Stack>
       <SinirUyarisi />
     </PlanProvider>

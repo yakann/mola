@@ -32,7 +32,7 @@ Türkiye'deki EV sürücüleri için: rotaya ve araca göre şarj duraklarını 
 Mac'te Python komutu `python3` (Windows'ta `python`). Sunucu paketleri `server/.venv` içinde (git'e girmez):
 `python3 -m venv server/.venv` ve `server/.venv/bin/pip install -r server/requirements.txt`.
 
-- `app-mola/`: Expo uygulaması (SDK 58). Ekranlar `app/` (Planla, Özet, Yolda, Acıktım, Tuvalet), ortak kod `src/`. Sunucu varsa gerçek veri (Google harita/rota/yerler, TomTom uyarıları, EPDK istasyonları); yoksa örnek veri ve şematik harita. Paket eklerken `npx expo install`.
+- `app-mola/`: Expo uygulaması (SDK 58). Ekranlar `app/` (Planla, Özet, Yolda, Acıktım, Tuvalet, Yolculuklarım), ortak kod `src/`. Sunucu varsa gerçek veri (Google harita/rota/yerler, TomTom uyarıları, EPDK istasyonları); yoksa örnek veri ve şematik harita. Paket eklerken `npx expo install`.
   - Geliştirme: `npm --prefix app-mola run web`
   - Kontrol: `npm --prefix app-mola test` ve `npm --prefix app-mola run typecheck`
   - Tek dosyalık web önizlemesi: `npm --prefix app-mola run onizleme` → `app-mola/onizleme/index.html`

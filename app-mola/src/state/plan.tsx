@@ -6,6 +6,7 @@ import { ORNEK_ARAC, kayittanArac, type Arac } from '../lib/arac';
 import { kayittanPlan, saklanacakPlan, type KayitliPlan } from '../lib/kayit';
 import type { CikisGunu } from '../lib/cikis';
 import { kayittanYakit, yakitAraci, type YakitAraci, type YakitKaydi } from '../lib/yakit';
+import * as yolculuk from '../lib/yolculuk';
 
 const ARAC_ANAHTARI = 'mola.arac';
 const YAKIT_ANAHTARI = 'mola.yakit';
@@ -75,6 +76,11 @@ type Durum = {
   elleGirildi: boolean;
   batarya: number; // tahmini, yüzde
   menzilKm: number; // plandaki tüketimle %100 batarya
+  yolculuklar: yolculuk.Yolculuk[]; // biten yolculuklar, en yeni üstte; yalnızca cihazda
+  yolculukSuruyor: boolean;
+  yolculukBaslat: () => void; // "Yola çık"
+  yolculukBitir: (atlananIdler?: string[]) => void; // varışta ya da "Yolculuğu bitir"
+  yolculukSil: (id: string | null) => void; // null: hepsi
 };
 
 const PlanContext = createContext<Durum | null>(null);
@@ -95,6 +101,35 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     if (yol.km != null) setElle((e) => (e && e.km == null ? { ...e, km: yol.km } : e));
   }, [yol.km]);
   const setElleYuzde = (yuzde: number | null) => setElle(yuzde == null ? null : { yuzde, km: yol.km });
+  // Yolculuk kaydı: aktif yolculuk yalnızca bellekte (uygulama kapanırsa kaydedilmez).
+  const [yolculuklar, yolculuklariYaz] = useState<yolculuk.Yolculuk[]>([]);
+  const yolculuklarRef = useRef<yolculuk.Yolculuk[]>([]);
+  const [aktif, aktifYaz] = useState<yolculuk.AktifYolculuk | null>(null);
+  const aktifRef = useRef(aktif); // arka arkaya iki bitirme çağrısı iki kayıt üretmesin
+  const setAktif = (a: yolculuk.AktifYolculuk | null) => {
+    aktifRef.current = a;
+    aktifYaz(a);
+  };
+  const yolculuklariAyarla = (l: yolculuk.Yolculuk[]) => {
+    yolculuklarRef.current = l;
+    yolculuklariYaz(l);
+    AsyncStorage.setItem(yolculuk.YOLCULUK_ANAHTARI, JSON.stringify(l)).catch(() => {});
+  };
+  useEffect(() => {
+    AsyncStorage.getItem(yolculuk.YOLCULUK_ANAHTARI)
+      .then((m) => {
+        yolculuklarRef.current = yolculuk.birlestir(yolculuklarRef.current, yolculuk.kayittanYolculuklar(m));
+        yolculuklariYaz(yolculuklarRef.current);
+      })
+      .catch(() => {});
+  }, []);
+  const yolculukBaslat = () => plan && setAktif(yolculuk.baslat(plan, arac.ad, new Date()));
+  const yolculukBitir = (atlanan: string[] = []) => {
+    if (!aktifRef.current || !plan) return;
+    yolculuklariAyarla(yolculuk.ekle(yolculuklarRef.current, yolculuk.bitir(aktifRef.current, plan, yol.km, atlanan, new Date())));
+    setAktif(null);
+  };
+  const yolculukSil = (id: string | null) => yolculuklariAyarla(id == null ? [] : yolculuk.sil(yolculuklarRef.current, id));
   const [kayitli, setKayitli] = useState<KayitliPlan | null>(null);
   useEffect(() => {
     AsyncStorage.getItem(PLAN_ANAHTARI)
@@ -132,6 +167,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     secildi.current = true;
     aracYaz(a);
     setPlan(null); // eski plan başka araca göreydi
+    setAktif(null);
     AsyncStorage.setItem(ARAC_ANAHTARI, JSON.stringify(a)).catch(() => {});
   };
   const [yakitKaydi, yakitYaz] = useState<YakitKaydi>({ tip: 'elektrik' });
@@ -147,6 +183,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
     yakitSecildi.current = true;
     yakitYaz(k);
     setPlan(null); // eski plan başka yakıta göreydi
+    setAktif(null);
     AsyncStorage.setItem(YAKIT_ANAHTARI, JSON.stringify(k)).catch(() => {});
   };
   const yakit = useMemo(() => yakitAraci(yakitKaydi), [yakitKaydi]); // önizleme kartı buna bağlı: her çizimde yenilenmesin
@@ -157,7 +194,7 @@ export function PlanProvider({ children }: { children: ReactNode }) {
   const batarya = plan ? bataryaTahmini(plan, elle, yol.km, menzilKm) : yakitli ? tercihler.depoYuzde : tercihler.cikisYuzde;
   return (
     <PlanContext.Provider
-      value={{ tercihler, guncelle, arac, setArac, yakitKaydi, yakit, setYakit, plan, setPlan, kayitli, kayitliPlaniAc, araMola, setAraMola, yol, konumGeldi, setElleYuzde, elleGirildi: !!elle, batarya, menzilKm }}
+      value={{ tercihler, guncelle, arac, setArac, yakitKaydi, yakit, setYakit, plan, setPlan, kayitli, kayitliPlaniAc, araMola, setAraMola, yol, konumGeldi, setElleYuzde, elleGirildi: !!elle, batarya, menzilKm, yolculuklar, yolculukSuruyor: !!aktif, yolculukBaslat, yolculukBitir, yolculukSil }}
     >
       {children}
     </PlanContext.Provider>
