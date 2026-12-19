@@ -58,7 +58,7 @@ class Molalar(unittest.TestCase):
         self.assertEqual(_secilen(yakit.molalar(istasyonlar, 500, ARAC, 50, lambda s: fiyat[s["id"]])), ["a"])
 
     def test_lpg_yalnizca_otogazi_bilinen(self):
-        liste = [_ist("yok", 1, False), _ist("bilinmiyor", 2, marka="Termo"), _ist("var", 3, True),
+        liste = [_ist("yok", 1, False), _ist("bilinmiyor", 2, marka="BP"), _ist("var", 3, True),
                  _ist("aday", 4, marka="Petrol Ofisi")]
         self.assertEqual([s["id"] for s in yakit.uygun(liste, "lpg")], ["var", "aday"])
         self.assertEqual(len(yakit.uygun(liste, "benzin")), 4)

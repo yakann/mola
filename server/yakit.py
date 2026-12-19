@@ -23,9 +23,11 @@ DINLENME_PENCERE_KM = 25  # tesis, hedef km'nin bu kadar önünde ya da sonrası
 DINLENME_SAPMA_SINIR_DK = 6  # karşı şeritteki tesis bundan çok uzun sapar; batarya hesabına da girmez
 DINLENME_ADAY = 3         # sapması ölçülecek en yakın aday sayısı
 # Etiketsiz istasyonda "LPG muhtemelen var" demek için: otogaz sattığı kendi sitesinde
-# (Opet ve Sunpet: Aygaz'ın sitesinde) görülen markalar. Kaynaklar NOTLAR.md.
+# (Opet ve Sunpet: Aygaz'ın sitesinde) ya da EPDK'da otogaz pazarlayan LPG dağıtıcı lisansı olan (19 Aralık 2026:
+# Shell & Turcas, Aytemiz, Likitgaz/Milangaz, Termopet; Total: Aygaz lisansında Totalgaz markası) markalar.
+# Kaynaklar NOTLAR.md.
 OTOGAZ_MARKALARI = ("aygaz", "mogaz", "lipetgaz", "ipragaz", "opet", "sunpet", "petrol ofisi",
-                    "türkiye petrolleri", "lukoil")
+                    "türkiye petrolleri", "lukoil", "shell", "aytemiz", "milangaz", "total", "termo")
 TESIS_ADI = {"services": "Dinlenme tesisi", "rest_area": "Dinlenme alanı", "istasyon": "Akaryakıt istasyonu"}
 
 
@@ -49,6 +51,24 @@ def muhtemel_lpg(s: dict) -> bool:
     """OSM'de LPG etiketi yok ama markası otogaz satıyor. "lpg": False olan aday değildir."""
     marka = _sade(s.get("brand"))
     return s.get("lpg") is None and any(m in marka for m in OTOGAZ_MARKALARI)
+
+
+LPG_SIRASI = {"epdk": 0, "osm": 1, "aday": 2}  # güvenilir kaynak önce
+
+
+def lpg_kaynagi(s: dict) -> str | None:
+    """"epdk" (lisans kaydıyla eşleşti) | "osm" (fuel:lpg=yes) | "aday" (marka otogaz satıyor) | None.
+
+    Veri dosyası eskiyse (alan yok) OSM etiketi ve markadan türetilir."""
+    k = s.get("lpgKaynak")
+    if k == "epdk" and s.get("lpg") is True:
+        return k
+    return "osm" if s.get("lpg") is True else "aday" if muhtemel_lpg(s) else None
+
+
+def lpg_durumu(s: dict) -> str:
+    """Arayüze giden değer: epdk | osm | dogrulanmadi."""
+    return k if (k := lpg_kaynagi(s)) in ("epdk", "osm") else "dogrulanmadi"
 
 
 def uygun(istasyonlar: list, yakit_tipi: str) -> list:
@@ -111,7 +131,8 @@ def molalar(adaylar: list, toplam_km: float, arac: YakitAraci, cikis_yuzde: floa
 
         def oncelik(s):
             f = fiyat_al(s) if fiyat_al else None
-            return (math.inf if f is None else f, round(s.get("detour_km", 0)), -s["route_km"])
+            kaynak = LPG_SIRASI.get(lpg_kaynagi(s), 3) if lpg_araci else 0
+            return (math.inf if f is None else f, kaynak, round(s.get("detour_km", 0)), -s["route_km"])
 
         s = min(pencere, key=oncelik)
         aday_yedek = yedekler(s)

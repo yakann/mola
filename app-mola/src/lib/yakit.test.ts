@@ -28,7 +28,9 @@ test('depo ve fiyat metni', () => {
 
 test('LPG etiketi ve bozuk bildirim kaydı', () => {
   assert.match(lpgMetni('dogrulanmadi')!, /doğrulanmadı/);
-  assert.equal(lpgMetni('osm'), null);
+  assert.equal(lpgMetni('epdk'), 'EPDK lisansı kayıtlı');
+  assert.equal(lpgMetni('osm'), "OSM'de kayıtlı");
+  assert.equal(lpgMetni(undefined), null);
   assert.deepEqual(kayittanLpg('{"a":{"var":true,"zaman":1},"b":{}}'), { a: { var: true, zaman: 1 } });
   assert.deepEqual(kayittanLpg('bozuk'), {});
 });

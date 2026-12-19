@@ -1,6 +1,8 @@
 // Yakıt tipi ve elektrik dışı araç bilgisi. Depo ve tüketim yalnızca kullanıcıdan gelir.
 // Sunucudaki sınırlarla aynı: server/yakit.py, YakitAraci.
 
+import type { LpgDurumu } from '../data/tipler';
+
 export type YakitTipi = 'elektrik' | 'benzin' | 'dizel' | 'lpg' | 'hibrit';
 
 export const YAKIT_ETIKETI: Record<YakitTipi, string> = { elektrik: 'Elektrik', benzin: 'Benzin', dizel: 'Dizel', lpg: 'LPG', hibrit: 'Hibrit' };
@@ -81,8 +83,12 @@ export function yakitFiyatMetni({ fiyatTlL, fiyatKaynagi, il, marka }: YakitFiya
   return `₺${fiyatTlL.toLocaleString('tr-TR', { minimumFractionDigits: 2 })}/L · ${kim} ortalaması, istasyonda farklı olabilir`;
 }
 
-export const lpgMetni = (durum?: 'osm' | 'google' | 'dogrulanmadi') =>
-  durum === 'dogrulanmadi' ? 'LPG muhtemelen var, doğrulanmadı' : durum === 'google' ? 'LPG: Google Maps adında otogaz geçiyor' : null;
+export const lpgMetni = (durum?: LpgDurumu) =>
+  durum === 'epdk' ? 'EPDK lisansı kayıtlı'
+  : durum === 'osm' ? "OSM'de kayıtlı"
+  : durum === 'dogrulanmadi' ? 'LPG muhtemelen var, doğrulanmadı'
+  : durum === 'google' ? 'LPG: Google Maps adında otogaz geçiyor'
+  : null;
 
 // Kullanıcının "LPG var / yok" bildirimleri: yalnızca cihazda.
 export type LpgBildirimleri = Record<string, { var: boolean; zaman: number }>;

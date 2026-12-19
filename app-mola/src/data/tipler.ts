@@ -2,7 +2,7 @@
 
 import type { YakitFiyati, YakitTipi } from '../lib/yakit';
 
-export type LpgDurumu = 'osm' | 'google' | 'dogrulanmadi';
+export type LpgDurumu = 'epdk' | 'osm' | 'google' | 'dogrulanmadi';
 export type DurakTuru = 'sarj' | 'yakit' | 'gezi' | 'dinlenme';
 
 export type Konum = { lat: number; lon: number };

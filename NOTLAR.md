@@ -156,7 +156,7 @@ Tasarım: `docs/superpowers/specs/2026-12-04-arac-secimi-design.md`, plan: `docs
 10. **Google Console kotaları yeterli mi?** En dar olan SearchText günde 100: bir Tuvalet listesi 4 istek, yani günde yaklaşık 25 liste (bütün kullanıcılar). Tek IP bunu tek başına bitirebilir. ComputeRoutes 300, gerçek sapmayla yaklaşık 33–60 plana yeter. Kotalara dokunmadım; artırılsın mı?
 11. ~~Map ID~~ 12 Aralık 2026: Google Cloud'da "Mola" projesinde `mola-web` oluşturuldu (JavaScript, Vector): `1eadaadfa08213db23aa59d8`. `app-mola/.env` içine yazıldı; sunucuyla denendi, harita koyu açıldı. Yayın ortamında da `EXPO_PUBLIC_GOOGLE_MAP_ID` verilmeli. Özel stil bağlanmadı, koyu görünüm Google'ın varsayılanı.
 12. ~~EPDK fiyat isteği sayısı~~ 14 Aralık 2026: günde birden fazla isteğe izin verildi (Mahmut). Günde 12 il çekiliyor; 81 il 7 günde yenileniyor.
-13. **LPG marka listesi:** Shell, BP, Aytemiz, TotalEnergies ve Milangaz doğrulanamadı, listede yok. Otogaz sattıklarını onaylarsan eklenir.
+13. ~~LPG marka listesi~~ 19 Aralık 2026: EPDK dağıtıcı listesine göre güncellendi. Shell (Shell & Turcas Petrol), Aytemiz, Milangaz (Likitgaz) ve Termo (Termopet) otogaz pazarlayan LPG dağıtıcı lisansı taşıyor; TotalEnergies için ayrı lisans yok ama Aygaz lisansında `Totalgaz` markası kayıtlı. Hepsi `yakit.OTOGAZ_MARKALARI`'na eklendi ("aday" sayılır). **BP** 70 dağıtıcı arasında yok: listede değil. Bunlar "marka otogaz satabilir" kanıtıdır; tek tek istasyonun sattığı anlamına gelmez, o yüzden aday kalır.
 14. ~~LPG yedeği~~ 15 Aralık 2026: benzinle yetişilen daha uzak yedek gösteriliyor.
 15. **LPG bildirimi:** Sunucuya gönderilsin mi?
 16. **EPDK il fiyatı:** İki servis veri vermiyor. EPDK'ya yazılsın mı?
@@ -679,3 +679,57 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - `minimatch` (DoS) ← `@expo/fingerprint` ← `expo`. Expo CLI / derleme aracı; uygulama paketine girmiyor. Ama dev bağımlılığı değil, `expo` doğrudan bağımlılık (`--omit=dev` de aynı sonucu verir).
 - `css-what` ← `css-select` ← `react-native-svg`. Uygulama yalnız sabit `Path/Circle/Rect/Text` çizer (`Ikon.tsx`, `RotaHaritasi.tsx`), CSS ayrıştıran `SvgCss/SvgXml/SvgUri` kullanılmıyor; güvensiz girdi bu koda ulaşmıyor.
 - Önerilen `--force` düzeltmesi `react-native-svg@10` ve `expo@52` sürümlerine **geri** döner; uygulanmaz. Çözüm yeni Expo / react-native-svg sürümünde gelecek.
+
+## LPG lisans verisi (19 Aralık 2026, GOREV.md)
+
+### 1. Keşif: 9 EPDK isteği (bugünkü sınır 10)
+| # | İstek | Sonuç |
+|---|---|---|
+| 1 | `GET /` | 404 `ApiProxy is not found`: servis listesi yok |
+| 2 | `lpgDagiticiLisansiSorgula?swagger` | 200. Tahminle bulundu; gövde alanları: `lisansNo, lisansDurumu[], vergiNo, unvan, lisansBaslangicTarihiMin/Max, lisansBitisTarihiMin/Max` |
+| 3 | `lpgBayilikLisansiSorgula?swagger` | 200. Alanlar aynı + `bayiLisansNo, dagiticiLisansNo` |
+| 4 | dağıtıcı, gövde `{}` | 401: `lisansDurumu` zorunlu; değerler `ONAYLANDI, SONLANDIRILDI, IPTAL_EDILDI, IADE_EDILDI, FAALIYETI_GECICI_DURDURULDU` |
+| 5 | dağıtıcı, `{"lisansDurumu":["ONAYLANDI"]}` | 200, 0,4 sn, 53 KB: **70 yürürlükte dağıtıcı**, hepsinde `yurtIciOtogaz=1` |
+| 6 | bayilik, Aygaz + `ONAYLANDI` | 200, 1,9 sn, 1,3 MB: **2.028 bayi** |
+| 7–8 | bayilik, Petrol Ofisi ve İpragaz | 200: 2.038 ve 408 bayi |
+| 9 | bayilik, Likitgaz | **429**; durdum, yeniden denemedim |
+
+- **Dağıtıcı yanıtı:** `il, ilce (çoğu boş), adres, baslangicTarihi, bitisTarihi, lisansDurumu, lisansNo, lisansSahibiUnvani, vergiNo, faaliyetTuruBilgisi, pazarlamaFaaliyeti{yurtIciOtogaz,...}, markaTescilBelgesi[{markaAdi}]`.
+- **Bayilik yanıtı:** `dagitimSirketi, il, ilce, tesisAdresi, lisansNo, lisansDurumu, lisansSahibi, vergiNo, baslangicTarihi, bitisTarihi, dagiticiIleYapilanSozlesme{Baslangic,Bitis}Tarihi, ...`. **İl, ilçe ve adres var, koordinat yok.** Adres "Mahalle Cadde No (Ada, Pafta, Parsel)" biçiminde.
+- Bayilik servisi dağıtıcı başına tek yanıtta bütün bayileri veriyor (sayfalama yok).
+- **Sınır:** yanıtta lisansın otogaz mı tüp mü bayiliği olduğu yazmıyor. Adres bir akaryakıt istasyonuyla eşleştiği için otogaz sayıldı (**varsayım**).
+- Ham yanıtlar (unvan, vergi no içerir) işlendikten sonra diskten silindi.
+
+### 2. `server/lpg_lisans.py`
+- Dağıtıcı listesi (1 istek) + dağıtıcı başına 1 bayilik isteği. Aralarında 3 sn. Bir dağıtıcı 7 gün içinde yeniden sorulmaz; hata ya da 429'da o çalıştırma durur. `--en-cok N` o gün atılacak en çok istek sayısı.
+- Çıktı `server/data/lpg_lisans.json` (git'e girmez): `no, durum, dagiticiNo, dagitici, il, ilce, adres` (parsel atılmış). **`lisansSahibi` ve `vergiNo` hiç okunmuyor**, bellekte bile eşleştirmede kullanılmadı. Yalnız yürürlükte ve bitiş tarihi geçmemiş lisanslar.
+- **Şu an dosyada yalnız 3 dağıtıcı var** (Aygaz, Petrol Ofisi, İpragaz; 4.474 lisans). 67 dağıtıcı bekliyor: bugün hak bitti. Her gün `python lpg_lisans.py --en-cok 9` kalanları tamamlar (yaklaşık 8 gün); 429 gelirse ertesi güne bırak. Tam çekim yaklaşık 70 istektir.
+
+### 3. Eşleştirme (`server/lpg_eslestir.py`)
+- **Marka eşlemesi yapılmadı.** Görevdeki "Aygaz → Aygaz/Mogaz" varsayımı tutmuyor: Aygaz'ın 2.028 bayisinin istasyonlarının çoğu Opet ya da Sunpet tabelalı (örneklerde Opet çıktı); Shell istasyonu İpragaz gazı satabilir. Marka yalnız eşleşmeden sonra bilgi.
+- **Kural:** aynı il + ilçe + mahalle + cadde adı (ek sözcükler ve Türkçe harf farkı atılır) ve bu anahtara uyan **tek** istasyon; iki tarafta da kapı no varsa aynı olmalı. Birden çok aday, kapı no farkı ya da eksik adres: eşleşmez.
+- OSM tarafı için `osm_istasyon.py` artık `addr:district/neighbourhood/street/housenumber` alıyor (`ilce, mahalle, cadde, no`). Bunlar yalnız 1.185 istasyonda (%9,7) tam dolu.
+- Eşleşen istasyona `lpgKaynak: "epdk"` ve `lpg: true` yazılır (OSM'deki `fuel:lpg=no`yu da geçer). Kalanlar: `"osm"` (`fuel:lpg=yes`), `"aday"` (marka otogaz satıyor), yoksa boş. `yakit.lpg_kaynagi()` alan yoksa aynı değeri türetir.
+- **Plan:** LPG araçta kaynak sırası `epdk` > `osm` > `aday`. `aday` hâlâ yalnız kayıtlı istasyon yoksa seçilir; yedek yalnız `lpg=true` (epdk ya da osm) olur. Aynı fiyat (ya da fiyat yok) durumunda epdk kayıtlı istasyon, sapma kısa olandan önce gelir; fiyatı daha ucuz olan ve menzilde kayıtlı istasyon yine önde. Kaynağı kısa menzilde zorlamak yolu uzatırdı, yapılmadı.
+- **Metin:** Özet/Yolda/Yakıt: "EPDK lisansı kayıtlı" / "OSM'de kayıtlı" / "LPG muhtemelen var, doğrulanmadı". (Acıktım'daki yakıt satırı yalnız doğrulanmamışı yazıyordu; değişmedi.)
+
+### 4. Ölçüm (3 dağıtıcıyla, yani eksik veri)
+- 4.474 lisans; 3.703'ünün adresinden mahalle + cadde okundu. **245 lisans eşleşti, 244 istasyon** (kalan ~4.230 lisans eşleşmedi). Bu 244'ün 196'sında OSM zaten `fuel:lpg=yes` diyordu, **48'i yeni** kayıt. LPG kayıtlı istasyon 1.098 → 1.146.
+- Eşleşmeyen lisansların il dağılımı en çok: İstanbul 232, Ankara 213, İzmir 170, Antalya 168, Konya 152, Mersin 117, Manisa 115, Bursa 114, Balıkesir 112, Şanlıurfa 107 (81 ilin hepsinde var). Neden: OSM istasyonlarının %90'ında adres yok.
+- Rota kapsamı (OSRM demo, rotaya 2 km, `lpg=true` istasyonlar):
+
+| Rota | Önce | Sonra | Yalnız EPDK |
+|---|---|---|---|
+| İstanbul–Antalya (666 km) | 50 istasyon, en uzun boşluk 129 km | 56 istasyon, 129 km | 16 istasyon, 210 km |
+| Ankara–Antalya (528 km) | 36 istasyon, 158 km | 37 istasyon, 158 km | 11 istasyon, 252 km |
+
+  Kapsam neredeyse değişmedi, en uzun boşluk aynı. Sebep: eksik 67 dağıtıcı ve OSM'de adres yokluğu. Şu hâliyle EPDK verisi OSM'in yerine geçmiyor, onu pekiştiriyor (196 istasyonun etiketi doğrulandı).
+- Eşleşen kayıtları gözle denetledim (8 örnek): hepsinde ilçe, mahalle, cadde ve kapı no tutuyordu. Yanlış eşleşme oranı ölçülmedi.
+
+### 5. Sonraki adım
+- Kalan 67 dağıtıcıyı çek, sonra `python osm_istasyon.py` (30 sn; yeniden eşleştirir) ve kapsamı yeniden ölç.
+- Asıl darboğaz OSM adresi. Lisans adresinden koordinat bulmak (geocoding) Google'ın Places/Geocoding verisini kalıcı saklamak olur: koşullara aykırı, yapılmadı. EPDK'ya CİMER'den yapılan başvuru (18 Aralık) koordinatlı liste getirirse eşleştirme gerekmez.
+
+### Kontrol
+- `server`: 169 test, `app-mola`: 60 test ve typecheck geçiyor.
+- Ekranda denenmedi: yeni "EPDK lisansı kayıtlı" metni yalnız testle denetlendi. Sunucuyu yeniden başlatmak gerekir (`/saglik` sürüm uyarısı verir).

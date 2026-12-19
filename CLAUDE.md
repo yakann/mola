@@ -39,6 +39,7 @@ Mac'te Python komutu `python3` (Windows'ta `python`). Sunucu paketleri `server/.
   - `.env` dosyası `app-mola/` içinde (örnek: `app-mola/.env.example`).
 - `server/`: EPDK çekme, rota koridoru, Google ve TomTom istekleri. Anahtarlar `server/.env` (örnek: `server/.env.example`); fiyatlar elle `server/data/fiyatlar.json`. Testler: `cd server` içinde `.venv/bin/python -m unittest`.
   - Yakıt (benzin, dizel, LPG, hibrit): `python osm_istasyon.py` istasyonları OSM dökümünden çıkarır (© OpenStreetMap katkıcıları, ODbL); `python yakit_fiyat.py` günde bir 12 ilin EPDK fiyatını çeker. Ayrıntı: NOTLAR.md.
+  - LPG lisansı: `python lpg_lisans.py --en-cok 9` EPDK LPG bayilik lisanslarını çeker (`server/data/lpg_lisans.json`); sonra `python osm_istasyon.py` istasyonlarla eşleştirir. Günde en çok 10 EPDK isteği; 429 gelirse dur.
 - Önizleme adresi (yalnızca sahibine açık): https://claude.ai/artifact/Dk2sM7QLe7yprrqrewoEQL
 - Yapılanlar, bilinen sınırlar ve "Karar bekleyenler": NOTLAR.md.
 

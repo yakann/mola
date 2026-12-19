@@ -6,6 +6,7 @@ Kullanım (server/ klasöründe):
     python osm_istasyon.py
 
 Veri © OpenStreetMap katkıcıları, ODbL 1.0 (https://www.openstreetmap.org/copyright).
+Adres etiketleri (ilçe, mahalle, cadde, kapı no) EPDK LPG lisanslarıyla eşleştirmek için alınır.
 Döküm ve çıktı git'e girmez. EPDK bayilik servisleri konum için kullanılamadı (NOTLAR.md).
 """
 
@@ -14,6 +15,8 @@ import os
 import time
 
 import il
+import lpg_eslestir
+import lpg_lisans
 from corridor import STATIONS_PATH
 
 KLASOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
@@ -30,9 +33,11 @@ def istasyon(kimlik: str, etiketler: dict, lat: float, lon: float) -> dict | Non
         return None
     lpg = etiketler.get("fuel:lpg")
     marka = etiketler.get("brand") or etiketler.get("operator")
+    adres = {k: etiketler[e] for k, e in (("ilce", "addr:district"), ("mahalle", "addr:neighbourhood"),
+                                          ("cadde", "addr:street"), ("no", "addr:housenumber")) if etiketler.get(e)}
     return {"id": kimlik, "name": etiketler.get("name") or marka, "brand": marka,
             "lat": round(lat, 6), "lon": round(lon, 6),
-            "lpg": True if lpg == "yes" else False if lpg == "no" else None}
+            "lpg": True if lpg == "yes" else False if lpg == "no" else None, **adres}
 
 
 def dinlenme_yeri(kimlik: str, etiketler: dict, lat: float, lon: float) -> dict | None:
@@ -116,6 +121,8 @@ def main():
     sinirlar = il_sinirlari()
     with open(STATIONS_PATH, encoding="utf-8") as f:
         il_ekle(istasyonlar, json.load(f)["stations"], sinirlar)
+    sonuc = lpg_eslestir.esle(istasyonlar, lpg_lisans.oku().get("lisanslar", []))
+    print(f"LPG lisansı: {sonuc['lisans']} lisans, {sonuc['eslesen']} eşleşti ({sonuc['istasyon']} istasyon).")
     _yaz(CIKTI, "stations", istasyonlar)
     _yaz(DINLENME_CIKTI, "stations", dinlenme)
     print(f"{len(istasyonlar)} istasyon; {sum(s['lpg'] is True for s in istasyonlar)} tanesinde LPG etiketi 'yes'.")

@@ -466,7 +466,7 @@ def yakit_duragi(m: dict, arac: yakit_plani.YakitAraci, fiyatlar: dict) -> dict:
     d = {"id": s["id"], "tur": "yakit", "ad": s.get("name") or "Akaryakıt istasyonu", "yolKm": round(s["route_km"]),
          "sapmaDk": s["sapma_dk"] if "sapma_dk" in s else yol_ustu.sapma_dk(s["detour_km"]),
          "sapmaTahmini": "sapma_dk" not in s, "konum": {"lat": s["lat"], "lon": s["lon"]},
-         "yakit": {**({"lpg": "osm" if s.get("lpg") is True else "dogrulanmadi"} if arac.yakitTipi == "lpg" else {}),
+         "yakit": {**({"lpg": yakit_plani.lpg_durumu(s)} if arac.yakitTipi == "lpg" else {}),
                    "dakika": yakit_plani.DOLUM_DK, "baslangicYuzde": m["varis"], "bitisYuzde": 100, "litre": litre,
                    "marka": s.get("brand"), "il": s.get("city"), "tutarTl": None if f is None else round(litre * f),
                    **fiyat_bilgisi}}
@@ -1044,7 +1044,7 @@ def yakindaki_yakit(i: YakitAramaIstegi, liste: list = Depends(istasyonlar),
     return {"konum": {"lat": konum[0], "lon": konum[1]}, "istasyonlar": [
         {"id": s["id"], "ad": s.get("name") or "Akaryakıt istasyonu", "marka": s.get("brand"), "km": round(km, 1),
          "konum": {"lat": s["lat"], "lon": s["lon"]}, **_depo_varis(km, i.depoYuzde, i.yakit),
-         **({"lpg": "osm" if s.get("lpg") is True else "dogrulanmadi"} if lpg_araci else {}),
+         **({"lpg": yakit_plani.lpg_durumu(s)} if lpg_araci else {}),
          **yakit_fiyat.bul(yakit_tablosu, s.get("city"), s.get("brand"), i.yakit.yakitTipi)}
         for km, s in sirali]}
 
