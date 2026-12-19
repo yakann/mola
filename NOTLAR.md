@@ -727,6 +727,7 @@ curl -L -o data/osm/turkey-latest.osm.pbf https://download.geofabrik.de/europe/t
 - Eşleşen kayıtları gözle denetledim (8 örnek): hepsinde ilçe, mahalle, cadde ve kapı no tutuyordu. Yanlış eşleşme oranı ölçülmedi.
 
 ### 5. Sonraki adım
+- **Durum (19 Aralık, ikinci oturum): bekleyen dağıtıcı sayısı 67.** O gün 9 istek atılmıştı ve Likitgaz'da 429 gelmişti; kural gereği yeni istek atılmadı, veri ve ölçümler yukarıdakiyle aynı. **20 Aralık'ta devam:** `cd server && .venv/bin/python lpg_lisans.py --en-cok 10` (liste 7 günden eskiyse 1 istek listeye gider). Her gün en çok 10 istekle yaklaşık 7 gün sürer; 429 gelirse dur. Her çekimden sonra `python osm_istasyon.py`, sonra rota kapsamını yeniden ölç.
 - Kalan 67 dağıtıcıyı çek, sonra `python osm_istasyon.py` (30 sn; yeniden eşleştirir) ve kapsamı yeniden ölç.
 - Asıl darboğaz OSM adresi. Lisans adresinden koordinat bulmak (geocoding) Google'ın Places/Geocoding verisini kalıcı saklamak olur: koşullara aykırı, yapılmadı. EPDK'ya CİMER'den yapılan başvuru (18 Aralık) koordinatlı liste getirirse eşleştirme gerekmez.
 
